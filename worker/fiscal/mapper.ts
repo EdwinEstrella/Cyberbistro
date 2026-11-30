@@ -22,6 +22,20 @@ const transformer = new Transformer();
 
 const DEFAULT_ITBIS_RATE = 0.18;
 const INCLUSIVE_DETECTION_TOLERANCE = 0.05;
+// DGII e-CF v1.0 <TelefonoEmisor>: max 12 chars, ALFANUM, format xxx-xxx-xxxx.
+const DGII_PHONE_FORMAT_REGEX = /^(\d{3})(\d{3})(\d{4})$/;
+// DGII e-CF v1.0 <Sucursal>: max 20 chars, ALFANUM, optional.
+const DGII_SUCURSAL_MAX_LENGTH = 20;
+
+export function formatDgiiPhone(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  let digits = raw.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("1")) {
+    digits = digits.slice(1);
+  }
+  const match = DGII_PHONE_FORMAT_REGEX.exec(digits);
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : null;
+}
 
 export function createUnsignedEcfXml(snapshot: FiscalWorkerSnapshot, now: Date): string {
   const payload: any = snapshot.invoicePayload;
@@ -118,7 +132,12 @@ export function createUnsignedEcfXml(snapshot: FiscalWorkerSnapshot, now: Date):
     sucursal.toLowerCase() === tenantName.toLowerCase() ||
     sucursal.toLowerCase() === (tenant.nombre_negocio || "").trim().toLowerCase() ||
     sucursal.toLowerCase() === (tenant.nombre || "").trim().toLowerCase();
+  const validSucursal =
+    sucursal && !isDuplicateSucursal && sucursal.length <= DGII_SUCURSAL_MAX_LENGTH
+      ? sucursal
+      : null;
 
+  const telefonoEmisor = formatDgiiPhone(tenant.telefono);
   const validMunicipio = municipio && /^\d{6}$/.test(municipio) ? municipio : null;
   const validProvincia = provincia && /^\d{6}$/.test(provincia) ? provincia : null;
 
@@ -174,14 +193,14 @@ export function createUnsignedEcfXml(snapshot: FiscalWorkerSnapshot, now: Date):
       RNCEmisor: tenantRnc,
       RazonSocialEmisor: tenantName,
       NombreComercial: tenantName,
-      ...(!isDuplicateSucursal ? { Sucursal: sucursal } : {}),
+      ...(validSucursal ? { Sucursal: validSucursal } : {}),
       DireccionEmisor: tenantAddress,
       ...(validMunicipio ? { Municipio: validMunicipio } : {}),
       ...(validProvincia ? { Provincia: validProvincia } : {}),
-      ...(tenant.telefono?.trim()
+      ...(telefonoEmisor
         ? {
             TablaTelefonoEmisor: {
-              TelefonoEmisor: [tenant.telefono.trim()],
+              TelefonoEmisor: [telefonoEmisor],
             },
           }
         : {}),
