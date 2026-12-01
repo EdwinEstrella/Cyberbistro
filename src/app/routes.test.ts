@@ -55,4 +55,22 @@ describe("app routes", () => {
     expect(props.children.type).toBe(Navigate);
     expect(props.children.props.to).toBe("/ajustes?tab=facturacion-electronica");
   });
+
+  it("exposes /menu-links without page-level FeatureGuard and keeps /menu-links/menus/:menuId guarded", async () => {
+    const layoutRoute = appRoutes.find((route) => "children" in route);
+    const menuWorkspaceRoute = layoutRoute?.children?.find((route) => route.path === "/menu-links");
+    const menuEditorRoute = layoutRoute?.children?.find((route) => route.path === "/menu-links/menus/:menuId");
+
+    expect(menuWorkspaceRoute?.lazy).toBeDefined();
+    expect(menuEditorRoute?.lazy).toBeDefined();
+
+    const workspaceMod = await menuWorkspaceRoute!.lazy!();
+    const { MenuWorkspacePage } = await import("../features/menu");
+    expect((workspaceMod as { Component: unknown }).Component).toBe(MenuWorkspacePage);
+
+    const editorMod = await menuEditorRoute!.lazy!();
+    const editorElement = (editorMod as { Component: () => React.ReactElement }).Component();
+    expect(editorElement.type).toBe(FeatureGuard);
+    expect((editorElement.props as { feature: string }).feature).toBe("digital_menu");
+  });
 });

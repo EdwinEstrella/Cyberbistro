@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MenuLinksPage } from "./MenuLinksPage";
+import { MemoryRouter } from "react-router";
+import { MenuWorkspacePage } from "../menu/MenuWorkspacePage";
 import { canUseFeature, type Plan } from "../../shared/lib/planFeatures";
 import { getMenuLinkLimit } from "./lib/menuLinkLimits";
 
@@ -26,13 +27,80 @@ vi.mock("../../app/context/SucursalContext", () => ({
   }),
 }));
 
-vi.mock("../digital-menu/components/PublicMenuAdminCard", () => ({
-  PublicMenuAdminCard: () => (
-    <div data-testid="public-menu-admin-card">
-      <h2>Menú público</h2>
-      <span>Profesional+</span>
-    </div>
-  ),
+vi.mock("../../shared/hooks/useTenantCurrency", () => ({
+  useTenantCurrency: () => ({
+    formatMoney: (n: number) => `RD$ ${n.toFixed(2)}`,
+    currencySymbol: "RD$",
+  }),
+}));
+
+vi.mock("../menu/hooks/useDishCatalog", () => ({
+  useDishCatalog: () => ({
+    platos: [],
+    menuCategories: [],
+    loading: false,
+    saving: false,
+    error: "",
+    setError: vi.fn(),
+    categoryError: "",
+    setCategoryError: vi.fn(),
+    selectedId: null,
+    selected: null,
+    mode: null,
+    form: { nombre: "", precio: "", categoria: "General", disponible: true, va_a_cocina: true, is_extra: false },
+    setForm: vi.fn(),
+    activeFilter: "Todos",
+    setActiveFilter: vi.fn(),
+    searchQuery: "",
+    setSearchQuery: vi.fn(),
+    categories: ["Todos"],
+    categoryOptions: ["General"],
+    categorySuggestions: [],
+    filteredPlatos: [],
+    getCatColor: () => "#a1a1aa",
+    categoryDraft: "",
+    setCategoryDraft: vi.fn(),
+    categoryColorDraft: "#ff906d",
+    setCategoryColorDraft: vi.fn(),
+    editingCategoryId: null,
+    openAdd: vi.fn(),
+    openEdit: vi.fn(),
+    closeEditor: vi.fn(),
+    handleSave: vi.fn(),
+    handleDelete: vi.fn(),
+    startEditCategory: vi.fn(),
+    resetCategoryForm: vi.fn(),
+    handleSaveCategory: vi.fn(),
+    handleDeleteCategory: vi.fn(),
+    handleUseCategorySuggestion: vi.fn(),
+    reload: vi.fn(),
+  }),
+}));
+
+vi.mock("../digital-menu/hooks/usePublicMenuAdminData", () => ({
+  usePublicMenuAdminData: () => ({
+    loading: false,
+    loadData: vi.fn(),
+    data: {
+      settings: {
+        id: "settings-1",
+        tenant_id: "test-tenant-id",
+        sucursal_id: null,
+        enabled: true,
+        public_slug: "cyber-bistro",
+        title: "Cyber Bistro",
+        description: "",
+        logo_url: null,
+        banner_url: null,
+        theme: { accentColor: "#f97316" },
+        menu_id: null,
+      },
+      menus: [],
+      platos: [],
+      menuItems: [],
+      tableCount: 4,
+    },
+  }),
 }));
 
 vi.mock("./components/MenuLinksList", () => ({
@@ -43,7 +111,15 @@ vi.mock("./components/MenuLinksList", () => ({
   ),
 }));
 
-describe("Unified Menú Digital Screen - Plan Gating & Section Visibility", () => {
+function renderEnlaceTab() {
+  return renderToStaticMarkup(
+    <MemoryRouter initialEntries={["/menu-links?tab=enlace"]}>
+      <MenuWorkspacePage />
+    </MemoryRouter>
+  );
+}
+
+describe("Menú Workspace Enlace y QR - Plan Gating & Section Visibility", () => {
   beforeEach(() => {
     mockAuth.tenantId = "test-tenant-id";
     mockAuth.plan = "profesional";
@@ -72,57 +148,43 @@ describe("Unified Menú Digital Screen - Plan Gating & Section Visibility", () =
     });
   });
 
-  describe("MenuLinksPage screen rendering and sections", () => {
+  describe("Enlace tab rendering and company links gating", () => {
     it("renders login prompt when tenantId is null", () => {
       mockAuth.tenantId = null;
-      const html = renderToStaticMarkup(<MenuLinksPage />);
-      expect(html).toContain("Inicia sesión para administrar el menú digital");
+      const html = renderEnlaceTab();
+      expect(html).toContain("Inicia sesión para administrar el menú.");
     });
 
-    it("on Profesional plan: renders Menú público card, and Links de empresa section is locked with upsell to Empresarial", () => {
+    it("on Profesional plan: renders QR/share section, and Links de empresa section is locked with upsell to Empresarial", () => {
       mockAuth.plan = "profesional";
-      const html = renderToStaticMarkup(<MenuLinksPage />);
+      const html = renderEnlaceTab();
 
-      // Top section: Menú público is rendered
-      expect(html).toContain("Menú público");
-      expect(html).toContain("data-testid=\"public-menu-admin-card\"");
-
-      // Bottom section: Links de empresa is present
+      expect(html).toContain("Código QR y Enlace Público");
       expect(html).toContain("Links de empresa");
-
-      // But locked with upsell to Empresarial
       expect(html).toContain("Plan Empresarial Requerido");
       expect(html).toContain("Función Exclusiva");
       expect(html).toContain("Subir a Plan Empresarial por WhatsApp");
-      expect(html).not.toContain("data-testid=\"menu-links-list\"");
+      expect(html).not.toContain('data-testid="menu-links-list"');
     });
 
-    it("on Empresarial plan: renders Menú público card AND unlocked Links de empresa list", () => {
+    it("on Empresarial plan: renders QR/share section AND unlocked Links de empresa list", () => {
       mockAuth.plan = "empresarial";
-      const html = renderToStaticMarkup(<MenuLinksPage />);
+      const html = renderEnlaceTab();
 
-      // Top section: Menú público is rendered
-      expect(html).toContain("Menú público");
-      expect(html).toContain("data-testid=\"public-menu-admin-card\"");
-
-      // Bottom section: Links de empresa is unlocked
+      expect(html).toContain("Código QR y Enlace Público");
       expect(html).toContain("Links de empresa");
-      expect(html).toContain("data-testid=\"menu-links-list\"");
-
-      // No locked upsell
+      expect(html).toContain('data-testid="menu-links-list"');
       expect(html).not.toContain("Plan Empresarial Requerido");
       expect(html).not.toContain("Subir a Plan Empresarial por WhatsApp");
     });
 
-    it("on Corporativo plan: renders Menú público card AND unlocked Links de empresa list", () => {
+    it("on Corporativo plan: renders QR/share section AND unlocked Links de empresa list", () => {
       mockAuth.plan = "corporativo";
-      const html = renderToStaticMarkup(<MenuLinksPage />);
+      const html = renderEnlaceTab();
 
-      // Both sections unlocked
-      expect(html).toContain("Menú público");
-      expect(html).toContain("data-testid=\"public-menu-admin-card\"");
+      expect(html).toContain("Código QR y Enlace Público");
       expect(html).toContain("Links de empresa");
-      expect(html).toContain("data-testid=\"menu-links-list\"");
+      expect(html).toContain('data-testid="menu-links-list"');
       expect(html).not.toContain("Plan Empresarial Requerido");
     });
   });

@@ -46,8 +46,9 @@ Out:
 ## Tasks
 - [x] **T1**: Cloud schema migration file (`modifier_groups`, `modifier_options`, `plato_modifier_groups`, `modifier_option_recetas`, RLS, indexes, `consumos.opciones`, `digital_order_items.opciones`) — applying to prod needs explicit user OK — commit d25deac (T1 migration file only, not applied to prod; T2 16 tests)
 - [x] **T2**: Pure domain lib `src/features/menu/lib/modifiers.ts` (validation, pricing, snapshot, fingerprint, formatting) + unit tests — commit d25deac (T1 migration file only, not applied to prod; T2 16 tests)
-- [ ] **T3**: Desktop SQLite schema + two-way sync for the 4 new tables + `consumos.opciones`; web read/write path
-- [ ] **T4**: Menú admin page with top tabs (`Resumen | Menú | Opciones | Horarios | Apariencia | Enlace y QR | Pedidos online`); move plato/category CRUD from `Soporte`; `Opciones` library; dish `Opciones` + `Receta` tabs
+- [x] **T3**: Desktop SQLite schema + two-way sync for the 4 new tables + `consumos.opciones`; web read/write path — commit bb57d725
+- [x] **T4a**: Menú admin workspace shell (`MenuWorkspacePage`) with top tabs (`Resumen | Menú | Opciones | Horarios | Apariencia | Enlace y QR | Pedidos online`); move dish/category catalog CRUD out of `Soporte` (fixing `is_extra` persistence); `menu_modifiers` plan key; sidebar "Menú" without page-level lock
+- [ ] **T4b**: `Opciones` library CRUD + dish `Opciones` and `Receta` inner tabs
 - [ ] **T5**: POS (`Dashboard` + `Camarera`): modifier picker dialog, cart `lineId`, `orderWrites` with `opciones`, checkout grouping by fingerprint (`Dashboard` + `MesaCloseAccountModal`)
 - [ ] **T6**: Inventory deduction of option recipes (desktop `tenantStore` + web `localFirst`), comanda print, factura receipt, e-CF `NombreItem` / `DescripcionItem` with DGII length limits
 - [ ] **T7**: Digital menu: public payload includes groups, dish sheet with groups, server-side validation/pricing in create order RPCs, `Pedidos` accept carries `opciones`
@@ -75,9 +76,14 @@ Out:
 
 ## Progress
 - T1, T2 done in commit d25deac (T1 migration file only, not applied to prod; T2 16 tests).
-- T3 in progress:
+- T3 done in commit bb57d725:
   - Modified: `electron/persistence/schema.ts`, `electron/persistence/syncPullRegistry.ts`, `electron/persistence/cloudApply.ts`, `electron/persistence/payrollSyncStore.ts`, `electron/persistence/payrollSyncClient.ts`, `electron/persistence/tenantStore.ts`, `electron/persistence/ipc.ts`, `electron/main.ts`, `src/shared/lib/catalogContracts.ts`, `src/shared/lib/ordersLocal.ts`, `src/shared/lib/localFirst.ts`, `src/shared/types/electron.d.ts`
   - Added: `src/features/menu/lib/modifierTypes.ts`, `src/features/menu/lib/modifiersRepo.ts`, `src/features/menu/lib/modifiersRepo.test.ts`, `src/shared/lib/ordersLocal.test.ts`, `test/local-sqlite-modifiers.test.ts`
+- T4a done (uncommitted on `feat/menu-modifier-groups`):
+  - Added: `src/features/menu/MenuWorkspacePage.tsx`, `src/features/menu/MenuWorkspacePage.test.tsx`, `src/features/menu/index.ts`, `src/features/menu/hooks/useDishCatalog.ts`, `src/features/menu/hooks/useDishCatalog.test.ts`, `src/features/menu/components/CategoryList.tsx`, `src/features/menu/components/DishList.tsx`, `src/features/menu/components/DishEditor.tsx`, `src/features/digital-menu/components/public-menu/DishDigitalFields.tsx`
+  - Moved: `src/features/soporte/lib/catalogWrites.ts` & `.test.ts` → `src/features/menu/lib/catalogWrites.ts` & `.test.ts`
+  - Modified: `src/features/soporte/components/Soporte.tsx` (kept `Usuarios` and `Mesas`, removed `Carta` and `Categorías`, added `?tab=carta`/`?tab=categorias` redirect to `/menu-links?tab=menu`), `src/features/digital-menu/components/public-menu/EditDishDialog.tsx`, `src/features/digital-menu/index.ts`, `src/features/menu-links/index.ts`, `src/features/menu-links/MenuLinksPage.test.tsx`, `src/app/components/AppLayout.tsx`, `src/app/routes.tsx`, `src/app/routes.test.ts`, `src/shared/lib/planFeatures.ts`, `src/shared/lib/planFeatures.test.ts`
+  - Deleted: `src/features/digital-menu/components/PublicMenuAdminCard.tsx`, `src/features/digital-menu/components/PublicMenuAdminCard.test.tsx`, `src/features/menu-links/MenuLinksPage.tsx`
 
 ## Next step
-T3 review
+T4b (`Opciones` library + dish `Opciones` / `Receta` inner tabs)

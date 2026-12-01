@@ -19,6 +19,7 @@ describe("planFeatures", () => {
     "suppliers",
     "finance_reports",
     "digital_menu",
+    "menu_modifiers",
     "dgii_ecf",
   ];
 
@@ -82,6 +83,14 @@ describe("planFeatures", () => {
     expect(normalizePlan("corporativo")).toBe("corporativo");
     expect(normalizePlan(" CORPORATIVO ")).toBe("corporativo");
     expect(normalizePlan("basico")).toBe("basico");
+  });
+
+  it("menu_modifiers requiere plan profesional o superior", () => {
+    expect(canUseFeature("basico", "menu_modifiers")).toBe(false);
+    expect(canUseFeature("profesional", "menu_modifiers")).toBe(true);
+    expect(canUseFeature("empresarial", "menu_modifiers")).toBe(true);
+    expect(canUseFeature("corporativo", "menu_modifiers")).toBe(true);
+    expect(getRequiredPlan("menu_modifiers")).toBe("profesional");
   });
 
   it("getRequiredPlan mapea correctamente segun el nivel requerido", () => {
