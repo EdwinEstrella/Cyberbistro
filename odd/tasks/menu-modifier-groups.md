@@ -84,6 +84,9 @@ Out:
   - Moved: `src/features/soporte/lib/catalogWrites.ts` & `.test.ts` → `src/features/menu/lib/catalogWrites.ts` & `.test.ts`
   - Modified: `src/features/soporte/components/Soporte.tsx` (kept `Usuarios` and `Mesas`, removed `Carta` and `Categorías`, added `?tab=carta`/`?tab=categorias` redirect to `/menu-links?tab=menu`), `src/features/digital-menu/components/public-menu/EditDishDialog.tsx`, `src/features/digital-menu/index.ts`, `src/features/menu-links/index.ts`, `src/features/menu-links/MenuLinksPage.test.tsx`, `src/app/components/AppLayout.tsx`, `src/app/routes.tsx`, `src/app/routes.test.ts`, `src/shared/lib/planFeatures.ts`, `src/shared/lib/planFeatures.test.ts`
   - Deleted: `src/features/digital-menu/components/PublicMenuAdminCard.tsx`, `src/features/digital-menu/components/PublicMenuAdminCard.test.tsx`, `src/features/menu-links/MenuLinksPage.tsx`
+- T4-design done (uncommitted on `feat/menu-modifier-groups`): the user reported the Menú workspace UI did not match the approved mockup (`Main.dc.html`), so it was realigned (workspace header row with breadcrumb, search, Vista previa, + Plato; category column with dashed + Categoría; horizontal dish cards with thumbnails, modifier subtitles, status pills, and "Todos | Con opciones | Agotados" filter; dish editor header, underlined tabs, mockup field styling, and sticky "El cliente paga" footer via `priceRangeForDish`).
+  - Modified: `src/features/menu/lib/modifiers.ts`, `src/features/menu/lib/modifiers.test.ts`, `src/features/menu/MenuWorkspacePage.tsx`, `src/features/menu/MenuWorkspacePage.test.tsx`, `src/features/menu/tabs/MenuTab.tsx`, `src/features/menu/components/CategoryList.tsx`, `src/features/menu/components/DishList.tsx`, `src/features/menu/components/DishEditor.tsx`, `src/features/menu/components/DishEditor.test.tsx`
+  - Added: `src/features/menu/components/DishList.test.tsx`
 
 ## Next step
 T4b (`Opciones` library + dish `Opciones` / `Receta` inner tabs)

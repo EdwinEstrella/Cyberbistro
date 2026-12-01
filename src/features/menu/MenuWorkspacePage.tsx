@@ -11,9 +11,12 @@ import { usePublicMenuCalendar } from "../digital-menu/hooks/usePublicMenuCalend
 import { usePublicMenuDishes } from "../digital-menu/hooks/usePublicMenuDishes";
 import { usePublicMenuShare } from "../digital-menu/hooks/usePublicMenuShare";
 import { usePublicMenuTableQrs } from "../digital-menu/hooks/usePublicMenuTableQrs";
+import { getBusinessToday } from "../menu-links/lib/menuBusinessDate";
+import { fetchSoldOutForDate } from "../menu-links/lib/menuLinksRepo";
 import { LockedTabPanel } from "./components/LockedTabPanel";
 import { useDishCatalog } from "./hooks/useDishCatalog";
 import { loadModifierCatalog } from "./lib/modifiersRepo";
+import type { ModifierCatalog } from "./lib/modifierTypes";
 import { AparienciaTab } from "./tabs/AparienciaTab";
 import { EnlaceTab } from "./tabs/EnlaceTab";
 import { HorariosTab } from "./tabs/HorariosTab";
@@ -21,6 +24,13 @@ import { MenuTab } from "./tabs/MenuTab";
 import { OpcionesTab } from "./tabs/OpcionesTab";
 import { PedidosTab } from "./tabs/PedidosTab";
 import { ResumenTab } from "./tabs/ResumenTab";
+
+const EMPTY_MODIFIER_CATALOG: ModifierCatalog = {
+  groups: [],
+  options: [],
+  platoGroups: [],
+  optionRecipes: [],
+};
 
 export type MenuWorkspaceTabId =
   | "resumen"
@@ -68,7 +78,8 @@ export function MenuWorkspacePage() {
   const canUseModifiers = canUseFeature(plan, "menu_modifiers");
   const canUseCompanyLinks = isPlanAtLeast(plan, "empresarial");
 
-  const [modifierGroupCount, setModifierGroupCount] = useState(0);
+  const [modifierCatalog, setModifierCatalog] = useState<ModifierCatalog>(EMPTY_MODIFIER_CATALOG);
+  const [soldOutTodayIds, setSoldOutTodayIds] = useState<Set<number>>(() => new Set());
 
   const catalog = useDishCatalog({
     tenantId,
@@ -112,23 +123,67 @@ export function MenuWorkspacePage() {
     businessName: settingsHook.form.title || "Restaurante",
   });
 
-  useEffect(() => {
+  const reloadModifiers = useCallback(async () => {
     if (!tenantId || !canUseModifiers) {
-      setModifierGroupCount(0);
+      setModifierCatalog(EMPTY_MODIFIER_CATALOG);
       return;
     }
+    try {
+      const res = await loadModifierCatalog(tenantId);
+      setModifierCatalog(res);
+    } catch {
+      setModifierCatalog(EMPTY_MODIFIER_CATALOG);
+    }
+  }, [tenantId, canUseModifiers]);
+
+  const reloadSoldOutToday = useCallback(async () => {
+    if (!tenantId || !canUseDigitalMenu) {
+      setSoldOutTodayIds(new Set());
+      return;
+    }
+    try {
+      const ids = await fetchSoldOutForDate(tenantId, getBusinessToday());
+      setSoldOutTodayIds(new Set(ids));
+    } catch {
+      setSoldOutTodayIds(new Set());
+    }
+  }, [tenantId, canUseDigitalMenu]);
+
+  useEffect(() => {
     let active = true;
+    if (!tenantId || !canUseModifiers) {
+      setModifierCatalog(EMPTY_MODIFIER_CATALOG);
+      return;
+    }
     loadModifierCatalog(tenantId)
       .then((res) => {
-        if (active) setModifierGroupCount(res.groups.length);
+        if (active) setModifierCatalog(res);
       })
       .catch(() => {
-        if (active) setModifierGroupCount(0);
+        if (active) setModifierCatalog(EMPTY_MODIFIER_CATALOG);
       });
     return () => {
       active = false;
     };
   }, [tenantId, canUseModifiers]);
+
+  useEffect(() => {
+    let active = true;
+    if (!tenantId || !canUseDigitalMenu) {
+      setSoldOutTodayIds(new Set());
+      return;
+    }
+    fetchSoldOutForDate(tenantId, getBusinessToday())
+      .then((ids) => {
+        if (active) setSoldOutTodayIds(new Set(ids));
+      })
+      .catch(() => {
+        if (active) setSoldOutTodayIds(new Set());
+      });
+    return () => {
+      active = false;
+    };
+  }, [tenantId, canUseDigitalMenu]);
 
   const setActiveTab = useCallback(
     (tabId: MenuWorkspaceTabId) => {
@@ -167,6 +222,8 @@ export function MenuWorkspacePage() {
   const activeDishCount = catalog.platos.filter((p) => p.disponible).length;
   const soldOutDishCount = catalog.platos.filter((p) => !p.disponible).length;
   const categoryCount = catalog.menuCategories.length;
+  const modifierGroupCount = modifierCatalog.groups.length;
+  const publicMenuUrl = shareHook.resolvedSlug ? shareHook.qrUrl : "";
 
   const activeTabDef = MENU_WORKSPACE_TABS.find((t) => t.id === activeTab) ?? MENU_WORKSPACE_TABS[1];
   const panelId = `menu-tabpanel-${activeTab}`;
@@ -194,6 +251,10 @@ export function MenuWorkspacePage() {
             formatMoney={formatMoney}
             currencySymbol={currencySymbol}
             canUseDigitalMenu={canUseDigitalMenu}
+            digitalMenuEnabled={settingsHook.form.enabled}
+            publicMenuUrl={publicMenuUrl}
+            modifierCatalog={modifierCatalog}
+            soldOutTodayIds={soldOutTodayIds}
             menuItems={dishesHook.menuItems}
             uploadingImage={dishesHook.uploadingImage}
             onImageUpload={dishesHook.handleImageUpload}
@@ -310,9 +371,11 @@ export function MenuWorkspacePage() {
             type="button"
             onClick={() => {
               void catalog.reload();
+              void reloadModifiers();
+              void reloadSoldOutToday();
               if (canUseDigitalMenu) void adminData.loadData();
             }}
-            className="p-2 rounded-xl border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="p-2 rounded-[10px] border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             title="Recargar datos"
             aria-label="Recargar datos"
           >
@@ -364,14 +427,18 @@ export function MenuWorkspacePage() {
       </header>
 
       {/* Main Content */}
-      <main
+      <div
         id={panelId}
         role="tabpanel"
         aria-labelledby={tabId}
-        className="flex-1 p-4 sm:p-6 w-full"
+        className={
+          activeTab === "menu" && !isTabLocked
+            ? "flex-1 flex flex-col min-h-0 w-full"
+            : "flex-1 p-4 sm:p-6 w-full"
+        }
       >
         {renderPanel()}
-      </main>
+      </div>
     </div>
   );
 }

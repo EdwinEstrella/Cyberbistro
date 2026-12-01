@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DishEditor } from "./DishEditor";
 import type { CatalogPlato } from "../lib/dishCatalogOps";
+import type { ModifierGroup } from "../lib/modifiers";
 
 const sampleDish: CatalogPlato = {
   id: 42,
@@ -13,22 +14,43 @@ const sampleDish: CatalogPlato = {
   is_extra: false,
 };
 
-function renderEditor(canUseDigitalMenu: boolean) {
+const sampleGroups: ModifierGroup[] = [
+  {
+    id: "grp-meat",
+    name: "Carne",
+    required: true,
+    minSelect: 1,
+    maxSelect: 1,
+    sortOrder: 0,
+    options: [
+      { id: "o1", groupId: "grp-meat", name: "Pollo", extraPrice: 0, maxQuantity: 1, available: true, sortOrder: 0 },
+      { id: "o2", groupId: "grp-meat", name: "Churrasco", extraPrice: 115, maxQuantity: 1, available: true, sortOrder: 1 },
+    ],
+  },
+];
+
+function renderEditor(
+  canUseDigitalMenu: boolean,
+  opts?: { dishGroups?: ModifierGroup[]; disponible?: boolean }
+) {
+  const disponible = opts?.disponible ?? sampleDish.disponible;
   return renderToStaticMarkup(
     <DishEditor
       mode="edit"
-      selected={sampleDish}
+      selected={{ ...sampleDish, disponible }}
       form={{
         nombre: sampleDish.nombre,
         precio: String(sampleDish.precio),
         categoria: sampleDish.categoria,
-        disponible: sampleDish.disponible,
+        disponible,
         va_a_cocina: sampleDish.va_a_cocina,
         is_extra: false,
       }}
       onFormChange={vi.fn()}
       categoryOptions={["Especiales"]}
       currencySymbol="RD$"
+      formatMoney={(n) => `RD$ ${n.toFixed(2)}`}
+      dishGroups={opts?.dishGroups}
       saving={false}
       error=""
       onSave={vi.fn()}
@@ -45,6 +67,11 @@ describe("DishEditor", () => {
     const html = renderEditor(true);
 
     expect(html).toContain("Mofongo Especial");
+    expect(html).toContain("Precio base RD$ 350.00 · Especiales");
+    expect(html).toContain("Activo");
+    expect(html).toContain("El cliente paga");
+    expect(html).toContain("RD$ 350.00");
+    expect(html).toContain("Guardar");
     expect(html).toContain("Personalización en menú digital");
     expect(html).toContain("Nombre Público");
     expect(html).toContain("Descripción del Plato");
@@ -57,5 +84,13 @@ describe("DishEditor", () => {
     expect(html).toContain("Mofongo Especial");
     expect(html).not.toContain("Personalización en menú digital");
     expect(html).not.toContain("Foto del Plato");
+  });
+
+  it("shows price range in footer when modifier groups are linked and Inactivo pill when unavailable", () => {
+    const html = renderEditor(false, { dishGroups: sampleGroups, disponible: false });
+
+    expect(html).toContain("Inactivo");
+    expect(html).toContain("El cliente paga");
+    expect(html).toContain("RD$ 350.00 – RD$ 465.00");
   });
 });

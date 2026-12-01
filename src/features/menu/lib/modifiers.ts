@@ -219,6 +219,69 @@ export function buildOptionSnapshot(
   return snapshots;
 }
 
+export interface DishPriceRange {
+  min: number;
+  max: number;
+}
+
+/**
+ * Computes the minimum and maximum customer unit price for a dish given its base
+ * price and linked modifier groups, using integer-cent arithmetic.
+ */
+export function priceRangeForDish(
+  basePrice: number,
+  groups: readonly ModifierGroup[],
+): DishPriceRange {
+  const safeBaseCents = Math.max(0, roundToCents(Number.isFinite(basePrice) ? basePrice : 0));
+  let minExtraCents = 0;
+  let maxExtraCents = 0;
+
+  for (const group of groups) {
+    const availableOptions = group.options.filter((opt) => opt.available);
+    if (availableOptions.length === 0) continue;
+
+    const minRequired = effectiveMinSelect(group);
+    const maxAllowed = Math.max(minRequired, Math.max(0, Math.floor(group.maxSelect)));
+
+    if (minRequired > 0) {
+      const sortedAsc = [...availableOptions].sort(
+        (a, b) => roundToCents(a.extraPrice) - roundToCents(b.extraPrice),
+      );
+      let remaining = minRequired;
+      for (const opt of sortedAsc) {
+        if (remaining <= 0) break;
+        const optMax = Math.max(1, Math.floor(opt.maxQuantity));
+        const take = Math.min(remaining, optMax);
+        minExtraCents += roundToCents(opt.extraPrice) * take;
+        remaining -= take;
+      }
+    }
+
+    if (maxAllowed > 0) {
+      const sortedDesc = [...availableOptions].sort(
+        (a, b) => roundToCents(b.extraPrice) - roundToCents(a.extraPrice),
+      );
+      let remaining = maxAllowed;
+      let taken = 0;
+      for (const opt of sortedDesc) {
+        if (remaining <= 0) break;
+        const cents = roundToCents(opt.extraPrice);
+        if (cents < 0 && taken >= minRequired) break;
+        const optMax = Math.max(1, Math.floor(opt.maxQuantity));
+        const take = Math.min(remaining, optMax);
+        maxExtraCents += cents * take;
+        remaining -= take;
+        taken += take;
+      }
+    }
+  }
+
+  return {
+    min: (safeBaseCents + minExtraCents) / 100,
+    max: (safeBaseCents + maxExtraCents) / 100,
+  };
+}
+
 /**
  * Computes final unit price = basePrice + sum(extra_price * quantity) using
  * integer-cent arithmetic to prevent floating-point drift.

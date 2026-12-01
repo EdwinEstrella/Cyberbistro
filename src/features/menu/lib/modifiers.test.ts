@@ -5,6 +5,7 @@ import {
   formatOptionsSummary,
   optionsFingerprint,
   parseOptionSnapshot,
+  priceRangeForDish,
   truncateText,
   unitPriceWithOptions,
   validateSelection,
@@ -377,6 +378,60 @@ describe("modifiers domain lib", () => {
       expect(parseOptionSnapshot("not-json")).toEqual([]);
       expect(parseOptionSnapshot('{"a":1}')).toEqual([]);
       expect(parseOptionSnapshot(123)).toEqual([]);
+    });
+  });
+
+  describe("priceRangeForDish", () => {
+    it("returns base price for both min and max when there are no groups", () => {
+      expect(priceRangeForDish(150, [])).toEqual({ min: 150, max: 150 });
+    });
+
+    it("computes min from cheapest required options and max respecting option and group limits while skipping unavailable options", () => {
+      const meat = makeGroup({
+        id: "grp-meat",
+        name: "Elige tu carne",
+        required: true,
+        minSelect: 0,
+        maxSelect: 1,
+        options: [
+          makeOption({ id: "o1", groupId: "grp-meat", name: "Pollo guisado", extraPrice: 0 }),
+          makeOption({ id: "o2", groupId: "grp-meat", name: "Pollo horneado", extraPrice: 75 }),
+          makeOption({ id: "o3", groupId: "grp-meat", name: "Filete", extraPrice: 120, available: false }),
+        ],
+      });
+      const sides = makeGroup({
+        id: "grp-sides",
+        name: "Adicionales",
+        required: false,
+        minSelect: 0,
+        maxSelect: 3,
+        options: [
+          makeOption({ id: "o4", groupId: "grp-sides", name: "Aguacate", extraPrice: 40, maxQuantity: 1 }),
+          makeOption({ id: "o5", groupId: "grp-sides", name: "Tostones", extraPrice: 60, maxQuantity: 2 }),
+          makeOption({ id: "o6", groupId: "grp-sides", name: "Maduros", extraPrice: 100, maxQuantity: 2, available: false }),
+        ],
+      });
+
+      // min = 150 + 0 (meat) + 0 (optional sides) = 150
+      // max = 150 + 75 (Pollo horneado) + 60*2 (2x Tostones) + 40 (Aguacate) = 385
+      expect(priceRangeForDish(150, [meat, sides])).toEqual({ min: 150, max: 385 });
+    });
+
+    it("adds cheapest paid required options to min and preserves integer-cent accuracy", () => {
+      const baseRequired = makeGroup({
+        id: "grp-req",
+        required: true,
+        minSelect: 2,
+        maxSelect: 2,
+        options: [
+          makeOption({ id: "o1", groupId: "grp-req", extraPrice: 0.1, maxQuantity: 1 }),
+          makeOption({ id: "o2", groupId: "grp-req", extraPrice: 0.2, maxQuantity: 2 }),
+          makeOption({ id: "o3", groupId: "grp-req", extraPrice: 0.5, maxQuantity: 1 }),
+        ],
+      });
+
+      // min = 10 + 0.1 + 0.2 = 10.3; max = 10 + 0.5 + 0.2 = 10.7
+      expect(priceRangeForDish(10, [baseRequired])).toEqual({ min: 10.3, max: 10.7 });
     });
   });
 });

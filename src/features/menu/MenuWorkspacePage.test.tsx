@@ -178,13 +178,26 @@ describe("MenuWorkspacePage", () => {
     expect(resolveMenuWorkspaceTab("pedidos")).toBe("pedidos");
   });
 
-  it("renders default 'menu' tab on basico plan with dish catalog and editor tabs, hiding DishDigitalFields, plus lock badges on gated tabs", () => {
+  it("renders default 'menu' tab on basico plan with workspace header, dish catalog, and editor tabs, hiding DishDigitalFields, plus lock badges on gated tabs", () => {
     mockAuth.plan = "basico";
     const html = renderAt("/menu-links");
 
     expect(html).toContain("Platos, opciones y menú digital");
     expect(html).toContain('role="tablist"');
+    expect(html).toContain('placeholder="Buscar plato u opción…"');
+    expect(html).toContain("Vista previa");
+    expect(html).toContain("disabled");
+    expect(html).toContain("+ Plato");
+    expect(html).toContain("+ Categoría");
+    expect(html).toContain("bg-card border border-border font-semibold");
+    expect(html).not.toContain("Arrastrá para ordenar");
+    expect(html).toContain("Con opciones");
+    expect(html).toContain("Agotados");
     expect(html).toContain("Mofongo Clásico");
+    expect(html).toContain("Sin opciones");
+    expect(html).toContain("● Activo");
+    expect(html).toContain("○ No disponible");
+    expect(html).toContain("El cliente paga");
     expect(html).toContain("Detalles");
     expect(html).toContain("Opciones");
     expect(html).toContain("Receta");
@@ -195,10 +208,12 @@ describe("MenuWorkspacePage", () => {
     expect(html).not.toContain("Foto del Plato");
   });
 
-  it("renders DishDigitalFields in the dish editor Detalles tab when plan has digital_menu", () => {
+  it("renders enabled Vista previa button and DishDigitalFields on Detalles tab when plan has digital_menu and public menu is enabled", () => {
     mockAuth.plan = "profesional";
     const html = renderAt("/menu-links?tab=menu");
 
+    expect(html).toContain("Vista previa");
+    expect(html).not.toContain("Disponible desde el plan Profesional");
     expect(html).toContain("Personalización en menú digital");
     expect(html).toContain("Nombre Público");
     expect(html).toContain("Descripción del Plato");

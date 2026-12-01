@@ -1,14 +1,37 @@
-import { ArrowLeft, Plus, Search } from "lucide-react";
+import { ArrowLeft, Plus, UtensilsCrossed } from "lucide-react";
+import type { DigitalMenuItem } from "../../digital-menu/hooks/usePublicMenuDishes";
 import type { CatalogPlato, DishEditorMode } from "../hooks/useDishCatalog";
+import type { ModifierGroup } from "../lib/modifiers";
+
+export type DishStatusFilter = "all" | "with_options" | "sold_out";
+
+const DISH_FILTER_PILLS: ReadonlyArray<{ id: DishStatusFilter; label: string }> = [
+  { id: "all", label: "Todos" },
+  { id: "with_options", label: "Con opciones" },
+  { id: "sold_out", label: "Agotados" },
+];
+
+export function formatDishGroupsSubtitle(groups: readonly ModifierGroup[]): string {
+  if (groups.length === 0) return "Sin opciones";
+  const countLabel = groups.length === 1 ? "1 grupo" : `${groups.length} grupos`;
+  const requiredCount = groups.filter((g) => g.required).length;
+  if (requiredCount === 0) return countLabel;
+  const requiredLabel =
+    requiredCount === 1 ? "1 obligatorio" : `${requiredCount} obligatorios`;
+  return `${countLabel} · ${requiredLabel}`;
+}
 
 export interface DishListProps {
   activeFilter: string;
   searchQuery: string;
-  onSearchQueryChange: (value: string) => void;
+  statusFilter: DishStatusFilter;
+  onStatusFilterChange: (filter: DishStatusFilter) => void;
   platos: CatalogPlato[];
   selectedId: number | null;
   mode: DishEditorMode;
-  getCatColor: (categoryName: string) => string;
+  dishGroupsMap: ReadonlyMap<number, ModifierGroup[]>;
+  menuItemByPlatoId: ReadonlyMap<number, DigitalMenuItem>;
+  soldOutTodayIds: ReadonlySet<number>;
   formatMoney: (amount: number) => string;
   onSelectDish: (plato: CatalogPlato) => void;
   onAddDish: () => void;
@@ -18,11 +41,14 @@ export interface DishListProps {
 export function DishList({
   activeFilter,
   searchQuery,
-  onSearchQueryChange,
+  statusFilter,
+  onStatusFilterChange,
   platos,
   selectedId,
   mode,
-  getCatColor,
+  dishGroupsMap,
+  menuItemByPlatoId,
+  soldOutTodayIds,
   formatMoney,
   onSelectDish,
   onAddDish,
@@ -30,8 +56,8 @@ export function DishList({
 }: DishListProps) {
   return (
     <section
-      aria-label="Lista de platos"
-      className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm min-w-0 h-full"
+      aria-label="Platos"
+      className="flex flex-col gap-2.5 p-4 min-w-0 flex-1 overflow-y-auto"
     >
       {/* Mobile back button */}
       {onBackToCategories && (
@@ -48,102 +74,116 @@ export function DishList({
         </div>
       )}
 
-      {/* Search & New Dish CTA */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchQueryChange(e.target.value)}
-            placeholder="Buscar plato o categoría..."
-            aria-label="Buscar plato o categoría"
-            className="w-full pl-8 pr-3 py-2 rounded-xl bg-muted/50 border border-border text-xs text-foreground focus:outline-none focus:border-primary"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={onAddDish}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 font-['Space_Grotesk'] text-xs font-bold text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer shrink-0 shadow-sm"
-        >
-          <Plus className="size-3.5" />
-          <span>Nuevo plato</span>
-        </button>
-      </div>
+      {/* Header row: title + filter pills */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+        <h2 className="font-['Space_Grotesk'] font-bold text-base text-foreground">
+          {activeFilter}{" "}
+          <span className="text-muted-foreground font-medium text-[13px]">
+            · {platos.length} {platos.length === 1 ? "plato" : "platos"}
+          </span>
+        </h2>
 
-      {/* Category summary header */}
-      <div className="flex items-center justify-between text-xs text-muted-foreground px-0.5">
-        <span className="font-semibold text-foreground">{activeFilter}</span>
-        <span>
-          {platos.length} {platos.length === 1 ? "plato" : "platos"}
-        </span>
+        <div className="flex items-center gap-1.5" role="group" aria-label="Filtrar platos">
+          {DISH_FILTER_PILLS.map((pill) => {
+            const isActive = statusFilter === pill.id;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => onStatusFilterChange(pill.id)}
+                className={`px-2.5 py-1 rounded-full text-[11px] transition-colors cursor-pointer ${
+                  isActive
+                    ? "bg-card border border-border text-foreground font-semibold"
+                    : "border border-transparent text-muted-foreground hover:text-foreground font-medium"
+                }`}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Dish cards */}
       {platos.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-3 py-12 text-center rounded-xl border border-dashed border-border bg-muted/20">
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 py-12 text-center rounded-[12px] border border-dashed border-border bg-card/40">
           <p className="text-xs text-muted-foreground">
-            {searchQuery.trim()
+            {searchQuery.trim() || statusFilter !== "all"
               ? "No se encontraron platos con ese criterio."
               : "Sin platos en esta categoría."}
           </p>
           <button
             type="button"
             onClick={onAddDish}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-[10px] border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted cursor-pointer"
           >
             <Plus className="size-3.5" />
             <span>Agregar primer plato</span>
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 overflow-y-auto pr-0.5 content-start">
+        <div className="flex flex-col gap-2.5">
           {platos.map((plato) => {
             const isSelected = selectedId === plato.id && mode === "edit";
-            const cc = getCatColor(plato.categoria);
+            const groups = dishGroupsMap.get(plato.id) ?? [];
+            const subtitle = formatDishGroupsSubtitle(groups);
+            const imageUrl = menuItemByPlatoId.get(plato.id)?.image_url;
+            const isSoldOutToday = soldOutTodayIds.has(plato.id);
+            const isUnavailable = !plato.disponible || isSoldOutToday;
+            const statusText = !plato.disponible
+              ? "○ No disponible"
+              : isSoldOutToday
+                ? "○ Agotado hoy"
+                : "● Activo";
+
             return (
               <button
                 key={plato.id}
                 type="button"
                 onClick={() => onSelectDish(plato)}
-                className={`text-left rounded-xl border p-3 flex flex-col justify-between gap-2 transition-all cursor-pointer bg-card hover:bg-muted/30 ${
+                className={`w-full text-left flex items-center gap-3 p-3 rounded-[12px] transition-colors cursor-pointer ${
                   isSelected
-                    ? "border-primary ring-2 ring-primary/20"
-                    : "border-border"
-                } ${!plato.disponible ? "opacity-60" : ""}`}
-                style={{ borderTopWidth: "3px", borderTopColor: cc }}
+                    ? "bg-muted/60 border-[1.5px] border-primary"
+                    : "bg-card border border-border hover:bg-muted/40"
+                } ${isUnavailable ? "opacity-60" : ""}`}
               >
-                <div className="flex flex-col gap-1.5 w-full">
-                  <div className="flex items-center gap-1 flex-wrap">
-                    <span
-                      className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
-                      style={{ backgroundColor: `${cc}18`, color: cc }}
-                    >
-                      {plato.categoria}
-                    </span>
-                    {!plato.va_a_cocina && (
-                      <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase bg-green-500/10 text-green-600 dark:text-green-400">
-                        Directo
-                      </span>
-                    )}
-                    {plato.is_extra && (
-                      <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase bg-primary/10 text-primary">
-                        Extra
-                      </span>
-                    )}
-                    {!plato.disponible && (
-                      <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase bg-destructive/10 text-destructive">
-                        Agotado
-                      </span>
-                    )}
-                  </div>
-                  <span className="font-['Space_Grotesk'] text-xs font-bold text-foreground line-clamp-2 leading-snug">
-                    {plato.nombre}
-                  </span>
+                <div className="w-[52px] h-[52px] rounded-[10px] bg-muted border border-border/60 shrink-0 overflow-hidden flex items-center justify-center">
+                  {imageUrl ? (
+                    <img
+                      src={imageUrl}
+                      alt={plato.nombre}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <UtensilsCrossed
+                      aria-hidden="true"
+                      className="w-5 h-5 text-muted-foreground/70"
+                    />
+                  )}
                 </div>
-                <span className="font-['Space_Grotesk'] text-sm font-bold" style={{ color: cc }}>
-                  {formatMoney(plato.precio)}
-                </span>
+
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-[14px] text-foreground truncate">
+                    {plato.nombre}
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-0.5 truncate">{subtitle}</div>
+                </div>
+
+                <div className="text-right shrink-0">
+                  <div className="font-bold text-[13px] text-foreground tabular-nums">
+                    {formatMoney(plato.precio)}
+                  </div>
+                  <div
+                    className={`text-[11px] font-medium mt-0.5 ${
+                      isUnavailable
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-emerald-600 dark:text-emerald-400"
+                    }`}
+                  >
+                    {statusText}
+                  </div>
+                </div>
               </button>
             );
           })}
