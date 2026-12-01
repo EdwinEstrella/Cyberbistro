@@ -33,7 +33,7 @@ export const INELIGIBLE_REASON_LABELS: Record<IneligibleReason, string> = {
   type: "Solo se acreditan facturas E31 y E32",
   not_accepted: "La DGII aún no aceptó esta factura",
   already_credited: "Ya tiene una nota de crédito",
-  credit_sale: "Las ventas a crédito (fiado) no están soportadas aún",
+  credit_sale: "Las ventas a crédito no están soportadas aún",
   window_expired: `Pasaron más de ${CREDIT_NOTE_WINDOW_DAYS} días desde la emisión`,
 };
 

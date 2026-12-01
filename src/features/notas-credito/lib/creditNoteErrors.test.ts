@@ -22,7 +22,7 @@ describe("mapCreditNoteError", () => {
     ["CREDIT_NOTE_TYPE_NOT_ALLOWED", /E31.*E32/],
     ["CREDIT_NOTE_ORIGINAL_NOT_ACCEPTED", /DGII/],
     ["CREDIT_NOTE_ALREADY_EXISTS", /ya tiene/],
-    ["CREDIT_NOTE_CREDIT_SALE_UNSUPPORTED", /fiado/i],
+    ["CREDIT_NOTE_CREDIT_SALE_UNSUPPORTED", /a crédito/i],
     ["CREDIT_NOTE_WINDOW_EXPIRED", /30 días/],
     ["CREDIT_NOTE_NO_OPEN_CYCLE", /caja/],
     ["ECF_RANGE_NOT_CONFIGURED", /E34/],
