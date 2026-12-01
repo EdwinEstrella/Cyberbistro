@@ -68,6 +68,11 @@ export const SYNC_PULL_TABLES: readonly SyncPullTable[] = [
   { remoteTable: "platos", localTable: "platos", child: false, deletable: true },
   { remoteTable: "productos_inventario", localTable: "productos_inventario", child: false, deletable: true },
   { remoteTable: "recetas", localTable: "recetas", child: false, deletable: true },
+  // Modifier groups, options, dish links, and option recipes (parents before children)
+  { remoteTable: "modifier_groups", localTable: "modifier_groups", child: false, deletable: true },
+  { remoteTable: "modifier_options", localTable: "modifier_options", child: false, deletable: true },
+  { remoteTable: "plato_modifier_groups", localTable: "plato_modifier_groups", child: false, deletable: true },
+  { remoteTable: "modifier_option_recetas", localTable: "modifier_option_recetas", child: false, deletable: true },
   // Salón y Cocina (mesas, cocina, comandas, consumos)
   { remoteTable: "mesas_estado", localTable: "mesas_estado", child: false, deletable: true },
   { remoteTable: "cocina_estado", localTable: "cocina_estado", child: false, deletable: true },
@@ -97,6 +102,10 @@ export const SYNC_PULL_DELETE_ORDER: readonly string[] = [
   "payroll_employees",
   "gasto_categorias",
   "customers",
+  "modifier_option_recetas",
+  "plato_modifier_groups",
+  "modifier_options",
+  "modifier_groups",
   "recetas",
   "productos_inventario",
   "platos",

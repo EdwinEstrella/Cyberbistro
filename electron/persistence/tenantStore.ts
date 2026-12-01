@@ -8,6 +8,7 @@ import { applyCloudExpenseCategoryRows, applyCloudExpenseRows, applyCloudCustome
 import { TenantSQLiteImporter, type LegacyImportChunk, type LegacyImportManifest } from "./importer";
 import { PayrollSyncOrchestrator } from "./payrollSyncOrchestrator";
 import { isBlockingCycleOutboxError } from "./ghostCycleReconcile";
+import { parseConsumoOpciones, serializeConsumoOpciones } from "../../src/shared/lib/consumoOpciones";
 import type { DesktopCommand, DesktopRepositoryStore } from "../../src/shared/lib/desktopRepository";
 import type { CatalogCommand } from "../../src/shared/lib/catalogContracts";
 import type { OrdersCommand } from "../../src/shared/lib/ordersContracts";
@@ -1736,7 +1737,11 @@ export class TenantStore implements DesktopRepositoryStore, SalesFiscalRepositor
       sql += " AND estado != 'pagado'";
     }
     sql += " ORDER BY created_at ASC";
-    return this.database.prepare(sql).all(...params) as Array<Record<string, unknown>>;
+    const rows = this.database.prepare(sql).all(...params) as Array<Record<string, unknown>>;
+    return rows.map((row) => ({
+      ...row,
+      opciones: parseConsumoOpciones(row.opciones),
+    }));
   }
 
   saveConsumo(consumo: Record<string, unknown>): void {
@@ -1778,6 +1783,9 @@ export class TenantStore implements DesktopRepositoryStore, SalesFiscalRepositor
     const platoId = consumo.plato_id != null ? String(consumo.plato_id) : (existing?.plato_id != null ? String(existing.plato_id) : null);
     const facturaId = consumo.factura_id ? String(consumo.factura_id) : (existing?.factura_id ? String(existing.factura_id) : null);
     const mesaNumero = consumo.mesa_numero != null ? Number(consumo.mesa_numero) : (existing?.mesa_numero != null ? Number(existing.mesa_numero) : null);
+    const opcionesStr = "opciones" in consumo
+      ? serializeConsumoOpciones(consumo.opciones)
+      : (existing?.opciones != null ? String(existing.opciones) : null);
     const createdBy = consumo.created_by_auth_user_id ? String(consumo.created_by_auth_user_id) : (existing?.created_by_auth_user_id ? String(existing.created_by_auth_user_id) : null);
     const createdAt = existing?.created_at ? String(existing.created_at) : (consumo.created_at ? String(consumo.created_at) : new Date().toISOString());
     const updatedAt = new Date().toISOString();
@@ -1789,8 +1797,8 @@ export class TenantStore implements DesktopRepositoryStore, SalesFiscalRepositor
         this.database.prepare("INSERT OR IGNORE INTO comandas (id, tenant_id, sucursal_id, mesa_id, mesa_numero, state) VALUES (?, ?, ?, NULL, NULL, 'pending')").run(comandaId, this.tenantId, branchId);
       }
       this.database.prepare(`
-        INSERT INTO consumos (id, tenant_id, sucursal_id, comanda_id, plato_id, name, nombre, quantity, cantidad, unit_price, precio_unitario, subtotal, tipo, state, estado, factura_id, mesa_numero, created_by_auth_user_id, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO consumos (id, tenant_id, sucursal_id, comanda_id, plato_id, name, nombre, quantity, cantidad, unit_price, precio_unitario, subtotal, tipo, state, estado, factura_id, mesa_numero, opciones, created_by_auth_user_id, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           sucursal_id = excluded.sucursal_id,
           comanda_id = excluded.comanda_id,
@@ -1807,6 +1815,7 @@ export class TenantStore implements DesktopRepositoryStore, SalesFiscalRepositor
           estado = excluded.estado,
           factura_id = excluded.factura_id,
           mesa_numero = excluded.mesa_numero,
+          opciones = excluded.opciones,
           created_by_auth_user_id = excluded.created_by_auth_user_id,
           updated_at = excluded.updated_at
       `).run(
@@ -1827,6 +1836,7 @@ export class TenantStore implements DesktopRepositoryStore, SalesFiscalRepositor
         estado,
         facturaId,
         mesaNumero,
+        opcionesStr,
         createdBy,
         createdAt,
         updatedAt,
@@ -1849,6 +1859,7 @@ export class TenantStore implements DesktopRepositoryStore, SalesFiscalRepositor
         estado,
         factura_id: facturaId,
         mesa_numero: mesaNumero,
+        opciones: parseConsumoOpciones(opcionesStr),
         created_by_auth_user_id: createdBy,
         created_at: createdAt,
         updated_at: updatedAt,
@@ -2156,14 +2167,44 @@ export class TenantStore implements DesktopRepositoryStore, SalesFiscalRepositor
     return mergeLocalTenantSettings(this.database, tenantId, patch);
   }
 
-  listCatalog(): { platos: Array<Record<string, unknown>>; menuCategories: Array<Record<string, unknown>>; sucursales: Array<Record<string, unknown>>; tenant: Record<string, unknown> | null } {
+  listCatalog(): {
+    platos: Array<Record<string, unknown>>;
+    menuCategories: Array<Record<string, unknown>>;
+    sucursales: Array<Record<string, unknown>>;
+    tenant: Record<string, unknown> | null;
+    modifierGroups: Array<Record<string, unknown>>;
+    modifierOptions: Array<Record<string, unknown>>;
+    platoModifierGroups: Array<Record<string, unknown>>;
+    modifierOptionRecipes: Array<Record<string, unknown>>;
+  } {
     const platos = this.database.prepare(
       "SELECT id, tenant_id, sucursal_id, nombre, precio, categoria, disponible, va_a_cocina, is_extra, created_at, updated_at, deleted_at FROM platos WHERE tenant_id = ? AND deleted_at IS NULL ORDER BY nombre ASC"
     ).all(this.tenantId) as Array<Record<string, unknown>>;
     const menuCategories = this.database.prepare(
       "SELECT id, tenant_id, nombre, color, sort_order, sucursal_id FROM menu_categories WHERE tenant_id = ? ORDER BY sort_order ASC, nombre ASC"
     ).all(this.tenantId) as Array<Record<string, unknown>>;
-    return { platos, menuCategories, sucursales: this.listSucursales(), tenant: this.getLocalTenant() };
+    const modifierGroups = this.database.prepare(
+      "SELECT id, tenant_id, nombre, obligatorio, min_select, max_select, sort_order, activo, created_at, updated_at FROM modifier_groups WHERE tenant_id = ? ORDER BY sort_order ASC, nombre ASC"
+    ).all(this.tenantId) as Array<Record<string, unknown>>;
+    const modifierOptions = this.database.prepare(
+      "SELECT id, tenant_id, group_id, nombre, precio_extra, max_cantidad, disponible, sort_order, created_at, updated_at FROM modifier_options WHERE tenant_id = ? ORDER BY sort_order ASC, nombre ASC"
+    ).all(this.tenantId) as Array<Record<string, unknown>>;
+    const platoModifierGroups = this.database.prepare(
+      "SELECT id, tenant_id, plato_id, group_id, sort_order, created_at, updated_at FROM plato_modifier_groups WHERE tenant_id = ? ORDER BY sort_order ASC"
+    ).all(this.tenantId) as Array<Record<string, unknown>>;
+    const modifierOptionRecipes = this.database.prepare(
+      "SELECT id, tenant_id, option_id, insumo_id, cantidad, unidad, created_at, updated_at FROM modifier_option_recetas WHERE tenant_id = ?"
+    ).all(this.tenantId) as Array<Record<string, unknown>>;
+    return {
+      platos,
+      menuCategories,
+      sucursales: this.listSucursales(),
+      tenant: this.getLocalTenant(),
+      modifierGroups,
+      modifierOptions,
+      platoModifierGroups,
+      modifierOptionRecipes,
+    };
   }
 
   syncCloudCustomers(customers: Array<Record<string, unknown>>): void {
@@ -2437,6 +2478,126 @@ function catalogDefinition(command: CatalogCommand, tenantId: string): { tableNa
       return { tableName: "productos_inventario", operation: "upsert", sql: "INSERT INTO productos_inventario (id, tenant_id, name, unit) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, unit = excluded.unit", values: [command.id, tenantId, command.name, command.unit] };
     case "catalog.recipe.upsert":
       return { tableName: "recetas", operation: "upsert", sql: "INSERT INTO recetas (id, tenant_id, plato_id, inventory_product_id, quantity) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET plato_id = excluded.plato_id, inventory_product_id = excluded.inventory_product_id, quantity = excluded.quantity", values: [command.id, tenantId, command.platoId, command.inventoryProductId, command.quantity] };
+    case "catalog.modifier-group.upsert":
+      return {
+        tableName: "modifier_groups",
+        operation: "upsert",
+        sql: `
+          INSERT INTO modifier_groups (id, tenant_id, nombre, obligatorio, min_select, max_select, sort_order, activo, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+          ON CONFLICT(id) DO UPDATE SET
+            nombre = excluded.nombre,
+            obligatorio = excluded.obligatorio,
+            min_select = excluded.min_select,
+            max_select = excluded.max_select,
+            sort_order = excluded.sort_order,
+            activo = excluded.activo,
+            updated_at = datetime('now')
+        `,
+        values: [
+          command.id,
+          tenantId,
+          command.nombre,
+          Number(Boolean(command.obligatorio)),
+          command.min_select,
+          command.max_select,
+          command.sort_order,
+          Number(Boolean(command.activo)),
+        ],
+      };
+    case "catalog.modifier-group.delete":
+      return {
+        tableName: "modifier_groups",
+        operation: "delete",
+        sql: "DELETE FROM modifier_groups WHERE id = ? AND tenant_id = ?",
+        values: [command.id, tenantId],
+      };
+    case "catalog.modifier-option.upsert":
+      return {
+        tableName: "modifier_options",
+        operation: "upsert",
+        sql: `
+          INSERT INTO modifier_options (id, tenant_id, group_id, nombre, precio_extra, max_cantidad, disponible, sort_order, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+          ON CONFLICT(id) DO UPDATE SET
+            group_id = excluded.group_id,
+            nombre = excluded.nombre,
+            precio_extra = excluded.precio_extra,
+            max_cantidad = excluded.max_cantidad,
+            disponible = excluded.disponible,
+            sort_order = excluded.sort_order,
+            updated_at = datetime('now')
+        `,
+        values: [
+          command.id,
+          tenantId,
+          command.group_id,
+          command.nombre,
+          command.precio_extra,
+          command.max_cantidad,
+          Number(Boolean(command.disponible)),
+          command.sort_order,
+        ],
+      };
+    case "catalog.modifier-option.delete":
+      return {
+        tableName: "modifier_options",
+        operation: "delete",
+        sql: "DELETE FROM modifier_options WHERE id = ? AND tenant_id = ?",
+        values: [command.id, tenantId],
+      };
+    case "catalog.plato-modifier-group.upsert":
+      return {
+        tableName: "plato_modifier_groups",
+        operation: "upsert",
+        sql: `
+          INSERT INTO plato_modifier_groups (id, tenant_id, plato_id, group_id, sort_order, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+          ON CONFLICT(id) DO UPDATE SET
+            plato_id = excluded.plato_id,
+            group_id = excluded.group_id,
+            sort_order = excluded.sort_order,
+            updated_at = datetime('now')
+        `,
+        values: [command.id, tenantId, String(command.plato_id), command.group_id, command.sort_order],
+      };
+    case "catalog.plato-modifier-group.delete":
+      return {
+        tableName: "plato_modifier_groups",
+        operation: "delete",
+        sql: "DELETE FROM plato_modifier_groups WHERE id = ? AND tenant_id = ?",
+        values: [command.id, tenantId],
+      };
+    case "catalog.modifier-option-receta.upsert":
+      return {
+        tableName: "modifier_option_recetas",
+        operation: "upsert",
+        sql: `
+          INSERT INTO modifier_option_recetas (id, tenant_id, option_id, insumo_id, cantidad, unidad, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+          ON CONFLICT(id) DO UPDATE SET
+            option_id = excluded.option_id,
+            insumo_id = excluded.insumo_id,
+            cantidad = excluded.cantidad,
+            unidad = excluded.unidad,
+            updated_at = datetime('now')
+        `,
+        values: [
+          command.id,
+          tenantId,
+          command.option_id,
+          command.insumo_id,
+          command.cantidad,
+          command.unidad != null && String(command.unidad).trim() !== "" ? String(command.unidad) : null,
+        ],
+      };
+    case "catalog.modifier-option-receta.delete":
+      return {
+        tableName: "modifier_option_recetas",
+        operation: "delete",
+        sql: "DELETE FROM modifier_option_recetas WHERE id = ? AND tenant_id = ?",
+        values: [command.id, tenantId],
+      };
   }
 }
 

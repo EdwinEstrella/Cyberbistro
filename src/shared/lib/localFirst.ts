@@ -108,6 +108,17 @@ export const LOCAL_FIRST_HISTORY_TABLES = [
 ] as const;
 
 export type LocalFirstMirrorTable = (typeof LOCAL_FIRST_MIRROR_TABLES)[number];
+const MODIFIER_SYNC_TABLES = [
+  "modifier_groups",
+  "modifier_options",
+  "plato_modifier_groups",
+  "modifier_option_recetas",
+] as const;
+export type ModifierSyncTable = (typeof MODIFIER_SYNC_TABLES)[number];
+
+function isModifierSyncTable(name: string): name is ModifierSyncTable {
+  return (MODIFIER_SYNC_TABLES as readonly string[]).includes(name);
+}
 export type LocalFirstMetadataTable = (typeof LOCAL_FIRST_METADATA_TABLES)[number];
 export type LocalFirstPhase = "minimum" | "history" | "incremental";
 export type LocalWriteMode = "desktop-local-first" | "web-server-first";
@@ -1028,7 +1039,7 @@ async function writeThroughLocalTenantSettings(tenantId: string, payload: Record
 
 export async function enqueueLocalWrite(args: {
   tenantId: string;
-  tableName: LocalFirstMirrorTable | "facturas" | "comandas" | "mesas_estado" | "consumos";
+  tableName: LocalFirstMirrorTable | ModifierSyncTable | "facturas" | "comandas" | "mesas_estado" | "consumos";
   rowId: string;
   op: SyncOutboxEntry["op"];
   payload?: Record<string, unknown> | null;
@@ -1054,6 +1065,13 @@ export async function enqueueLocalWrite(args: {
     if (args.tableName === "tenants" && args.op !== "delete") {
       await writeThroughLocalTenantSettings(args.tenantId, args.payload);
     }
+    return;
+  }
+  if (isModifierSyncTable(args.tableName)) {
+    if (!isOnline) {
+      throw new Error("Se requiere conexión para guardar opciones del menú.");
+    }
+    await writeDirectlyToServer(mirrorArgs);
     return;
   }
   const mode = resolveLocalWriteMode({

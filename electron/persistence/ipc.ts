@@ -618,7 +618,16 @@ export function registerCatalogRepositoryIpc(input: {
   ipcMain: CatalogRepositoryIpcMain;
   isTrustedSender: (event: { senderId: number }) => boolean;
   getRepository: () => { execute(command: CatalogCommand): CatalogRepositoryResult };
-  listCatalog?: () => { platos: Array<Record<string, unknown>>; menuCategories: Array<Record<string, unknown>>; sucursales?: Array<Record<string, unknown>>; tenant?: Record<string, unknown> | null };
+  listCatalog?: () => {
+    platos: Array<Record<string, unknown>>;
+    menuCategories: Array<Record<string, unknown>>;
+    sucursales?: Array<Record<string, unknown>>;
+    tenant?: Record<string, unknown> | null;
+    modifierGroups?: Array<Record<string, unknown>>;
+    modifierOptions?: Array<Record<string, unknown>>;
+    platoModifierGroups?: Array<Record<string, unknown>>;
+    modifierOptionRecipes?: Array<Record<string, unknown>>;
+  };
   mergeTenantSettings?: (tenantId: string, patch: Record<string, unknown>) => boolean;
 }): void {
   input.ipcMain.removeHandler(CATALOG_REPOSITORY_EXECUTE_CHANNEL);
@@ -632,7 +641,19 @@ export function registerCatalogRepositoryIpc(input: {
   input.ipcMain.removeHandler(CATALOG_LIST_CHANNEL);
   input.ipcMain.handle(CATALOG_LIST_CHANNEL, async (event) => {
     if (!input.isTrustedSender(event)) throw new Error("Untrusted IPC sender");
-    return { ok: true, data: input.listCatalog?.() ?? { platos: [], menuCategories: [], sucursales: [], tenant: null } };
+    return {
+      ok: true,
+      data: input.listCatalog?.() ?? {
+        platos: [],
+        menuCategories: [],
+        sucursales: [],
+        tenant: null,
+        modifierGroups: [],
+        modifierOptions: [],
+        platoModifierGroups: [],
+        modifierOptionRecipes: [],
+      },
+    };
   });
 
   input.ipcMain.removeHandler(TENANT_SETTINGS_MERGE_CHANNEL);
@@ -733,6 +754,43 @@ function parseCatalogCommand(payload: unknown): CatalogCommand | null {
   if (command.type === "catalog.product.delete" && hasOnly("type", "id") && isString("id")) return command as CatalogCommand;
   if (command.type === "catalog.inventory-product.upsert" && hasOnly("type", "id", "name", "unit") && isString("id") && isString("name") && isString("unit")) return command as CatalogCommand;
   if (command.type === "catalog.recipe.upsert" && hasOnly("type", "id", "platoId", "inventoryProductId", "quantity") && isString("id") && isString("platoId") && isString("inventoryProductId") && typeof command.quantity === "number" && Number.isFinite(command.quantity) && command.quantity > 0) return command as CatalogCommand;
+  if (
+    command.type === "catalog.modifier-group.upsert" &&
+    hasOnly("type", "id", "nombre", "obligatorio", "min_select", "max_select", "sort_order", "activo") &&
+    isString("id") && isString("nombre") &&
+    typeof command.obligatorio === "boolean" &&
+    Number.isInteger(command.min_select) && (command.min_select as number) >= 0 &&
+    Number.isInteger(command.max_select) && (command.max_select as number) >= 1 && (command.max_select as number) >= (command.min_select as number) &&
+    Number.isInteger(command.sort_order) &&
+    typeof command.activo === "boolean"
+  ) return command as CatalogCommand;
+  if (command.type === "catalog.modifier-group.delete" && hasOnly("type", "id") && isString("id")) return command as CatalogCommand;
+  if (
+    command.type === "catalog.modifier-option.upsert" &&
+    hasOnly("type", "id", "group_id", "nombre", "precio_extra", "max_cantidad", "disponible", "sort_order") &&
+    isString("id") && isString("group_id") && isString("nombre") &&
+    typeof command.precio_extra === "number" && Number.isFinite(command.precio_extra) && command.precio_extra >= 0 &&
+    Number.isInteger(command.max_cantidad) && (command.max_cantidad as number) >= 1 &&
+    typeof command.disponible === "boolean" &&
+    Number.isInteger(command.sort_order)
+  ) return command as CatalogCommand;
+  if (command.type === "catalog.modifier-option.delete" && hasOnly("type", "id") && isString("id")) return command as CatalogCommand;
+  if (
+    command.type === "catalog.plato-modifier-group.upsert" &&
+    hasOnly("type", "id", "plato_id", "group_id", "sort_order") &&
+    isString("id") && isString("group_id") &&
+    (isString("plato_id") || (typeof command.plato_id === "number" && Number.isInteger(command.plato_id))) &&
+    Number.isInteger(command.sort_order)
+  ) return command as CatalogCommand;
+  if (command.type === "catalog.plato-modifier-group.delete" && hasOnly("type", "id") && isString("id")) return command as CatalogCommand;
+  if (
+    command.type === "catalog.modifier-option-receta.upsert" &&
+    Object.keys(command).every((key) => ["type", "id", "option_id", "insumo_id", "cantidad", "unidad"].includes(key)) &&
+    isString("id") && isString("option_id") && isString("insumo_id") &&
+    typeof command.cantidad === "number" && Number.isFinite(command.cantidad) && command.cantidad > 0 &&
+    (command.unidad === undefined || command.unidad === null || (typeof command.unidad === "string" && command.unidad.length <= 64))
+  ) return command as CatalogCommand;
+  if (command.type === "catalog.modifier-option-receta.delete" && hasOnly("type", "id") && isString("id")) return command as CatalogCommand;
   return null;
 }
 

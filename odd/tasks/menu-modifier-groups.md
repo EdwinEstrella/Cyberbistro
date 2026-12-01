@@ -30,6 +30,7 @@ Out:
 - All new cloud tables use `uuid` primary keys (`gen_random_uuid()`) to avoid `platos` integer/negative temporary ID collisions.
 - DGII e-CF XML must respect `NombreItem` and `DescripcionItem` character limits without XSD rejection.
 - Do not apply DB migrations to cloud/prod without explicit user confirmation.
+- Release ordering: the cloud migration `20261201190000_menu_modifier_groups.sql` MUST be applied to production BEFORE shipping any desktop/web build containing T3, because `mapConsumoPayload` now always sends `opciones` and PostgREST rejects unknown columns (it would block all consumo sync).
 
 ## Decisions
 - Groups are reusable across dishes and linked via join table `plato_modifier_groups`.
@@ -43,8 +44,8 @@ Out:
 - Design mockups: https://claude.ai/artifact/BUMbMPXrfJixpVfJmZDf4X
 
 ## Tasks
-- [ ] **T1**: Cloud schema migration file (`modifier_groups`, `modifier_options`, `plato_modifier_groups`, `modifier_option_recetas`, RLS, indexes, `consumos.opciones`, `digital_order_items.opciones`) — applying to prod needs explicit user OK
-- [ ] **T2**: Pure domain lib `src/features/menu/lib/modifiers.ts` (validation, pricing, snapshot, fingerprint, formatting) + unit tests
+- [x] **T1**: Cloud schema migration file (`modifier_groups`, `modifier_options`, `plato_modifier_groups`, `modifier_option_recetas`, RLS, indexes, `consumos.opciones`, `digital_order_items.opciones`) — applying to prod needs explicit user OK — commit d25deac (T1 migration file only, not applied to prod; T2 16 tests)
+- [x] **T2**: Pure domain lib `src/features/menu/lib/modifiers.ts` (validation, pricing, snapshot, fingerprint, formatting) + unit tests — commit d25deac (T1 migration file only, not applied to prod; T2 16 tests)
 - [ ] **T3**: Desktop SQLite schema + two-way sync for the 4 new tables + `consumos.opciones`; web read/write path
 - [ ] **T4**: Menú admin page with top tabs (`Resumen | Menú | Opciones | Horarios | Apariencia | Enlace y QR | Pedidos online`); move plato/category CRUD from `Soporte`; `Opciones` library; dish `Opciones` + `Receta` tabs
 - [ ] **T5**: POS (`Dashboard` + `Camarera`): modifier picker dialog, cart `lineId`, `orderWrites` with `opciones`, checkout grouping by fingerprint (`Dashboard` + `MesaCloseAccountModal`)
@@ -73,7 +74,10 @@ Out:
 - Route per task: delegated direct (`agy` writer, Claude reviews).
 
 ## Progress
-- T1, T2 in progress.
+- T1, T2 done in commit d25deac (T1 migration file only, not applied to prod; T2 16 tests).
+- T3 in progress:
+  - Modified: `electron/persistence/schema.ts`, `electron/persistence/syncPullRegistry.ts`, `electron/persistence/cloudApply.ts`, `electron/persistence/payrollSyncStore.ts`, `electron/persistence/payrollSyncClient.ts`, `electron/persistence/tenantStore.ts`, `electron/persistence/ipc.ts`, `electron/main.ts`, `src/shared/lib/catalogContracts.ts`, `src/shared/lib/ordersLocal.ts`, `src/shared/lib/localFirst.ts`, `src/shared/types/electron.d.ts`
+  - Added: `src/features/menu/lib/modifierTypes.ts`, `src/features/menu/lib/modifiersRepo.ts`, `src/features/menu/lib/modifiersRepo.test.ts`, `src/shared/lib/ordersLocal.test.ts`, `test/local-sqlite-modifiers.test.ts`
 
 ## Next step
-T3
+T3 review

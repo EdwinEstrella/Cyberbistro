@@ -460,6 +460,192 @@ export function applyCloudRecipeRows(
   }
 }
 
+export function applyCloudModifierGroupRows(
+  db: DatabaseSync,
+  tenantId: string,
+  groups: Array<Record<string, unknown>>,
+): void {
+  const stmt = db.prepare(`
+    INSERT INTO modifier_groups (id, tenant_id, nombre, obligatorio, min_select, max_select, sort_order, activo, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      nombre = excluded.nombre,
+      obligatorio = excluded.obligatorio,
+      min_select = excluded.min_select,
+      max_select = excluded.max_select,
+      sort_order = excluded.sort_order,
+      activo = excluded.activo,
+      created_at = excluded.created_at,
+      updated_at = excluded.updated_at
+  `);
+  for (const g of groups) {
+    if (!g || typeof g !== "object" || !g.id || !g.nombre) continue;
+    const id = String(g.id);
+    if (hasPendingCloudWrite(db, tenantId, "modifier_groups", id)) continue;
+    const rawMin = Number(g.min_select ?? 0);
+    const minSelect = Number.isFinite(rawMin) ? Math.max(0, Math.trunc(rawMin)) : 0;
+    const rawMax = Number(g.max_select ?? 1);
+    const maxSelect = Number.isFinite(rawMax) ? Math.max(Math.max(1, minSelect), Math.trunc(rawMax)) : Math.max(1, minSelect);
+    const rawSort = Number(g.sort_order ?? 0);
+    const sortOrder = Number.isFinite(rawSort) ? Math.trunc(rawSort) : 0;
+    stmt.run(
+      id,
+      tenantId,
+      String(g.nombre),
+      toIntFlag(g.obligatorio ?? false),
+      minSelect,
+      maxSelect,
+      sortOrder,
+      toIntFlag(g.activo ?? true),
+      g.created_at ? String(g.created_at) : null,
+      g.updated_at ? String(g.updated_at) : null,
+    );
+  }
+}
+
+export function applyCloudModifierOptionRows(
+  db: DatabaseSync,
+  tenantId: string,
+  options: Array<Record<string, unknown>>,
+): void {
+  const stmt = db.prepare(`
+    INSERT INTO modifier_options (id, tenant_id, group_id, nombre, precio_extra, max_cantidad, disponible, sort_order, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      group_id = excluded.group_id,
+      nombre = excluded.nombre,
+      precio_extra = excluded.precio_extra,
+      max_cantidad = excluded.max_cantidad,
+      disponible = excluded.disponible,
+      sort_order = excluded.sort_order,
+      created_at = excluded.created_at,
+      updated_at = excluded.updated_at
+  `);
+  for (const opt of options) {
+    if (!opt || typeof opt !== "object" || !opt.id || !opt.group_id || !opt.nombre) continue;
+    const id = String(opt.id);
+    if (hasPendingCloudWrite(db, tenantId, "modifier_options", id)) continue;
+    const rawPrice = Number(opt.precio_extra ?? 0);
+    const precioExtra = Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : 0;
+    const rawMaxQty = Number(opt.max_cantidad ?? 1);
+    const maxCantidad = Number.isFinite(rawMaxQty) && rawMaxQty >= 1 ? Math.trunc(rawMaxQty) : 1;
+    const rawSort = Number(opt.sort_order ?? 0);
+    const sortOrder = Number.isFinite(rawSort) ? Math.trunc(rawSort) : 0;
+    stmt.run(
+      id,
+      tenantId,
+      String(opt.group_id),
+      String(opt.nombre),
+      precioExtra,
+      maxCantidad,
+      toIntFlag(opt.disponible ?? true),
+      sortOrder,
+      opt.created_at ? String(opt.created_at) : null,
+      opt.updated_at ? String(opt.updated_at) : null,
+    );
+  }
+}
+
+export function applyCloudPlatoModifierGroupRows(
+  db: DatabaseSync,
+  tenantId: string,
+  links: Array<Record<string, unknown>>,
+): void {
+  const findConflicting = db.prepare(`
+    SELECT id FROM plato_modifier_groups
+    WHERE tenant_id = ? AND plato_id = ? AND group_id = ? AND id != ?
+  `);
+  const deleteStale = db.prepare(`
+    DELETE FROM plato_modifier_groups
+    WHERE tenant_id = ? AND plato_id = ? AND group_id = ? AND id != ?
+  `);
+  const stmt = db.prepare(`
+    INSERT INTO plato_modifier_groups (id, tenant_id, plato_id, group_id, sort_order, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      plato_id = excluded.plato_id,
+      group_id = excluded.group_id,
+      sort_order = excluded.sort_order,
+      created_at = excluded.created_at,
+      updated_at = excluded.updated_at
+  `);
+  for (const link of links) {
+    if (!link || typeof link !== "object" || !link.id || link.plato_id == null || !link.group_id) continue;
+    const id = String(link.id);
+    if (hasPendingCloudWrite(db, tenantId, "plato_modifier_groups", id)) continue;
+    const platoId = String(link.plato_id);
+    const groupId = String(link.group_id);
+    const rawSort = Number(link.sort_order ?? 0);
+    const sortOrder = Number.isFinite(rawSort) ? Math.trunc(rawSort) : 0;
+    // Reconcile natural-key (plato_id, group_id) replacements before insert so
+    // pull does not collide with a deleted-in-cloud link prior to delete reconciliation.
+    const conflicting = findConflicting.get(tenantId, platoId, groupId, id) as { id: string } | undefined;
+    if (conflicting) {
+      if (hasPendingCloudWrite(db, tenantId, "plato_modifier_groups", conflicting.id)) continue;
+      deleteStale.run(tenantId, platoId, groupId, id);
+    }
+    stmt.run(
+      id,
+      tenantId,
+      platoId,
+      groupId,
+      sortOrder,
+      link.created_at ? String(link.created_at) : null,
+      link.updated_at ? String(link.updated_at) : null,
+    );
+  }
+}
+
+export function applyCloudModifierOptionRecipeRows(
+  db: DatabaseSync,
+  tenantId: string,
+  recipes: Array<Record<string, unknown>>,
+): void {
+  const findConflicting = db.prepare(`
+    SELECT id FROM modifier_option_recetas
+    WHERE tenant_id = ? AND option_id = ? AND insumo_id = ? AND id != ?
+  `);
+  const deleteStale = db.prepare(`
+    DELETE FROM modifier_option_recetas
+    WHERE tenant_id = ? AND option_id = ? AND insumo_id = ? AND id != ?
+  `);
+  const stmt = db.prepare(`
+    INSERT INTO modifier_option_recetas (id, tenant_id, option_id, insumo_id, cantidad, unidad, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      option_id = excluded.option_id,
+      insumo_id = excluded.insumo_id,
+      cantidad = excluded.cantidad,
+      unidad = excluded.unidad,
+      created_at = excluded.created_at,
+      updated_at = excluded.updated_at
+  `);
+  for (const recipe of recipes) {
+    if (!recipe || typeof recipe !== "object" || !recipe.id || !recipe.option_id || !recipe.insumo_id) continue;
+    const id = String(recipe.id);
+    if (hasPendingCloudWrite(db, tenantId, "modifier_option_recetas", id)) continue;
+    const optionId = String(recipe.option_id);
+    const insumoId = String(recipe.insumo_id);
+    const cantidad = Number(recipe.cantidad);
+    if (!Number.isFinite(cantidad) || cantidad <= 0) continue;
+    const conflicting = findConflicting.get(tenantId, optionId, insumoId, id) as { id: string } | undefined;
+    if (conflicting) {
+      if (hasPendingCloudWrite(db, tenantId, "modifier_option_recetas", conflicting.id)) continue;
+      deleteStale.run(tenantId, optionId, insumoId, id);
+    }
+    stmt.run(
+      id,
+      tenantId,
+      optionId,
+      insumoId,
+      cantidad,
+      recipe.unidad != null && String(recipe.unidad).trim() !== "" ? String(recipe.unidad) : null,
+      recipe.created_at ? String(recipe.created_at) : null,
+      recipe.updated_at ? String(recipe.updated_at) : null,
+    );
+  }
+}
+
 /**
  * Applies cloud operational cycles into the local mirror, mapping the cloud shape
  * (efectivo_inicial, closed_at-derived open/closed state) onto the local columns
@@ -1183,8 +1369,8 @@ export function applyCloudConsumoRows(
   const ensureBranch = db.prepare("INSERT OR IGNORE INTO sucursales (id, tenant_id, name) VALUES (?, ?, ?)");
   ensureBranch.run(defaultBranchId, tenantId, "Principal");
   const stmt = db.prepare(`
-    INSERT INTO consumos (id, tenant_id, sucursal_id, comanda_id, plato_id, name, nombre, quantity, cantidad, unit_price, precio_unitario, subtotal, tipo, state, estado, factura_id, mesa_numero, created_by_auth_user_id, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO consumos (id, tenant_id, sucursal_id, comanda_id, plato_id, name, nombre, quantity, cantidad, unit_price, precio_unitario, subtotal, tipo, state, estado, factura_id, mesa_numero, opciones, created_by_auth_user_id, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       sucursal_id = excluded.sucursal_id,
       comanda_id = excluded.comanda_id,
@@ -1201,6 +1387,7 @@ export function applyCloudConsumoRows(
       estado = CASE WHEN consumos.estado = 'pagado' THEN 'pagado' ELSE excluded.estado END,
       factura_id = COALESCE(consumos.factura_id, excluded.factura_id),
       mesa_numero = excluded.mesa_numero,
+      opciones = excluded.opciones,
       created_by_auth_user_id = excluded.created_by_auth_user_id,
       updated_at = excluded.updated_at
   `);
@@ -1228,6 +1415,11 @@ export function applyCloudConsumoRows(
     const itemName = c.nombre ? String(c.nombre) : (c.name ? String(c.name) : "Item");
     const estado = c.estado ? String(c.estado) : "pendiente";
     const state = stateMap[estado] || "sent_to_kitchen";
+    const opcionesStr = c.opciones == null
+      ? null
+      : (typeof c.opciones === "string"
+        ? (c.opciones.trim() ? c.opciones : null)
+        : JSON.stringify(c.opciones));
 
     stmt.run(
       String(c.id),
@@ -1247,6 +1439,7 @@ export function applyCloudConsumoRows(
       estado,
       c.factura_id ? String(c.factura_id) : null,
       c.mesa_numero != null ? Number(c.mesa_numero) : null,
+      opcionesStr,
       c.created_by_auth_user_id ? String(c.created_by_auth_user_id) : null,
       c.created_at ? String(c.created_at) : new Date().toISOString(),
       c.updated_at ? String(c.updated_at) : new Date().toISOString(),
@@ -1344,6 +1537,10 @@ export function applyCloudDeletes(
     "payroll_cloud_adjustments",
     "platos",
     "menu_categories",
+    "modifier_groups",
+    "modifier_options",
+    "plato_modifier_groups",
+    "modifier_option_recetas",
     "mesas_estado",
     "cocina_estado",
     "comandas",

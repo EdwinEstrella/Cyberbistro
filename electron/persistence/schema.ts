@@ -501,6 +501,7 @@ export function initializeTenantSchema(database: DatabaseSync, tenantId: string)
   ensureSalonCocinaSchemaEvolution(database);
   ensureInventorySchemaEvolution(database);
   ensurePlatosSchemaEvolution(database);
+  ensureModifiersSchemaEvolution(database);
   ensureFiscalCheckoutSchemaEvolution(database);
   ensureEcfDocumentsSchemaEvolution(database);
   database.exec(`
@@ -515,6 +516,70 @@ function ensurePlatosSchemaEvolution(database: DatabaseSync): void {
   const columns = getTableColumns(database, "platos");
   if (columns.length > 0 && !columns.includes("is_extra")) {
     database.exec("ALTER TABLE platos ADD COLUMN is_extra INTEGER NOT NULL DEFAULT 0;");
+  }
+}
+
+function ensureModifiersSchemaEvolution(database: DatabaseSync): void {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS modifier_groups (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL REFERENCES tenants(id),
+      nombre TEXT NOT NULL,
+      obligatorio INTEGER NOT NULL DEFAULT 0 CHECK (obligatorio IN (0, 1)),
+      min_select INTEGER NOT NULL DEFAULT 0 CHECK (min_select >= 0),
+      max_select INTEGER NOT NULL DEFAULT 1 CHECK (max_select >= 1),
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      activo INTEGER NOT NULL DEFAULT 1 CHECK (activo IN (0, 1)),
+      created_at TEXT,
+      updated_at TEXT,
+      CHECK (min_select <= max_select)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS modifier_options (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL REFERENCES tenants(id),
+      group_id TEXT NOT NULL REFERENCES modifier_groups(id) ON DELETE CASCADE,
+      nombre TEXT NOT NULL,
+      precio_extra REAL NOT NULL DEFAULT 0 CHECK (precio_extra >= 0),
+      max_cantidad INTEGER NOT NULL DEFAULT 1 CHECK (max_cantidad >= 1),
+      disponible INTEGER NOT NULL DEFAULT 1 CHECK (disponible IN (0, 1)),
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT,
+      updated_at TEXT
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS plato_modifier_groups (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL REFERENCES tenants(id),
+      plato_id TEXT NOT NULL REFERENCES platos(id) ON DELETE CASCADE,
+      group_id TEXT NOT NULL REFERENCES modifier_groups(id) ON DELETE CASCADE,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT,
+      updated_at TEXT,
+      UNIQUE (plato_id, group_id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS modifier_option_recetas (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL REFERENCES tenants(id),
+      option_id TEXT NOT NULL REFERENCES modifier_options(id) ON DELETE CASCADE,
+      insumo_id TEXT NOT NULL REFERENCES productos_inventario(id) ON DELETE CASCADE,
+      cantidad REAL NOT NULL CHECK (cantidad > 0),
+      unidad TEXT,
+      created_at TEXT,
+      updated_at TEXT,
+      UNIQUE (option_id, insumo_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_modifier_groups_tenant_id ON modifier_groups (tenant_id);
+    CREATE INDEX IF NOT EXISTS idx_modifier_options_tenant_id ON modifier_options (tenant_id);
+    CREATE INDEX IF NOT EXISTS idx_modifier_options_group_id ON modifier_options (group_id);
+    CREATE INDEX IF NOT EXISTS idx_plato_modifier_groups_tenant_id ON plato_modifier_groups (tenant_id);
+    CREATE INDEX IF NOT EXISTS idx_plato_modifier_groups_plato_id ON plato_modifier_groups (plato_id);
+    CREATE INDEX IF NOT EXISTS idx_plato_modifier_groups_group_id ON plato_modifier_groups (group_id);
+    CREATE INDEX IF NOT EXISTS idx_modifier_option_recetas_tenant_id ON modifier_option_recetas (tenant_id);
+    CREATE INDEX IF NOT EXISTS idx_modifier_option_recetas_option_id ON modifier_option_recetas (option_id);
+  `);
+
+  const consumoColumns = getTableColumns(database, "consumos");
+  if (consumoColumns.length > 0 && !consumoColumns.includes("opciones")) {
+    database.exec("ALTER TABLE consumos ADD COLUMN opciones TEXT;");
   }
 }
 
