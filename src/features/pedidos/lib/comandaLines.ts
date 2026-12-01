@@ -1,11 +1,13 @@
 import type { DigitalOrder, DigitalOrderItem } from './pedidosTypes';
 import { buildMapsUrl } from '../../digital-menu/lib/deliveryOrder';
+import { parseOptionSnapshot, type OptionSnapshot } from '../../menu/lib/modifiers';
 
 export interface ComandaItemPayload {
   nombre: string;
   precio: number;
   cantidad: number;
   notas: string;
+  opciones?: OptionSnapshot[];
 }
 
 export function buildComandaItemsFromOrderItems(activeItems: DigitalOrderItem[]): ComandaItemPayload[] {
@@ -27,11 +29,13 @@ export function buildComandaItemsFromOrderItems(activeItems: DigitalOrderItem[])
   const result: ComandaItemPayload[] = [];
 
   for (const dish of mainItems) {
+    const opciones = parseOptionSnapshot(dish.opciones);
     result.push({
       nombre: dish.name_snapshot,
       precio: dish.quantity > 0 ? dish.subtotal / dish.quantity : dish.price_snapshot,
       cantidad: dish.quantity,
       notas: dish.notes || '',
+      ...(opciones.length > 0 ? { opciones } : {}),
     });
 
     const dishExtras = extrasByParentId.get(dish.id) ?? [];

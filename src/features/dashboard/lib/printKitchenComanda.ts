@@ -83,6 +83,7 @@ export async function printKitchenComanda(tid: string, comanda: Record<string, u
           precio?: number;
           categoria?: string;
           notas?: string;
+          opciones?: unknown;
         }>) || [],
       notas: (comanda.notas as string | null) || null,
       created_at: comanda.created_at,

@@ -67,6 +67,36 @@ describe('comandaLines', () => {
         notas: '',
       });
     });
+
+    it('carries opciones onto comanda items when present', () => {
+      const opciones = [
+        {
+          group_id: 'g1',
+          group_name: 'Carne',
+          option_id: 'o1',
+          option_name: 'Pollo horneado',
+          extra_price: 75,
+          quantity: 1,
+        },
+      ];
+      const items: DigitalOrderItem[] = [
+        {
+          id: 'dish-1',
+          order_id: 'ord-1',
+          plato_id: 10,
+          name_snapshot: 'Plato del día',
+          price_snapshot: 250,
+          quantity: 1,
+          subtotal: 325,
+          status: 'active',
+          parent_item_id: null,
+          opciones,
+        },
+      ];
+
+      const comandaItems = buildComandaItemsFromOrderItems(items);
+      expect(comandaItems[0].opciones).toEqual(opciones);
+    });
   });
 
   describe('buildComandaNotas', () => {

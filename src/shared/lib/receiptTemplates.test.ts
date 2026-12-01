@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import QRCode from "qrcode";
 import {
+  buildComandaReceiptHtml,
   buildDispatchSlipHtml,
   buildFacturaReceiptHtml,
   buildNominaReceiptHtml,
@@ -426,6 +427,144 @@ describe("receiptTemplates fiscal regression", () => {
         80
       );
       expect(efectivoHtml).toContain(">EFECTIVO</td>");
+    });
+  });
+
+  describe("modifier options on kitchen comanda and factura receipts", () => {
+    it("renders indented option sub-lines (> name / > Nx name) with required choices first before notas in buildComandaReceiptHtml", () => {
+      const html = buildComandaReceiptHtml(
+        tenant,
+        {
+          id: "comanda-mod-1",
+          numero_comanda: 15,
+          mesa_numero: 5,
+          items: [
+            {
+              nombre: "Plato del día",
+              cantidad: 1,
+              categoria: "Almuerzos",
+              notas: "Sin cebolla",
+              opciones: [
+                {
+                  group_id: "g-opt",
+                  group_name: "Adicionales",
+                  option_id: "o-tost",
+                  option_name: "Tostones",
+                  extra_price: 30,
+                  quantity: 2,
+                  required: false,
+                },
+                {
+                  group_id: "g-req",
+                  group_name: "Carne",
+                  option_id: "o-pollo",
+                  option_name: "Pollo horneado",
+                  extra_price: 75,
+                  quantity: 1,
+                  required: true,
+                },
+                {
+                  group_id: "g-opt",
+                  group_name: "Adicionales",
+                  option_id: "o-agua",
+                  option_name: "Aguacate",
+                  extra_price: 40,
+                  quantity: 1,
+                  required: false,
+                },
+              ],
+            },
+          ],
+        },
+        80
+      );
+
+      expect(html).toContain("&gt; Pollo horneado");
+      expect(html).toContain("&gt; 2x Tostones");
+      expect(html).toContain("&gt; Aguacate");
+      expect(html).toContain("↳ Sin cebolla");
+
+      const posPollo = html.indexOf("&gt; Pollo horneado");
+      const posTostones = html.indexOf("&gt; 2x Tostones");
+      const posAguacate = html.indexOf("&gt; Aguacate");
+      const posNota = html.indexOf("↳ Sin cebolla");
+      // Required choice first, then optional choices in snapshot order, then notas
+      expect(posPollo).toBeLessThan(posTostones);
+      expect(posTostones).toBeLessThan(posAguacate);
+      expect(posAguacate).toBeLessThan(posNota);
+    });
+
+    it("renders muted options summary with extra prices on factura receipt and keeps qty/price row", async () => {
+      const html = await buildFacturaReceiptHtml(
+        tenant,
+        baseFactura({
+          items: [
+            {
+              cantidad: 2,
+              nombre: "Mofongo",
+              precio_unitario: 385,
+              subtotal: 770,
+              descripcion: "Pollo horneado, 2x Tostones, Ensalada",
+              opciones: [
+                {
+                  group_id: "g1",
+                  group_name: "Carne",
+                  option_id: "o1",
+                  option_name: "Pollo horneado",
+                  extra_price: 75,
+                  quantity: 1,
+                },
+                {
+                  group_id: "g2",
+                  group_name: "Extras",
+                  option_id: "o2",
+                  option_name: "Tostones",
+                  extra_price: 30,
+                  quantity: 2,
+                },
+                {
+                  group_id: "g3",
+                  group_name: "Guarnición",
+                  option_id: "o3",
+                  option_name: "Ensalada",
+                  extra_price: 0,
+                  quantity: 1,
+                },
+              ],
+            },
+          ],
+        }),
+        42,
+        80
+      );
+
+      expect(html).toContain("fdo-item-options");
+      expect(html).toContain("c/ Pollo horneado (+75), 2x Tostones (+30), Ensalada");
+      expect(html).toContain("RD$ 385.00 × 2");
+      expect(html).toContain("RD$ 770.00");
+    });
+
+    it("renders descripcion fallback when opciones array is absent on factura item and omits sub-line for plain items", async () => {
+      const withDesc = await buildFacturaReceiptHtml(
+        tenant,
+        baseFactura({
+          items: [
+            {
+              cantidad: 1,
+              nombre: "Pasta",
+              precio_unitario: 300,
+              subtotal: 300,
+              descripcion: "Salsa Alfredo",
+            },
+          ],
+        }),
+        43,
+        80
+      );
+      expect(withDesc).toContain("c/ Salsa Alfredo");
+
+      const plain = await buildFacturaReceiptHtml(tenant, baseFactura(), 44, 80);
+      expect(plain).not.toContain('class="fdo-item-options"');
     });
   });
 });

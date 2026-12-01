@@ -9,6 +9,13 @@ import { TenantSQLiteImporter, type LegacyImportChunk, type LegacyImportManifest
 import { PayrollSyncOrchestrator } from "./payrollSyncOrchestrator";
 import { isBlockingCycleOutboxError } from "./ghostCycleReconcile";
 import { parseConsumoOpciones, serializeConsumoOpciones } from "../../src/shared/lib/consumoOpciones";
+import {
+  computeInventoryDeductions,
+  extractOptionIdsFromInvoiceItems,
+  type DishRecipeInput,
+  type InvoiceDeductionItemInput,
+  type OptionRecipeInput,
+} from "../../src/shared/lib/inventoryDeductions";
 import type { DesktopCommand, DesktopRepositoryStore } from "../../src/shared/lib/desktopRepository";
 import type { CatalogCommand } from "../../src/shared/lib/catalogContracts";
 import type { OrdersCommand } from "../../src/shared/lib/ordersContracts";
@@ -171,29 +178,60 @@ export class TenantStore implements DesktopRepositoryStore, SalesFiscalRepositor
       const branchId = String(invoice.sucursal_id ?? "main-process-default");
       const rawItems = typeof invoice.items === "string" ? JSON.parse(invoice.items) : invoice.items;
       if (!Array.isArray(rawItems)) continue;
-      for (const item of rawItems as Array<Record<string, unknown>>) {
-        const plateId = String(item.plato_id ?? item.id ?? "");
-        const itemQuantity = Number(item.cantidad ?? item.quantity ?? 0);
-        if (!plateId || !Number.isFinite(itemQuantity) || itemQuantity <= 0) continue;
-        const recipes = this.database.prepare(`
-          SELECT COALESCE(inventory_product_id, insumo_id) AS product_id,
-                 COALESCE(quantity, cantidad) AS recipe_quantity
+
+      const items = rawItems as InvoiceDeductionItemInput[];
+      const plateIds = Array.from(
+        new Set(
+          items
+            .filter((item) => {
+              const qty = Number(item.cantidad ?? item.quantity ?? 0);
+              return Number.isFinite(qty) && qty > 0;
+            })
+            .map((item) => String(item.plato_id ?? item.id ?? "").trim())
+            .filter((id) => id.length > 0),
+        ),
+      );
+      const optionIds = extractOptionIdsFromInvoiceItems(items);
+      if (plateIds.length === 0 && optionIds.length === 0) continue;
+
+      const dishRecipes: DishRecipeInput[] = [];
+      for (let i = 0; i < plateIds.length; i += 200) {
+        const chunk = plateIds.slice(i, i + 200);
+        const placeholders = chunk.map(() => "?").join(", ");
+        const rows = this.database.prepare(`
+          SELECT plato_id,
+                 COALESCE(inventory_product_id, insumo_id) AS insumo_id,
+                 COALESCE(quantity, cantidad) AS cantidad
           FROM recetas
-          WHERE tenant_id = ? AND plato_id = ? AND (sucursal_id IS NULL OR sucursal_id = ?)
-        `).all(this.tenantId, plateId, branchId) as Array<{ product_id: string; recipe_quantity: number }>;
-        for (const recipe of recipes) {
-          const quantity = Number(recipe.recipe_quantity) * itemQuantity;
-          const key = `${branchId}\u0000${recipe.product_id}`;
-          const current = deductions.get(key);
-          deductions.set(key, {
-            branchId,
-            productId: recipe.product_id,
-            quantity: (current?.quantity ?? 0) + quantity,
-            invoiceId: write.rowId,
-            reference: `Invoice #${String(invoice.numero_factura ?? write.rowId)}`,
-            userId: write.authUserId ?? null,
-          });
-        }
+          WHERE tenant_id = ? AND plato_id IN (${placeholders}) AND (sucursal_id IS NULL OR sucursal_id = ?)
+        `).all(this.tenantId, ...chunk, branchId) as DishRecipeInput[];
+        dishRecipes.push(...rows);
+      }
+
+      const optionRecipes: OptionRecipeInput[] = [];
+      for (let i = 0; i < optionIds.length; i += 200) {
+        const chunk = optionIds.slice(i, i + 200);
+        const placeholders = chunk.map(() => "?").join(", ");
+        const rows = this.database.prepare(`
+          SELECT option_id, insumo_id, cantidad
+          FROM modifier_option_recetas
+          WHERE tenant_id = ? AND option_id IN (${placeholders})
+        `).all(this.tenantId, ...chunk) as OptionRecipeInput[];
+        optionRecipes.push(...rows);
+      }
+
+      const invoiceDeductions = computeInventoryDeductions({ items, dishRecipes, optionRecipes });
+      for (const [productId, quantity] of invoiceDeductions.entries()) {
+        const key = `${branchId}\u0000${productId}`;
+        const current = deductions.get(key);
+        deductions.set(key, {
+          branchId,
+          productId,
+          quantity: (current?.quantity ?? 0) + quantity,
+          invoiceId: write.rowId,
+          reference: `Invoice #${String(invoice.numero_factura ?? write.rowId)}`,
+          userId: write.authUserId ?? null,
+        });
       }
     }
 

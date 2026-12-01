@@ -8,6 +8,12 @@ import { commitLanEdgeCursor, getLanEdgeBaseUrl, publishLanOutboxEntry, publishL
 import { ncfPayloadFromReservedSequence, prepareNcfForFacturaInsert, normalizeNcfSequenceMap, type TenantNcfRow } from "./ncf";
 import { ecfRangeTerminalMessage, enforceEcfRangeLocally } from "./ecfRangeErrors";
 import { buildEcfDocumentPayloadForServer, buildFiscalOutboxPayloadForServer } from "./fiscalSyncPayload";
+import {
+  computeInventoryDeductions,
+  extractOptionIdsFromInvoiceItems,
+  type InvoiceDeductionItemInput,
+  type OptionRecipeInput,
+} from "./inventoryDeductions";
 
 export const LOCAL_FIRST_MIRROR_TABLES = [
   "tenants",
@@ -3144,11 +3150,7 @@ export async function processInvoiceInventoryDeduction(
   if (!shouldUseIndexedDb()) return;
   if (!payload || !payload.items || !Array.isArray(payload.items)) return;
 
-  const items = payload.items as Array<{
-    plato_id: number;
-    nombre: string;
-    cantidad: number;
-  }>;
+  const items = payload.items as InvoiceDeductionItemInput[];
 
   const db = await openLocalFirstDb(tenantId);
   try {
@@ -3168,20 +3170,57 @@ export async function processInvoiceInventoryDeduction(
       req.onerror = () => reject(req.error);
     });
 
-    const soldPlatoIds = new Set(items.map(i => i.plato_id));
-    const activeRecetas = recetasStore.filter(r => r.tenant_id === tenantId && soldPlatoIds.has(r.plato_id));
+    const soldPlatoIds = new Set(
+      items
+        .map((i) => String(i.plato_id ?? i.id ?? "").trim())
+        .filter((id) => id.length > 0)
+    );
+    const activeRecetas = recetasStore.filter(
+      (r) => r.tenant_id === tenantId && soldPlatoIds.has(String(r.plato_id ?? "").trim())
+    );
 
-    if (activeRecetas.length === 0) return;
-
-    const deductions = new Map<string, number>();
-
-    for (const item of items) {
-      const itemRecetas = activeRecetas.filter(r => r.plato_id === item.plato_id);
-      for (const r of itemRecetas) {
-        const currentVal = deductions.get(r.insumo_id) || 0;
-        deductions.set(r.insumo_id, currentVal + (Number(r.cantidad) * item.cantidad));
+    const involvedOptionIds = extractOptionIdsFromInvoiceItems(items);
+    let activeOptionRecipes: OptionRecipeInput[] = [];
+    if (involvedOptionIds.length > 0) {
+      const optionIdSet = new Set(involvedOptionIds);
+      if (db.objectStoreNames?.contains?.("modifier_option_recetas")) {
+        const optionRecetasStore = await new Promise<any[]>((resolve, reject) => {
+          const tx = db.transaction("modifier_option_recetas", "readonly");
+          const store = tx.objectStore("modifier_option_recetas");
+          const req = store.getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+        activeOptionRecipes = optionRecetasStore.filter(
+          (r) => r.tenant_id === tenantId && optionIdSet.has(String(r.option_id ?? "").trim())
+        );
+      } else {
+        try {
+          const { data, error } = await supabase
+            .from("modifier_option_recetas")
+            .select("option_id, insumo_id, cantidad, tenant_id")
+            .eq("tenant_id", tenantId)
+            .in("option_id", involvedOptionIds);
+          if (error) {
+            console.warn("[localFirst] Failed to fetch modifier_option_recetas for deduction:", error.message);
+          } else if (Array.isArray(data)) {
+            activeOptionRecipes = (data as Array<Record<string, unknown>>).filter(
+              (r) => r.tenant_id === tenantId && optionIdSet.has(String(r.option_id ?? "").trim())
+            ) as OptionRecipeInput[];
+          }
+        } catch (err) {
+          console.warn("[localFirst] Failed to fetch modifier_option_recetas for deduction:", err);
+        }
       }
     }
+
+    const deductions = computeInventoryDeductions({
+      items,
+      dishRecipes: activeRecetas,
+      optionRecipes: activeOptionRecipes,
+    });
+
+    if (deductions.size === 0) return;
 
     for (const [insumoId, qtyToDeduct] of deductions.entries()) {
       const producto = productosInventarioStore.find(p => p.id === insumoId && p.tenant_id === tenantId);

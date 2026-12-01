@@ -541,4 +541,235 @@ describe("SQLite modifier tables, sync, commands, and consumos.opciones", () => 
     expect(pushed[1].opciones).toEqual(snapshot);
     expect(pushed[2].opciones).toBeNull();
   });
+
+  describe("TenantStore.commitCheckout inventory deduction with option recipes", () => {
+    function seedInventoryCheckoutFixture(catalog: CatalogRepository, store: TenantStore) {
+      seedDishAndIngredient(catalog, store);
+      const db = store.getDatabase();
+
+      // Add a second inventory product (carne/pan) and set initial stock
+      catalog.execute({
+        type: "catalog.inventory-product.upsert",
+        id: "insumo-dish",
+        name: "Carne",
+        unit: "unit",
+      });
+      db.prepare("UPDATE productos_inventario SET stock_actual = 50, costo_promedio = 10 WHERE id = 'insumo-1' AND tenant_id = ?").run(tenantId);
+      db.prepare("UPDATE productos_inventario SET stock_actual = 40, costo_promedio = 20 WHERE id = 'insumo-dish' AND tenant_id = ?").run(tenantId);
+
+      // Dish recipe: 1 unit of insumo-dish per burger
+      catalog.execute({
+        type: "catalog.recipe.upsert",
+        id: "receta-dish-1",
+        platoId: "42",
+        inventoryProductId: "insumo-dish",
+        quantity: 1,
+      });
+
+      // Modifier group, option, and option recipe: 2 oz of insumo-1 per option
+      catalog.execute({
+        type: "catalog.modifier-group.upsert",
+        id: "grp-1",
+        nombre: "Extras",
+        obligatorio: false,
+        min_select: 0,
+        max_select: 3,
+        sort_order: 0,
+        activo: true,
+      });
+      catalog.execute({
+        type: "catalog.modifier-option.upsert",
+        id: "opt-bacon",
+        group_id: "grp-1",
+        nombre: "Tocineta",
+        precio_extra: 50,
+        max_cantidad: 3,
+        disponible: true,
+        sort_order: 0,
+      });
+      catalog.execute({
+        type: "catalog.modifier-option-receta.upsert",
+        id: "opt-rec-1",
+        option_id: "opt-bacon",
+        insumo_id: "insumo-1",
+        cantidad: 2,
+        unidad: "oz",
+      });
+
+      // Drain setup outbox entries so checkout outbox assertions stay clean
+      const syncStore = new SQLitePayrollSyncStore(db, tenantId);
+      for (const op of syncStore.claim(Date.now())) {
+        syncStore.settle(op.id, "synced", {});
+      }
+      return db;
+    }
+
+    function runCheckoutWithItems(store: TenantStore, invoiceId: string, numeroFactura: number, items: Array<Record<string, unknown>>) {
+      return store.commitCheckout({
+        tenantId,
+        branchId: "branch-1",
+        commitId: `commit-${invoiceId}`,
+        invoiceId,
+        fiscalMode: "internal_receipt",
+        total: 500,
+        writes: [
+          {
+            tenantId,
+            tableName: "facturas",
+            rowId: invoiceId,
+            op: "insert",
+            authUserId: "user-1",
+            deviceId: "dev-1",
+            payload: {
+              id: invoiceId,
+              tenant_id: tenantId,
+              sucursal_id: "branch-1",
+              numero_factura: numeroFactura,
+              metodo_pago: "efectivo",
+              estado: "pagada",
+              subtotal: 500,
+              itbis: 0,
+              total: 500,
+              items,
+            },
+          },
+        ],
+      });
+    }
+
+    it("deducts both dish recipe and option recipe in the same checkout transaction", () => {
+      const { store, catalog } = openStore();
+      const db = seedInventoryCheckoutFixture(catalog, store);
+
+      const res = runCheckoutWithItems(store, "inv-1", 101, [
+        {
+          plato_id: 42,
+          nombre: "Hamburguesa",
+          cantidad: 1,
+          precio_unitario: 400,
+          subtotal: 400,
+          opciones: [
+            { group_id: "grp-1", group_name: "Extras", option_id: "opt-bacon", option_name: "Tocineta", extra_price: 50, quantity: 1 },
+          ],
+        },
+      ]);
+
+      expect(res.inventoryMovementIds).toHaveLength(2);
+      const dishStock = db.prepare("SELECT stock_actual FROM productos_inventario WHERE id = 'insumo-dish'").get() as { stock_actual: number };
+      const baconStock = db.prepare("SELECT stock_actual FROM productos_inventario WHERE id = 'insumo-1'").get() as { stock_actual: number };
+      expect(dishStock.stock_actual).toBe(39);
+      expect(baconStock.stock_actual).toBe(48);
+
+      const movements = db.prepare("SELECT producto_id, cantidad, referencia FROM inventario_movimientos ORDER BY producto_id").all() as Array<{ producto_id: string; cantidad: number; referencia: string }>;
+      expect(movements).toEqual([
+        { producto_id: "insumo-1", cantidad: 2, referencia: "Invoice #101" },
+        { producto_id: "insumo-dish", cantidad: 1, referencia: "Invoice #101" },
+      ]);
+
+      const outboxTables = db.prepare("SELECT table_name, row_id FROM sync_outbox ORDER BY rowid ASC").all() as Array<{ table_name: string; row_id: string }>;
+      expect(outboxTables.filter((r) => r.table_name === "productos_inventario")).toHaveLength(2);
+      expect(outboxTables.filter((r) => r.table_name === "inventario_movimientos")).toHaveLength(2);
+    });
+
+    it("doubles option deduction when option quantity is 2", () => {
+      const { store, catalog } = openStore();
+      const db = seedInventoryCheckoutFixture(catalog, store);
+
+      runCheckoutWithItems(store, "inv-2", 102, [
+        {
+          plato_id: 42,
+          nombre: "Hamburguesa",
+          cantidad: 1,
+          precio_unitario: 450,
+          subtotal: 450,
+          opciones: [
+            { group_id: "grp-1", group_name: "Extras", option_id: "opt-bacon", option_name: "Tocineta", extra_price: 50, quantity: 2 },
+          ],
+        },
+      ]);
+
+      const baconStock = db.prepare("SELECT stock_actual FROM productos_inventario WHERE id = 'insumo-1'").get() as { stock_actual: number };
+      expect(baconStock.stock_actual).toBe(46);
+    });
+
+    it("multiplies both dish and option deductions by item cantidad", () => {
+      const { store, catalog } = openStore();
+      const db = seedInventoryCheckoutFixture(catalog, store);
+
+      runCheckoutWithItems(store, "inv-3", 103, [
+        {
+          plato_id: 42,
+          nombre: "Hamburguesa",
+          cantidad: 3,
+          precio_unitario: 450,
+          subtotal: 1350,
+          opciones: [
+            { group_id: "grp-1", group_name: "Extras", option_id: "opt-bacon", option_name: "Tocineta", extra_price: 50, quantity: 2 },
+          ],
+        },
+      ]);
+
+      const dishStock = db.prepare("SELECT stock_actual FROM productos_inventario WHERE id = 'insumo-dish'").get() as { stock_actual: number };
+      const baconStock = db.prepare("SELECT stock_actual FROM productos_inventario WHERE id = 'insumo-1'").get() as { stock_actual: number };
+      expect(dishStock.stock_actual).toBe(37); // 40 - (1 * 3)
+      expect(baconStock.stock_actual).toBe(38); // 50 - (2 * 2 * 3)
+    });
+
+    it("sums shared insumo into a single deduction and movement when used by both dish and option", () => {
+      const { store, catalog } = openStore();
+      const db = seedInventoryCheckoutFixture(catalog, store);
+
+      // Dish also uses insumo-1 (1.5 oz) in addition to insumo-dish
+      catalog.execute({
+        type: "catalog.recipe.upsert",
+        id: "receta-dish-shared",
+        platoId: "42",
+        inventoryProductId: "insumo-1",
+        quantity: 1.5,
+      });
+
+      const res = runCheckoutWithItems(store, "inv-4", 104, [
+        {
+          plato_id: 42,
+          nombre: "Hamburguesa",
+          cantidad: 2,
+          precio_unitario: 400,
+          subtotal: 800,
+          opciones: [
+            { group_id: "grp-1", group_name: "Extras", option_id: "opt-bacon", option_name: "Tocineta", extra_price: 50, quantity: 1 },
+          ],
+        },
+      ]);
+
+      // Only 2 movements total (insumo-dish and insumo-1 summed once)
+      expect(res.inventoryMovementIds).toHaveLength(2);
+      const baconStock = db.prepare("SELECT stock_actual FROM productos_inventario WHERE id = 'insumo-1'").get() as { stock_actual: number };
+      // (1.5 dish + 2 option) * 2 items = 7 deducted -> 50 - 7 = 43
+      expect(baconStock.stock_actual).toBe(43);
+
+      const baconMovements = db.prepare("SELECT cantidad, referencia FROM inventario_movimientos WHERE producto_id = 'insumo-1'").all() as Array<{ cantidad: number; referencia: string }>;
+      expect(baconMovements).toEqual([{ cantidad: 7, referencia: "Invoice #104" }]);
+    });
+
+    it("leaves legacy items without opciones unchanged", () => {
+      const { store, catalog } = openStore();
+      const db = seedInventoryCheckoutFixture(catalog, store);
+
+      const res = runCheckoutWithItems(store, "inv-5", 105, [
+        {
+          plato_id: 42,
+          nombre: "Hamburguesa",
+          cantidad: 2,
+          precio_unitario: 350,
+          subtotal: 700,
+        },
+      ]);
+
+      expect(res.inventoryMovementIds).toHaveLength(1);
+      const dishStock = db.prepare("SELECT stock_actual FROM productos_inventario WHERE id = 'insumo-dish'").get() as { stock_actual: number };
+      const baconStock = db.prepare("SELECT stock_actual FROM productos_inventario WHERE id = 'insumo-1'").get() as { stock_actual: number };
+      expect(dishStock.stock_actual).toBe(38);
+      expect(baconStock.stock_actual).toBe(50);
+    });
+  });
 });
