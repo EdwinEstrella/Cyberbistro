@@ -21,6 +21,11 @@ import { defaultRouteForRol } from "../../../shared/lib/roleNav";
 import { saveLocalDeviceSession } from "../../../shared/lib/localFirst";
 import { consumeRememberedLogin } from "../../../shared/lib/rememberLoginStorage";
 import {
+  forgetWebLogin,
+  readWebSavedLogins,
+  rememberWebLogin,
+} from "../../../shared/lib/webSavedLogins";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -60,6 +65,10 @@ function extractRefreshTokenFromSignInPayload(data: unknown): string | null {
   return null;
 }
 
+function toWebSavedAccounts(emails: string[]) {
+  return emails.map((email) => ({ id: email, email, hasPassword: false }));
+}
+
 export function Login() {
   const navigate = useNavigate();
   const { isAuthenticated, loading: authLoading, tenantUser } = useAuth();
@@ -75,7 +84,10 @@ export function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const emailInputRef = useRef<HTMLInputElement>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
   const hasElectronUpdater = Boolean((window as any).electronAPI?.onUpdateEvents);
+  const isDesktopAccountStore = Boolean(window.electronAPI?.listSavedAccounts);
+  const canRememberLogin = secureStorageAvailable || !isDesktopAccountStore;
 
   // Auto-redirect if already authenticated (e.g. offline fallback succeeded)
   useEffect(() => {
@@ -232,14 +244,28 @@ export function Login() {
         }
       }).catch(() => setSecureStorageAvailable(false));
     } else {
+      let legacyEmail: string | null = null;
       try {
         const remembered = consumeRememberedLogin(localStorage, REMEMBER_LOGIN_KEY);
-        if (remembered.email) {
-          setEmail(remembered.email);
-          setRememberLogin(true);
-        }
+        legacyEmail = remembered.email;
       } catch {
-        localStorage.removeItem(REMEMBER_LOGIN_KEY);
+        try {
+          localStorage.removeItem(REMEMBER_LOGIN_KEY);
+        } catch {
+          // Ignore storage removal errors.
+        }
+      }
+
+      let webEmails = readWebSavedLogins(localStorage);
+      if (legacyEmail) {
+        webEmails = rememberWebLogin(localStorage, legacyEmail);
+      }
+
+      if (webEmails.length > 0) {
+        setSavedAccounts(toWebSavedAccounts(webEmails));
+        setSavedAccountId(webEmails[0]);
+        setEmail(webEmails[0]);
+        setRememberLogin(true);
       }
     }
   }, []);
@@ -257,14 +283,22 @@ export function Login() {
     setEmail(account.email);
     setPassword("");
     setRememberLogin(true);
+    if (!isDesktopAccountStore) {
+      passwordInputRef.current?.focus();
+      return;
+    }
     const response = await window.electronAPI?.getSavedAccountCredential?.(id);
     if (response?.data?.password) {
       setPassword(response.data.password);
     }
-  }, [savedAccounts]);
+  }, [isDesktopAccountStore, savedAccounts]);
 
   const deleteSavedAccount = useCallback(async (id: string) => {
-    await window.electronAPI?.deleteSavedAccount?.(id);
+    if (isDesktopAccountStore) {
+      await window.electronAPI?.deleteSavedAccount?.(id);
+    } else {
+      forgetWebLogin(localStorage, id);
+    }
     setSavedAccounts((accounts) => accounts.filter((account) => account.id !== id));
     if (savedAccountId === id) {
       setSavedAccountId("");
@@ -272,7 +306,7 @@ export function Login() {
       setPassword("");
       setRememberLogin(false);
     }
-  }, [savedAccountId]);
+  }, [isDesktopAccountStore, savedAccountId]);
 
   // Move interaction logic to event handler (Vercel best practice)
   const handleLogin = useCallback(async () => {
@@ -339,6 +373,14 @@ export function Login() {
         setIsLoading(false);
         return;
       }
+
+      if (!isDesktopAccountStore) {
+        const nextEmails = rememberLogin
+          ? rememberWebLogin(localStorage, email)
+          : forgetWebLogin(localStorage, email);
+        setSavedAccounts(toWebSavedAccounts(nextEmails));
+        setSavedAccountId(rememberLogin ? (nextEmails[0] ?? "") : "");
+      }
       
       if (Boolean((window as any).electronAPI)) {
         await saveLocalDeviceSession(
@@ -357,7 +399,7 @@ export function Login() {
       setTimeout(() => navigate(dest), 300);
     }
     setIsLoading(false);
-  }, [email, isLoading, password, navigate, rememberLogin, secureStorageAvailable]);
+  }, [email, isDesktopAccountStore, isLoading, password, navigate, rememberLogin, secureStorageAvailable]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
@@ -486,7 +528,7 @@ export function Login() {
                               value={account.id}
                               className="focus:bg-[#222] focus:text-white cursor-pointer text-[13px]"
                             >
-                              {account.email}{account.hasPassword ? "" : " (sin contraseña guardada)"}
+                              {account.email}{isDesktopAccountStore && !account.hasPassword ? " (sin contraseña guardada)" : ""}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -550,6 +592,7 @@ export function Login() {
                         </svg>
                       </div>
                       <input
+                        ref={passwordInputRef}
                         id="login-password"
                         type={showPassword ? "text" : "password"}
                         autoComplete="current-password"
@@ -589,7 +632,7 @@ export function Login() {
                       id="login-remember"
                       type="checkbox"
                       checked={rememberLogin}
-                      disabled={!secureStorageAvailable}
+                      disabled={!canRememberLogin}
                       onChange={(e) => {
                         const nextChecked = e.target.checked;
                         setRememberLogin(nextChecked);
@@ -605,7 +648,11 @@ export function Login() {
                         Recordar
                       </span>
                       <span className="font-['Inter',sans-serif] text-[#7c7c7c] text-[10px] sm:text-[11px] leading-relaxed">
-                        {secureStorageAvailable ? "Guarda esta cuenta con el almacén seguro del sistema" : "El almacén seguro no está disponible en este dispositivo"}
+                        {isDesktopAccountStore
+                          ? secureStorageAvailable
+                            ? "Guarda esta cuenta con el almacén seguro del sistema"
+                            : "El almacén seguro no está disponible en este dispositivo"
+                          : "Guarda el correo en este navegador"}
                       </span>
                     </div>
                   </div>
