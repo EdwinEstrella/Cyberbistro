@@ -463,7 +463,7 @@ export function MesaCloseAccountModal({
   async function createSplitInvoices(mode: "all" | number) {
     if (!tenantId) return;
     if (paymentMethod === "fiado" && !selectedCustomer) {
-      alert("Para registrar una venta al fiado, es obligatorio seleccionar un cliente.");
+      alert("Para registrar una venta a crédito, es obligatorio seleccionar un cliente.");
       return;
     }
     // Ensure there is an open operational cycle before creating invoices
@@ -811,7 +811,7 @@ export function MesaCloseAccountModal({
   async function createInvoice() {
     if (!tenantId) return;
     if (paymentMethod === "fiado" && !selectedCustomer) {
-      alert("Para registrar una venta al fiado, es obligatorio seleccionar un cliente.");
+      alert("Para registrar una venta a crédito, es obligatorio seleccionar un cliente.");
       return;
     }
     const cycleOpen = await hasOpenCycle(tenantId, activeSucursalId);
@@ -1507,7 +1507,7 @@ export function MesaCloseAccountModal({
                     { value: "tarjeta" as const, label: "Tarjeta", icon: "💳" },
                     { value: "digital" as const, label: "Digital", icon: "📱" },
                     { value: "transferencia" as const, label: "Transf.", icon: "🏦" },
-                    { value: "fiado" as const, label: "Fiado", icon: "🤝" },
+                    { value: "fiado" as const, label: "A crédito", icon: "🤝" },
                   ] as const
                 ).map((method) => {
                   const active = paymentMethod === method.value;

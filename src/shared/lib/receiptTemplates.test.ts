@@ -407,4 +407,25 @@ describe("receiptTemplates fiscal regression", () => {
       expect(html).not.toContain("Precio");
     });
   });
+
+  describe("payment method formatting", () => {
+    it("renders fiado invoices as A CRÉDITO and keeps efectivo as EFECTIVO", async () => {
+      const fiadoHtml = await buildFacturaReceiptHtml(
+        tenant,
+        baseFactura({ metodo_pago: "fiado", estado: "pendiente", pagada_at: null }),
+        42,
+        80
+      );
+      expect(fiadoHtml).toContain(">A CRÉDITO</td>");
+      expect(fiadoHtml).not.toContain("FIADO");
+
+      const efectivoHtml = await buildFacturaReceiptHtml(
+        tenant,
+        baseFactura({ metodo_pago: "efectivo" }),
+        42,
+        80
+      );
+      expect(efectivoHtml).toContain(">EFECTIVO</td>");
+    });
+  });
 });
