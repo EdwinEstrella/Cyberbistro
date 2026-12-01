@@ -7,10 +7,12 @@ import type {
   DigitalMenuItem,
   DishCustomFieldsInput,
 } from "../../digital-menu/hooks/usePublicMenuDishes";
+import type { InsumoRow, RecetaRow } from "../../inventario/lib/recipesRepo";
 import { CategoryList } from "../components/CategoryList";
 import { DishEditor } from "../components/DishEditor";
 import { DishList, type DishStatusFilter } from "../components/DishList";
 import type { useDishCatalog } from "../hooks/useDishCatalog";
+import { EMPTY_MODIFIER_CATALOG } from "../hooks/useModifierLibrary";
 import type { CatalogPlato, MenuCategoryRow } from "../lib/dishCatalogOps";
 import type { ModifierGroup } from "../lib/modifiers";
 import { buildDishModifierGroups } from "../lib/modifiersRepo";
@@ -18,14 +20,8 @@ import type { ModifierCatalog } from "../lib/modifierTypes";
 
 type MobileCatalogStep = "categories" | "dishes" | "editor";
 
-const EMPTY_MODIFIER_CATALOG: ModifierCatalog = {
-  groups: [],
-  options: [],
-  platoGroups: [],
-  optionRecipes: [],
-};
-
 const EMPTY_SOLD_OUT_SET = new Set<number>();
+const EMPTY_INSUMOS_MAP = new Map<string, InsumoRow>();
 
 export function filterCatalogDishes(params: {
   platos: readonly CatalogPlato[];
@@ -82,9 +78,40 @@ export interface MenuTabProps {
   formatMoney: (n: number) => string;
   currencySymbol: string;
   canUseDigitalMenu: boolean;
+  canUseModifiers?: boolean;
   digitalMenuEnabled?: boolean;
   publicMenuUrl?: string;
   modifierCatalog?: ModifierCatalog;
+  modifierSaving?: boolean;
+  onLinkGroup?: (platoId: number, groupId: string) => Promise<boolean>;
+  onUnlinkGroup?: (linkId: string) => Promise<boolean>;
+  onReorderGroup?: (
+    platoId: number,
+    linkId: string,
+    direction: "up" | "down"
+  ) => Promise<boolean>;
+  onCreateAndLinkGroup?: (platoId: number) => Promise<void>;
+  onOpenOpcionesTab?: () => void;
+  dishRecipes?: readonly RecetaRow[];
+  dishRecipesLoading?: boolean;
+  dishRecipesSaving?: boolean;
+  dishRecipeError?: string;
+  insumos?: readonly InsumoRow[];
+  insumosMap?: ReadonlyMap<string, InsumoRow>;
+  onAddDishRecipeLine?: (input: {
+    platoId: number;
+    insumoId: string;
+    cantidad: number;
+    unidad: string;
+  }) => Promise<boolean>;
+  onUpdateDishRecipeLine?: (input: {
+    id: string;
+    platoId: number;
+    insumoId: string;
+    cantidad: number;
+    unidad: string;
+  }) => Promise<boolean>;
+  onRemoveDishRecipeLine?: (id: string) => Promise<boolean>;
   soldOutTodayIds?: ReadonlySet<number>;
   menuItems: DigitalMenuItem[];
   uploadingImage: boolean;
@@ -101,9 +128,25 @@ export function MenuTab({
   formatMoney,
   currencySymbol,
   canUseDigitalMenu,
+  canUseModifiers = false,
   digitalMenuEnabled = false,
   publicMenuUrl = "",
   modifierCatalog = EMPTY_MODIFIER_CATALOG,
+  modifierSaving = false,
+  onLinkGroup,
+  onUnlinkGroup,
+  onReorderGroup,
+  onCreateAndLinkGroup,
+  onOpenOpcionesTab,
+  dishRecipes = [],
+  dishRecipesLoading = false,
+  dishRecipesSaving = false,
+  dishRecipeError = "",
+  insumos = [],
+  insumosMap = EMPTY_INSUMOS_MAP,
+  onAddDishRecipeLine,
+  onUpdateDishRecipeLine,
+  onRemoveDishRecipeLine,
   soldOutTodayIds = EMPTY_SOLD_OUT_SET,
   menuItems,
   uploadingImage,
@@ -361,6 +404,23 @@ export function MenuTab({
               currencySymbol={currencySymbol}
               formatMoney={formatMoney}
               dishGroups={selectedDishGroups}
+              canUseModifiers={canUseModifiers}
+              modifierCatalog={modifierCatalog}
+              modifierSaving={modifierSaving}
+              onLinkGroup={onLinkGroup}
+              onUnlinkGroup={onUnlinkGroup}
+              onReorderGroup={onReorderGroup}
+              onCreateAndLinkGroup={onCreateAndLinkGroup}
+              onOpenOpcionesTab={onOpenOpcionesTab}
+              dishRecipes={dishRecipes}
+              dishRecipesLoading={dishRecipesLoading}
+              dishRecipesSaving={dishRecipesSaving}
+              dishRecipeError={dishRecipeError}
+              insumos={insumos}
+              insumosMap={insumosMap}
+              onAddDishRecipeLine={onAddDishRecipeLine}
+              onUpdateDishRecipeLine={onUpdateDishRecipeLine}
+              onRemoveDishRecipeLine={onRemoveDishRecipeLine}
               saving={catalog.saving}
               error={catalog.error}
               onSave={catalog.handleSave}

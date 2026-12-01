@@ -263,8 +263,9 @@ describe("MenuWorkspacePage", () => {
     mockAuth.plan = "profesional";
 
     const opcionesHtml = renderAt("/menu-links?tab=opciones");
-    expect(opcionesHtml).toContain("Próximamente");
-    expect(opcionesHtml).toContain("Biblioteca de grupos de opciones");
+    expect(opcionesHtml).toContain("Grupos reutilizables: carnes, adicionales, bebidas de combo");
+    expect(opcionesHtml).toContain("+ Grupo");
+    expect(opcionesHtml).toContain("Sin grupos de opciones");
     expect(opcionesHtml).not.toContain("Plan Superior Requerido");
 
     const horariosHtml = renderAt("/menu-links?tab=horarios");

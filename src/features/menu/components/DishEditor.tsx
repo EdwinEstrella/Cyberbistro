@@ -12,8 +12,14 @@ import type {
   DigitalMenuItem,
   DishCustomFieldsInput,
 } from "../../digital-menu/hooks/usePublicMenuDishes";
+import type { InsumoRow, RecetaRow } from "../../inventario/lib/recipesRepo";
 import type { CatalogPlato, DishEditorMode, DishFormState } from "../hooks/useDishCatalog";
+import { EMPTY_MODIFIER_CATALOG } from "../hooks/useModifierLibrary";
+import { formatOptionRecipeSummary } from "../lib/modifierLibraryHelpers";
 import { priceRangeForDish, type ModifierGroup } from "../lib/modifiers";
+import type { ModifierCatalog } from "../lib/modifierTypes";
+import { DishOptionsPanel } from "./DishOptionsPanel";
+import { DishRecipePanel, type LinkedOptionRecipeInfo } from "./DishRecipePanel";
 
 export type DishEditorTab = "detalles" | "opciones" | "receta" | "disponibilidad";
 
@@ -24,6 +30,8 @@ const DISH_EDITOR_TABS: ReadonlyArray<{ id: DishEditorTab; label: string }> = [
   { id: "disponibilidad", label: "Disponibilidad" },
 ];
 
+const EMPTY_INSUMOS_MAP = new Map<string, InsumoRow>();
+
 export interface DishEditorProps {
   mode: DishEditorMode;
   selected: CatalogPlato | null;
@@ -33,6 +41,39 @@ export interface DishEditorProps {
   currencySymbol: string;
   formatMoney?: (amount: number) => string;
   dishGroups?: readonly ModifierGroup[];
+  canUseModifiers?: boolean;
+  modifierCatalog?: ModifierCatalog;
+  modifierSaving?: boolean;
+  onLinkGroup?: (platoId: number, groupId: string) => Promise<boolean>;
+  onUnlinkGroup?: (linkId: string) => Promise<boolean>;
+  onReorderGroup?: (
+    platoId: number,
+    linkId: string,
+    direction: "up" | "down"
+  ) => Promise<boolean>;
+  onCreateAndLinkGroup?: (platoId: number) => Promise<void>;
+  onOpenOpcionesTab?: () => void;
+  dishRecipes?: readonly RecetaRow[];
+  dishRecipesLoading?: boolean;
+  dishRecipesSaving?: boolean;
+  dishRecipeError?: string;
+  insumos?: readonly InsumoRow[];
+  insumosMap?: ReadonlyMap<string, InsumoRow>;
+  onAddDishRecipeLine?: (input: {
+    platoId: number;
+    insumoId: string;
+    cantidad: number;
+    unidad: string;
+  }) => Promise<boolean>;
+  onUpdateDishRecipeLine?: (input: {
+    id: string;
+    platoId: number;
+    insumoId: string;
+    cantidad: number;
+    unidad: string;
+  }) => Promise<boolean>;
+  onRemoveDishRecipeLine?: (id: string) => Promise<boolean>;
+  initialInnerTab?: DishEditorTab;
   saving: boolean;
   error: string;
   onSave: () => Promise<CatalogPlato | null>;
@@ -60,6 +101,24 @@ export function DishEditor({
   currencySymbol,
   formatMoney,
   dishGroups = [],
+  canUseModifiers = false,
+  modifierCatalog = EMPTY_MODIFIER_CATALOG,
+  modifierSaving = false,
+  onLinkGroup,
+  onUnlinkGroup,
+  onReorderGroup,
+  onCreateAndLinkGroup,
+  onOpenOpcionesTab,
+  dishRecipes = [],
+  dishRecipesLoading = false,
+  dishRecipesSaving = false,
+  dishRecipeError = "",
+  insumos = [],
+  insumosMap = EMPTY_INSUMOS_MAP,
+  onAddDishRecipeLine,
+  onUpdateDishRecipeLine,
+  onRemoveDishRecipeLine,
+  initialInnerTab = "detalles",
   saving,
   error,
   onSave,
@@ -76,15 +135,15 @@ export function DishEditor({
   onOpenHorariosTab,
   onNavigateToMenuEditor,
 }: DishEditorProps) {
-  const [innerTab, setInnerTab] = useState<DishEditorTab>("detalles");
+  const [innerTab, setInnerTab] = useState<DishEditorTab>(initialInnerTab);
   const [displayName, setDisplayName] = useState("");
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [savingCustom, setSavingCustom] = useState(false);
 
   useEffect(() => {
-    setInnerTab("detalles");
-  }, [selected?.id, mode]);
+    setInnerTab(initialInnerTab);
+  }, [selected?.id, mode, initialInnerTab]);
 
   useEffect(() => {
     if (selected) {
@@ -104,6 +163,29 @@ export function DishEditor({
       ((amount: number) => `${currencySymbol} ${(Number.isFinite(amount) ? amount : 0).toFixed(2)}`),
     [formatMoney, currencySymbol]
   );
+
+  const linkedOptionRecipes = useMemo<LinkedOptionRecipeInfo[]>(() => {
+    if (dishGroups.length === 0 || modifierCatalog.optionRecipes.length === 0) return [];
+    const recipesByOption = new Map<string, typeof modifierCatalog.optionRecipes>();
+    for (const row of modifierCatalog.optionRecipes) {
+      const list = recipesByOption.get(row.option_id) ?? [];
+      list.push(row);
+      recipesByOption.set(row.option_id, list);
+    }
+
+    const result: LinkedOptionRecipeInfo[] = [];
+    for (const group of dishGroups) {
+      for (const option of group.options) {
+        const optionRecipes = recipesByOption.get(option.id);
+        if (!optionRecipes || optionRecipes.length === 0) continue;
+        const summary = formatOptionRecipeSummary(optionRecipes, insumosMap);
+        if (summary) {
+          result.push({ optionName: option.name, summary });
+        }
+      }
+    }
+    return result;
+  }, [dishGroups, modifierCatalog.optionRecipes, insumosMap]);
 
   if (mode === null) {
     return (
@@ -244,9 +326,9 @@ export function DishEditor({
 
       {/* Scrollable Body */}
       <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-4">
-        {error && (
+        {(error || (innerTab === "receta" && dishRecipeError)) && (
           <div className="rounded-[10px] border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
-            {error}
+            {error || dishRecipeError}
           </div>
         )}
 
@@ -424,31 +506,35 @@ export function DishEditor({
         )}
 
         {innerTab === "opciones" && (
-          <div className="rounded-[12px] border border-dashed border-border bg-background/40 p-6 text-center flex flex-col items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold text-primary">
-              Próximamente
-            </span>
-            <h4 className="font-['Space_Grotesk'] text-sm font-bold text-foreground">
-              Grupos de opciones del plato
-            </h4>
-            <p className="text-xs text-muted-foreground max-w-[280px]">
-              Aquí podrás asignar grupos reutilizables (como término de carne, acompañantes o adicionales) a este plato.
-            </p>
-          </div>
+          <DishOptionsPanel
+            mode={mode}
+            selected={selected}
+            canUseModifiers={canUseModifiers}
+            modifierCatalog={modifierCatalog}
+            saving={modifierSaving}
+            onLinkGroup={onLinkGroup}
+            onUnlinkGroup={onUnlinkGroup}
+            onReorderGroup={onReorderGroup}
+            onCreateAndLinkGroup={onCreateAndLinkGroup}
+            onOpenOpcionesTab={onOpenOpcionesTab}
+          />
         )}
 
         {innerTab === "receta" && (
-          <div className="rounded-[12px] border border-dashed border-border bg-background/40 p-6 text-center flex flex-col items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold text-primary">
-              Próximamente
-            </span>
-            <h4 className="font-['Space_Grotesk'] text-sm font-bold text-foreground">
-              Receta e inventario
-            </h4>
-            <p className="text-xs text-muted-foreground max-w-[280px]">
-              Aquí podrás vincular los insumos de inventario que se descuentan al vender este plato.
-            </p>
-          </div>
+          <DishRecipePanel
+            mode={mode}
+            selected={selected}
+            recipes={dishRecipes}
+            loading={dishRecipesLoading}
+            saving={dishRecipesSaving}
+            insumos={insumos}
+            insumosMap={insumosMap}
+            linkedOptionRecipes={linkedOptionRecipes}
+            formatMoney={formatAmount}
+            onAddRecipeLine={onAddDishRecipeLine}
+            onUpdateRecipeLine={onUpdateDishRecipeLine}
+            onRemoveRecipeLine={onRemoveDishRecipeLine}
+          />
         )}
 
         {innerTab === "disponibilidad" && (

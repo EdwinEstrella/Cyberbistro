@@ -7,6 +7,15 @@ import { formatFractionalStock } from "../../../shared/lib/presentationUnits";
 import { useAuth } from "../../../shared/hooks/useAuth";
 import { isPlanAtLeast } from "../../../shared/lib/planFeatures";
 import { readLocalMirror, enqueueLocalWrite, getDeviceId, shouldReadLocalFirst } from "../../../shared/lib/localFirst";
+import {
+  addDishRecipeLine,
+  deleteDishRecipeLine,
+  loadActiveInsumos,
+  loadDishRecipes,
+  RECIPE_UNITS,
+  type InsumoRow,
+  type RecetaRow,
+} from "../lib/recipesRepo";
 import { useSucursal } from "../../../app/context/SucursalContext";
 import { ConfirmModal } from "../../../shared/components/ConfirmModal";
 import {
@@ -16,23 +25,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../shared/ui/select";
-
-interface InsumoRow {
-  id: string;
-  tenant_id: string;
-  sucursal_id: string | null;
-  nombre: string;
-  categoria: string;
-  unidad_base: string;
-  stock_actual: number;
-  stock_minimo: number;
-  costo_promedio: number;
-  activo: boolean;
-  contenido_por_unidad_compra: number | null;
-  costo_unidad_compra: number | null;
-  unidad_compra: string | null;
-  mostrar_en_fracciones: boolean;
-}
 
 interface MovimientoRow {
   id: string;
@@ -48,15 +40,6 @@ interface MovimientoRow {
   referencia: string | null;
   fecha: string;
   usuario_id: string | null;
-}
-
-interface RecetaRow {
-  id: string;
-  tenant_id: string;
-  plato_id: number;
-  insumo_id: string;
-  cantidad: number;
-  unidad: string;
 }
 
 interface PlatoRow {
@@ -79,7 +62,7 @@ interface ProduccionRow {
 }
 
 
-const UNIDADES_MEDIDA = ["ml", "g", "unidad", "oz", "libra", "litro", "galón"];
+const UNIDADES_MEDIDA = RECIPE_UNITS;
 
 const RD = (n: number) =>
   "RD$ " + Number(n).toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -162,24 +145,18 @@ export function Inventario() {
     setMessage("");
 
     try {
-      const [useLocalInsumos, useLocalMovs, useLocalRecetas, useLocalPlatos, useLocalProd] = await Promise.all([
-        shouldReadLocalFirst(tenantId, ["productos_inventario"]),
+      const [useLocalMovs, useLocalPlatos, useLocalProd] = await Promise.all([
         shouldReadLocalFirst(tenantId, ["inventario_movimientos"]),
-        shouldReadLocalFirst(tenantId, ["recetas"]),
         shouldReadLocalFirst(tenantId, ["platos"]),
         shouldReadLocalFirst(tenantId, ["produccion_cocina"]),
       ]);
 
       const [insumosData, movsData, recetasData, platosData, prodData] = await Promise.all([
-        useLocalInsumos
-          ? readLocalMirror<InsumoRow>(tenantId, "productos_inventario").then(rows => rows.filter(r => r.sucursal_id === activeSucursalId))
-          : supabase.from("productos_inventario").select("*").eq("tenant_id", tenantId).eq("sucursal_id", activeSucursalId).eq("activo", true).order("nombre", { ascending: true }).then(r => r.data ?? []),
+        loadActiveInsumos(tenantId, activeSucursalId),
         useLocalMovs
           ? readLocalMirror<MovimientoRow>(tenantId, "inventario_movimientos").then(rows => rows.filter(r => r.sucursal_id === activeSucursalId))
           : supabase.from("inventario_movimientos").select("*").eq("tenant_id", tenantId).eq("sucursal_id", activeSucursalId).order("fecha", { ascending: false }).limit(60).then(r => r.data ?? []),
-        useLocalRecetas
-          ? readLocalMirror<RecetaRow>(tenantId, "recetas")
-          : supabase.from("recetas").select("*").eq("tenant_id", tenantId).then(r => r.data ?? []),
+        loadDishRecipes(tenantId),
         useLocalPlatos
           ? readLocalMirror<PlatoRow>(tenantId, "platos")
           : supabase.from("platos").select("id, nombre, categoria, precio").eq("tenant_id", tenantId).then(r => r.data ?? []),
@@ -188,9 +165,9 @@ export function Inventario() {
           : supabase.from("produccion_cocina").select("*").eq("tenant_id", tenantId).eq("sucursal_id", activeSucursalId).order("fecha", { ascending: false }).limit(40).then(r => r.data ?? []),
       ]);
 
-      setInsumos(useLocalInsumos ? (insumosData as InsumoRow[]).filter(i => i.activo) : (insumosData as InsumoRow[]));
+      setInsumos(insumosData);
       setMovimientos(useLocalMovs ? (movsData as MovimientoRow[]).sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()).slice(0, 60) : (movsData as MovimientoRow[]));
-      setRecetas(recetasData as RecetaRow[]);
+      setRecetas(recetasData);
       setPlatos((platosData as PlatoRow[]).sort((a, b) => a.nombre.localeCompare(b.nombre)));
       setProducciones(useLocalProd ? (prodData as ProduccionRow[]).sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()).slice(0, 40) : (prodData as ProduccionRow[]));
       
@@ -341,21 +318,12 @@ export function Inventario() {
     setSuccessMsg("");
 
     try {
-      const id = crypto.randomUUID();
-      await enqueueLocalWrite({
+      await addDishRecipeLine({
         tenantId,
-        tableName: "recetas",
-        rowId: id,
-        op: "insert",
-        payload: {
-          id,
-          tenant_id: tenantId,
-          plato_id: Number(selectedPlatoId),
-          insumo_id,
-          cantidad: cantNum,
-          unidad,
-        },
-        deviceId: await getDeviceId(),
+        platoId: Number(selectedPlatoId),
+        insumoId: insumo_id,
+        cantidad: cantNum,
+        unidad,
       });
 
       setRecetaForm({ insumo_id: "", cantidad: "", unidad: "ml" });
@@ -376,14 +344,7 @@ export function Inventario() {
       setMessage("");
 
       try {
-        await enqueueLocalWrite({
-          tenantId,
-          tableName: "recetas",
-          rowId: id,
-          op: "delete",
-          payload: { id },
-          deviceId: await getDeviceId(),
-        });
+        await deleteDishRecipeLine(tenantId, id);
 
         setSuccessMsg("Ingrediente eliminado.");
         await cargarDatos();
