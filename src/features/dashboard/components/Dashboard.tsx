@@ -73,6 +73,24 @@ import { commitCheckout } from "../../../shared/lib/checkoutCommit";
 import { getNextFacturaNumber } from "../../../shared/lib/invoiceNumber";
 import { writePosMutationLocalFirst } from "../../pos/lib/localFirstMutations";
 import { buildOrderWrites, persistOrderWrites, splitCartByDestination } from "../../pos/lib/orderWrites";
+import { parseOptionSnapshot, type ModifierGroup } from "../../menu/lib/modifiers";
+import { useDishModifiers } from "../../pos/hooks/useDishModifiers";
+import {
+  addCartLine,
+  changeCartLineQty,
+  getCartSubtotal,
+  getDishCountInCart,
+  removeCartLine,
+  resolveDishTapAction,
+  updateCartLine,
+  type PosCartLine,
+} from "../../pos/lib/cartLines";
+import {
+  ModifierPickerDialog,
+  type ModifierPickerConfirmPayload,
+} from "../../pos/components/ModifierPickerDialog";
+import { CartLineOptionsSummary } from "../../pos/components/CartLineOptionsSummary";
+import { groupConsumosForFactura } from "../../billing/lib/groupConsumosForFactura";
 import { cacheLogoFromUrl } from "../../../shared/lib/logoCache";
 import { normalizeTenantRol } from "../../../shared/lib/roleNav";
 import { isDesktopCloudUnavailable, isDesktopRuntime } from "../../../shared/lib/cloudAvailability";
@@ -117,10 +135,7 @@ interface MesaBasic {
   items_pendientes?: number;
 }
 
-interface CartItem {
-  plato: Plato;
-  cantidad: number;
-}
+type CartItem = PosCartLine<Plato>;
 
 interface Consumo {
   id: string;
@@ -138,6 +153,7 @@ interface Consumo {
   created_at: string;
   created_by_auth_user_id?: string | null;
   sucursal_id?: string | null;
+  opciones?: unknown;
 }
 
 const ITBIS = 0.18;
@@ -170,6 +186,13 @@ export function Dashboard() {
   const [menuLoadError, setMenuLoadError] = useState(false);
   const [mesas, setMesas] = useState<MesaBasic[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [pickerTarget, setPickerTarget] = useState<{
+    mode: "add" | "edit";
+    plato: Plato;
+    groups: ModifierGroup[];
+    line?: CartItem;
+  } | null>(null);
+  const { groupsForDish } = useDishModifiers(tenantId, plan);
   const [activeCategory, setActiveCategory] = useState("Todos");
   const [selectedMesa, setSelectedMesa] = useState<MesaBasic | null>(null);
   const [sending, setSending] = useState(false);
@@ -533,7 +556,7 @@ export function Dashboard() {
     });
   }, [platos, activeCategory, cartSearchNorm]);
 
-  const cartSubtotal = cart.reduce((s, i) => s + i.plato.precio * i.cantidad, 0);
+  const cartSubtotal = getCartSubtotal(cart);
   const billItbisRate = cartItbisEnabled ? ITBIS : 0;
   const { total: cartTotal } = calculateInvoiceTotals({
     subtotal: cartSubtotal,
@@ -562,29 +585,62 @@ export function Dashboard() {
   const showOrderFooter =
     hasCartItems || hasCuentaEnMesa;
 
-  function addToCart(plato: Plato) {
-    setCart((prev) => {
-      const ex = prev.find((i) => i.plato.id === plato.id);
-      if (ex)
-        return prev.map((i) =>
-          i.plato.id === plato.id ? { ...i, cantidad: i.cantidad + 1 } : i
-        );
-      return [...prev, { plato, cantidad: 1 }];
+  function handleDishTap(plato: Plato) {
+    const action = resolveDishTapAction(plato, groupsForDish(plato.id));
+    if (action.type === "open_picker") {
+      setPickerTarget({
+        mode: "add",
+        plato: action.plato,
+        groups: action.groups,
+      });
+      return;
+    }
+    setCart((prev) => addCartLine(prev, { plato: action.plato }));
+  }
+
+  function handleEditCartLine(item: CartItem) {
+    const groups = groupsForDish(item.plato.id);
+    if (groups.length === 0) return;
+    setPickerTarget({
+      mode: "edit",
+      plato: item.plato,
+      groups,
+      line: item,
     });
   }
 
-  function changeQty(platoId: number, delta: number) {
-    setCart((prev) =>
-      prev
-        .map((i) =>
-          i.plato.id === platoId ? { ...i, cantidad: i.cantidad + delta } : i
-        )
-        .filter((i) => i.cantidad > 0)
-    );
+  function handlePickerConfirm(payload: ModifierPickerConfirmPayload) {
+    if (!pickerTarget) return;
+    if (pickerTarget.mode === "edit" && pickerTarget.line) {
+      const targetLineId = pickerTarget.line.lineId;
+      setCart((prev) =>
+        updateCartLine(prev, targetLineId, {
+          opciones: payload.opciones,
+          unitPrice: payload.unitPrice,
+          cantidad: payload.cantidad,
+          nota: payload.nota,
+        }),
+      );
+    } else {
+      setCart((prev) =>
+        addCartLine(prev, {
+          plato: pickerTarget.plato,
+          opciones: payload.opciones,
+          unitPrice: payload.unitPrice,
+          cantidad: payload.cantidad,
+          nota: payload.nota,
+        }),
+      );
+    }
+    setPickerTarget(null);
   }
 
-  function removeItem(platoId: number) {
-    setCart((prev) => prev.filter((i) => i.plato.id !== platoId));
+  function changeQty(lineId: string, delta: number) {
+    setCart((prev) => changeCartLineQty(prev, lineId, delta));
+  }
+
+  function removeItem(lineId: string) {
+    setCart((prev) => removeCartLine(prev, lineId));
   }
 
   async function syncMesaStateFromOpenAccount(mesaId: string, mesaNumero: number) {
@@ -753,7 +809,7 @@ export function Dashboard() {
 
   /** Totales del modal "para llevar" (sin mesa). */
   function calculateTakeoutTotals() {
-    const subtotal = cart.reduce((sum, i) => sum + i.plato.precio * i.cantidad, 0);
+    const subtotal = getCartSubtotal(cart);
     const rate = cartItbisEnabled ? ITBIS : 0;
     return calculateInvoiceTotals({ subtotal, itbisRate: rate, propinaEnabled: cartPropinaEnabled, itbisIncluded });
   }
@@ -928,41 +984,12 @@ export function Dashboard() {
         nombre: item.plato.nombre,
         categoria: item.plato.categoria || "General",
         cantidad: item.cantidad,
-        precio_unitario: item.plato.precio,
-        subtotal: item.plato.precio * item.cantidad,
+        precio_unitario: item.unitPrice,
+        subtotal: (Math.round(item.unitPrice * 100) * item.cantidad) / 100,
+        opciones: item.opciones.length > 0 ? item.opciones : null,
       }));
 
-      const groupedItems = consumosToBill.reduce(
-        (acc, consumo) => {
-          const key = consumo.plato_id;
-          if (!acc[key]) {
-            acc[key] = {
-              plato_id: consumo.plato_id,
-              nombre: consumo.nombre,
-              categoria: consumo.categoria || "General",
-              cantidad: 0,
-              precio_unitario: consumo.precio_unitario,
-              subtotal: 0,
-            };
-          }
-          acc[key].cantidad += consumo.cantidad;
-          acc[key].subtotal += consumo.subtotal;
-          return acc;
-        },
-        {} as Record<
-          number,
-          {
-            plato_id: number;
-            nombre: string;
-            categoria: string;
-            cantidad: number;
-            precio_unitario: number;
-            subtotal: number;
-          }
-        >
-      );
-
-      const facturaItems = Object.values(groupedItems);
+      const facturaItems = groupConsumosForFactura(consumosToBill);
       const grossSubtotal = consumosToBill.reduce((sum, c) => sum + Number(c.subtotal), 0);
       const rate = cartItbisEnabled ? ITBIS : 0;
       const { subtotal, itbis, propina, total } = calculateInvoiceTotals({ subtotal: grossSubtotal, itbisRate: rate, propinaEnabled: cartPropinaEnabled, itbisIncluded });
@@ -1041,8 +1068,9 @@ export function Dashboard() {
       nombre: item.plato.nombre,
       categoria: item.plato.categoria || "General",
       cantidad: item.cantidad,
-      precio_unitario: item.plato.precio,
-      subtotal: item.plato.precio * item.cantidad,
+      precio_unitario: item.unitPrice,
+      subtotal: (Math.round(item.unitPrice * 100) * item.cantidad) / 100,
+      opciones: item.opciones.length > 0 ? item.opciones : null,
       tipo: item.plato.va_a_cocina !== false ? "cocina" : "directo",
       estado: "pagado" as const,
       factura_id: null,
@@ -1055,37 +1083,7 @@ export function Dashboard() {
     setCharging(true);
     try { await ensureAuthSessionFresh(); } catch { /* offline: session remains valid */ }
 
-    const groupedItems = consumosToBill.reduce(
-      (acc, consumo) => {
-        const key = consumo.plato_id;
-        if (!acc[key]) {
-          acc[key] = {
-            plato_id: consumo.plato_id,
-            nombre: consumo.nombre,
-            categoria: (consumo as { categoria?: string }).categoria || "General",
-            cantidad: 0,
-            precio_unitario: consumo.precio_unitario,
-            subtotal: 0,
-          };
-        }
-        acc[key].cantidad += consumo.cantidad;
-        acc[key].subtotal += consumo.subtotal;
-        return acc;
-      },
-      {} as Record<
-        number,
-        {
-          plato_id: number;
-          nombre: string;
-          categoria: string;
-          cantidad: number;
-          precio_unitario: number;
-          subtotal: number;
-        }
-      >
-    );
-
-    const facturaItems = Object.values(groupedItems);
+    const facturaItems = groupConsumosForFactura(consumosToBill);
 
     const grossSubtotal = consumosToBill.reduce((sum, c) => sum + Number(c.subtotal), 0);
     const rate = cartItbisEnabled ? ITBIS : 0;
@@ -1248,7 +1246,9 @@ export function Dashboard() {
             nombre: i.plato.nombre,
             categoria: i.plato.categoria || "General",
             cantidad: i.cantidad,
-            precio: i.plato.precio,
+            precio: i.unitPrice,
+            ...(i.opciones.length > 0 ? { opciones: i.opciones } : {}),
+            ...(i.nota?.trim() ? { notas: i.nota.trim() } : {}),
           }));
 
           const localComandaId = crypto.randomUUID();
@@ -1493,7 +1493,8 @@ export function Dashboard() {
         ) : (
           <div className="grid gap-3 sm:gap-[16px]" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(145px, 100%), 1fr))" }}>
             {filteredPlatosForGrid.map((plato) => {
-              const inCart = cart.find((i) => i.plato.id === plato.id);
+              const qtyInCart = getDishCountInCart(cart, plato.id);
+              const hasOptions = groupsForDish(plato.id).length > 0;
               const cc = getCatColor(plato.categoria);
               return (
                 <div
@@ -1503,7 +1504,7 @@ export function Dashboard() {
                     borderTop: `3px solid ${cc}`,
                     boxShadow: `0 4px 20px -10px ${cc}40, 0 0 15px -5px ${cc}20`
                   }}
-                  onClick={() => addToCart(plato)}
+                  onClick={() => handleDishTap(plato)}
                 >
                   {/* Color header */}
                   <div
@@ -1533,27 +1534,34 @@ export function Dashboard() {
                     </span>
  
                     {/* Price */}
-                    <span
-                      className="font-['Space_Grotesk',sans-serif] font-bold text-[15px] sm:text-[17px] mt-auto"
-                      style={{ color: cc, textShadow: `0 0 10px ${cc}30` }}
-                    >
-                      {formatMoney(plato.precio)}
-                    </span>
+                    <div className="flex items-baseline gap-1.5 mt-auto flex-wrap">
+                      <span
+                        className="font-['Space_Grotesk',sans-serif] font-bold text-[15px] sm:text-[17px]"
+                        style={{ color: cc, textShadow: `0 0 10px ${cc}30` }}
+                      >
+                        {formatMoney(plato.precio)}
+                      </span>
+                      {hasOptions ? (
+                        <span className="font-['Inter',sans-serif] text-[10px] text-muted-foreground">
+                          · con opciones
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
 
                   {/* Add button */}
                   <div
                     className="flex items-center justify-center py-[10px] transition-colors"
                     style={{
-                      backgroundColor: inCart ? `${cc}20` : isDark ? "rgba(38,38,38,0.6)" : "rgba(15,23,42,0.04)",
+                      backgroundColor: qtyInCart > 0 ? `${cc}20` : isDark ? "rgba(38,38,38,0.6)" : "rgba(15,23,42,0.04)",
                     }}
                   >
-                    {inCart ? (
+                    {qtyInCart > 0 ? (
                       <span
                         className="font-['Inter',sans-serif] font-bold text-[11px] tracking-[0.5px] uppercase"
                         style={{ color: cc }}
                       >
-                        {inCart.cantidad} en carrito
+                        {qtyInCart} en carrito
                       </span>
                     ) : (
                       <span className="font-['Inter',sans-serif] font-bold text-[11px] tracking-[0.5px] uppercase text-muted-foreground group-hover:text-foreground transition-colors">
@@ -1778,6 +1786,10 @@ export function Dashboard() {
                         )}
                       </div>
                     </div>
+                    <CartLineOptionsSummary
+                      opciones={parseOptionSnapshot(c.opciones)}
+                      className="pl-0"
+                    />
                     <span className="font-['Inter',sans-serif] text-[#6b7280] text-[9px] uppercase tracking-wide">
                       {c.tipo === "cocina" ? "Cocina" : "Directo"} · {c.estado.replace(/_/g, " ")}
                     </span>
@@ -1807,27 +1819,57 @@ export function Dashboard() {
 
           {cart.map((item) => {
             const cc = getCatColor(item.plato.categoria);
+            const canEditOptions = groupsForDish(item.plato.id).length > 0;
             return (
-              <div key={item.plato.id} className="flex gap-[12px]">
+              <div key={item.lineId} className="flex gap-[12px]">
                 {/* Category color indicator */}
                 <div
                   className="w-[4px] rounded-full shrink-0"
                   style={{ backgroundColor: cc }}
                 />
-                <div className="flex-1 flex flex-col gap-[4px]">
+                <div className="flex-1 flex flex-col gap-[4px] min-w-0">
                   <div className="flex items-start justify-between gap-[8px]">
-                    <div className="flex flex-col gap-[2px]">
-                      <span className="font-['Space_Grotesk',sans-serif] font-bold text-foreground text-[13px] uppercase leading-tight">
-                        {item.plato.nombre}
-                      </span>
-                      {item.plato.va_a_cocina === false && (
-                        <span className="font-['Inter',sans-serif] text-[#59ee50] text-[9px] tracking-[0.5px] uppercase">
-                          ⚡ Directo
+                    {canEditOptions ? (
+                      <button
+                        type="button"
+                        onClick={() => handleEditCartLine(item)}
+                        className="flex flex-col gap-[2px] text-left bg-transparent border-none p-0 cursor-pointer hover:opacity-85 min-w-0 flex-1"
+                      >
+                        <span className="font-['Space_Grotesk',sans-serif] font-bold text-foreground text-[13px] uppercase leading-tight">
+                          {item.cantidad} × {item.plato.nombre}
                         </span>
-                      )}
-                    </div>
+                        <CartLineOptionsSummary
+                          opciones={item.opciones}
+                          nota={item.nota}
+                          className="pl-2"
+                        />
+                        {item.plato.va_a_cocina === false && (
+                          <span className="font-['Inter',sans-serif] text-[#59ee50] text-[9px] tracking-[0.5px] uppercase">
+                            ⚡ Directo
+                          </span>
+                        )}
+                      </button>
+                    ) : (
+                      <div className="flex flex-col gap-[2px] min-w-0 flex-1">
+                        <span className="font-['Space_Grotesk',sans-serif] font-bold text-foreground text-[13px] uppercase leading-tight">
+                          {item.cantidad} × {item.plato.nombre}
+                        </span>
+                        <CartLineOptionsSummary
+                          opciones={item.opciones}
+                          nota={item.nota}
+                          className="pl-2"
+                        />
+                        {item.plato.va_a_cocina === false && (
+                          <span className="font-['Inter',sans-serif] text-[#59ee50] text-[9px] tracking-[0.5px] uppercase">
+                            ⚡ Directo
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <button
-                      onClick={() => removeItem(item.plato.id)}
+                      type="button"
+                      onClick={() => removeItem(item.lineId)}
+                      aria-label={`Eliminar ${item.plato.nombre}`}
                       className="shrink-0 mt-[2px] bg-transparent border-none cursor-pointer"
                     >
                       <svg fill="none" viewBox="0 0 8.16667 8.16667" className="size-[8px]">
@@ -1839,7 +1881,8 @@ export function Dashboard() {
                     {/* Quantity control */}
                     <div className="bg-background dark:bg-[#131313] flex gap-[10px] items-center px-[10px] py-[5px] rounded-[6px] border border-black/10 dark:border-[rgba(72,72,71,0.3)]">
                       <button
-                        onClick={() => changeQty(item.plato.id, -1)}
+                        type="button"
+                        onClick={() => changeQty(item.lineId, -1)}
                         className="bg-transparent border-none cursor-pointer p-0 w-[12px] h-[12px] flex items-center justify-center text-muted-foreground hover:text-foreground"
                       >
                         −
@@ -1848,7 +1891,8 @@ export function Dashboard() {
                         {String(item.cantidad).padStart(2, "0")}
                       </span>
                       <button
-                        onClick={() => addToCart(item.plato)}
+                        type="button"
+                        onClick={() => changeQty(item.lineId, 1)}
                         className="bg-transparent border-none cursor-pointer p-0 w-[12px] h-[12px] flex items-center justify-center text-muted-foreground hover:text-foreground"
                       >
                         +
@@ -1858,7 +1902,7 @@ export function Dashboard() {
                       className="font-['Space_Grotesk',sans-serif] font-bold text-[14px]"
                       style={{ color: cc }}
                     >
-                      {formatMoney(item.plato.precio * item.cantidad)}
+                      {formatMoney(item.unitPrice * item.cantidad)}
                     </span>
                   </div>
                 </div>
@@ -2067,7 +2111,7 @@ export function Dashboard() {
                     <div className="flex-1 overflow-y-auto pr-2 flex flex-col gap-2 custom-scrollbar">
                       {cart.map((line) => (
                         <div
-                          key={line.plato.id}
+                          key={line.lineId}
                           className="rounded-xl p-3.5 bg-[#0a0a0a] border border-white/20 flex items-center justify-between transition-colors hover:bg-[#111]"
                         >
                           <div className="flex items-start gap-3.5">
@@ -2078,15 +2122,20 @@ export function Dashboard() {
                               <div className="font-['Space_Grotesk',sans-serif] font-bold text-white text-[14px]">
                                 {line.plato.nombre}
                               </div>
+                              <CartLineOptionsSummary
+                                opciones={line.opciones}
+                                nota={line.nota}
+                                className="pl-0 mt-0.5"
+                              />
                               <div className="text-zinc-300 text-[12px] font-['Inter',sans-serif] mt-0.5">
-                                {`${currencySymbol} ${Number(line.plato.precio).toFixed(2)} c/u`}
+                                {`${currencySymbol} ${Number(line.unitPrice).toFixed(2)} c/u`}
                               </div>
                             </div>
                           </div>
 
                           <div className="text-right shrink-0">
                             <span className="text-white font-['Space_Grotesk',sans-serif] font-bold text-[14px]">
-                              {`${currencySymbol} ${(line.plato.precio * line.cantidad).toFixed(2)}`}
+                              {`${currencySymbol} ${(line.unitPrice * line.cantidad).toFixed(2)}`}
                             </span>
                           </div>
                         </div>
@@ -2484,6 +2533,10 @@ export function Dashboard() {
                           hour12: true,
                         })}
                       </div>
+                      <CartLineOptionsSummary
+                        opciones={parseOptionSnapshot(consumo.opciones)}
+                        className="pl-0 mt-1"
+                      />
                     </div>
                     <div className="text-right">
                       <div className="font-['Space_Grotesk',sans-serif] font-bold text-[#ff906d] text-[16px]">
@@ -2526,6 +2579,22 @@ export function Dashboard() {
         onCancel={() => setDeleteConfirm(s => ({ ...s, open: false }))}
         variant={deleteConfirm.variant}
       />
+
+      {pickerTarget && (
+        <ModifierPickerDialog
+          open={true}
+          mode={pickerTarget.mode}
+          platoName={pickerTarget.plato.nombre}
+          basePrice={pickerTarget.plato.precio}
+          groups={pickerTarget.groups}
+          initialOptions={pickerTarget.line?.opciones}
+          initialQuantity={pickerTarget.line?.cantidad}
+          initialNote={pickerTarget.line?.nota}
+          formatMoney={formatMoney}
+          onClose={() => setPickerTarget(null)}
+          onConfirm={handlePickerConfirm}
+        />
+      )}
     </div>
   );
 }

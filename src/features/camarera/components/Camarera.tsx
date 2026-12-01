@@ -14,9 +14,32 @@ import { normalizeTenantRol } from "../../../shared/lib/roleNav";
 import { readLocalConsumos, saveLocalConsumo, deleteLocalConsumo, readLocalComandas, saveLocalComanda, deleteLocalComanda } from "../../../shared/lib/ordersLocal";
 import { ConfirmModal } from "../../../shared/components/ConfirmModal";
 import { useSucursal } from "../../../app/context/SucursalContext";
-import { splitCartByDestination } from "../../pos/lib/orderWrites";
+import { buildOrderWrites, splitCartByDestination } from "../../pos/lib/orderWrites";
 import { useKitchenEnabled } from "../../../shared/lib/tenantKitchenSettings";
 import { printDispatchSlip } from "../../../shared/lib/dispatchSlip";
+import {
+  optionsFingerprint,
+  parseOptionSnapshot,
+  type ModifierGroup,
+  type OptionSnapshot,
+} from "../../menu/lib/modifiers";
+import { useDishModifiers } from "../../pos/hooks/useDishModifiers";
+import {
+  addCartLine,
+  changeCartLineQty,
+  getCartItemCount,
+  getCartSubtotal,
+  getDishCountInCart,
+  removeCartLine,
+  resolveDishTapAction,
+  updateCartLine,
+  type PosCartLine,
+} from "../../pos/lib/cartLines";
+import {
+  ModifierPickerDialog,
+  type ModifierPickerConfirmPayload,
+} from "../../pos/components/ModifierPickerDialog";
+import { CartLineOptionsSummary } from "../../pos/components/CartLineOptionsSummary";
 
 interface Plato {
   id: number;
@@ -36,10 +59,7 @@ interface MesaOption {
   owner_names: string[];
 }
 
-interface CartItem {
-  plato: Plato;
-  cantidad: number;
-}
+type CartItem = PosCartLine<Plato>;
 
 interface MesaConsumoRow {
   id: string;
@@ -55,6 +75,7 @@ interface MesaConsumoRow {
   created_by_auth_user_id: string | null;
   mesa_numero?: number | null;
   sucursal_id?: string | null;
+  opciones?: unknown;
 }
 
 interface TenantUserLite {
@@ -73,6 +94,7 @@ interface MesaConsumoGroup {
   cantidad: number;
   precio_unitario: number;
   subtotal: number;
+  opciones: OptionSnapshot[];
   tipo: string;
   estado: string;
   ownerId: string | null;
@@ -103,9 +125,11 @@ function buildOwnerNameMap(users: TenantUserLite[]) {
 }
 
 function getMesaConsumoGroupKey(row: MesaConsumoRow) {
+  const fp = optionsFingerprint(parseOptionSnapshot(row.opciones));
   return [
     row.plato_id ?? row.nombre,
     row.nombre,
+    fp,
     row.precio_unitario,
     row.tipo,
     row.estado,
@@ -133,6 +157,7 @@ function groupMesaConsumos(rows: MesaConsumoRow[], ownerNameByAuthId: Map<string
         cantidad: Number(row.cantidad),
         precio_unitario: Number(row.precio_unitario),
         subtotal: Number(row.subtotal),
+        opciones: parseOptionSnapshot(row.opciones),
         tipo: row.tipo,
         estado: row.estado,
         ownerId: row.created_by_auth_user_id,
@@ -152,14 +177,21 @@ function groupMesaConsumos(rows: MesaConsumoRow[], ownerNameByAuthId: Map<string
 }
 
 export function Camarera() {
-  const { tenantId, user, rol, loading: authLoading } = useAuth();
+  const { tenantId, user, rol, plan, loading: authLoading } = useAuth();
   const { activeSucursalId } = useSucursal();
   const kitchenEnabled = useKitchenEnabled(tenantId);
   const { formatMoney } = useTenantCurrency();
+  const { groupsForDish } = useDishModifiers(tenantId, plan);
   const [platos, setPlatos] = useState<Plato[]>([]);
   const [mesas, setMesas] = useState<MesaOption[]>([]);
   const [selectedMesaNumero, setSelectedMesaNumero] = useState<number | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [pickerTarget, setPickerTarget] = useState<{
+    mode: "add" | "edit";
+    plato: Plato;
+    groups: ModifierGroup[];
+    line?: CartItem;
+  } | null>(null);
   const [mesaConsumos, setMesaConsumos] = useState<MesaConsumoRow[]>([]);
   const [ownerNameByAuthId, setOwnerNameByAuthId] = useState<Map<string, string>>(new Map());
   const [deletingConsumoId, setDeletingConsumoId] = useState<string | null>(null);
@@ -325,31 +357,70 @@ export function Camarera() {
   const selectedMesaOwnerLabel = selectedMesa?.owner_names.length
     ? selectedMesa.owner_names.join(", ")
     : selectedMesa?.items_pendientes ? "Sin asignar" : "Sin camarera";
-  const cartTotal = cart.reduce((sum, item) => sum + item.plato.precio * item.cantidad, 0);
-  const cartItemsCount = cart.reduce((sum, item) => sum + item.cantidad, 0);
+  const cartTotal = getCartSubtotal(cart);
+  const cartItemsCount = getCartItemCount(cart);
 
-  function addToCart(plato: Plato) {
+  function handleDishTap(plato: Plato) {
     if (!canEditSelectedMesa) {
       setMessage("Esta mesa pertenece a otra camarera. Podés verla, pero no editarla.");
       return;
     }
-    setCart((prev) => {
-      const existing = prev.find((item) => item.plato.id === plato.id);
-      if (existing) {
-        return prev.map((item) =>
-          item.plato.id === plato.id ? { ...item, cantidad: item.cantidad + 1 } : item
-        );
-      }
-      return [...prev, { plato, cantidad: 1 }];
+    const action = resolveDishTapAction(plato, groupsForDish(plato.id));
+    if (action.type === "open_picker") {
+      setPickerTarget({
+        mode: "add",
+        plato: action.plato,
+        groups: action.groups,
+      });
+      return;
+    }
+    setCart((prev) => addCartLine(prev, { plato: action.plato }));
+  }
+
+  function handleEditCartLine(item: CartItem) {
+    if (!canEditSelectedMesa) return;
+    const groups = groupsForDish(item.plato.id);
+    if (groups.length === 0) return;
+    setPickerTarget({
+      mode: "edit",
+      plato: item.plato,
+      groups,
+      line: item,
     });
   }
 
-  function changeQty(platoId: number, delta: number) {
-    setCart((prev) =>
-      prev
-        .map((item) => item.plato.id === platoId ? { ...item, cantidad: item.cantidad + delta } : item)
-        .filter((item) => item.cantidad > 0)
-    );
+  function handlePickerConfirm(payload: ModifierPickerConfirmPayload) {
+    if (!pickerTarget) return;
+    if (pickerTarget.mode === "edit" && pickerTarget.line) {
+      const targetLineId = pickerTarget.line.lineId;
+      setCart((prev) =>
+        updateCartLine(prev, targetLineId, {
+          opciones: payload.opciones,
+          unitPrice: payload.unitPrice,
+          cantidad: payload.cantidad,
+          nota: payload.nota,
+        }),
+      );
+    } else {
+      setCart((prev) =>
+        addCartLine(prev, {
+          plato: pickerTarget.plato,
+          opciones: payload.opciones,
+          unitPrice: payload.unitPrice,
+          cantidad: payload.cantidad,
+          nota: payload.nota,
+        }),
+      );
+    }
+    setPickerTarget(null);
+  }
+
+  function changeQty(lineId: string, delta: number) {
+    setCart((prev) => changeCartLineQty(prev, lineId, delta));
+  }
+
+  function removeItem(lineId: string) {
+    setCart((prev) => removeCartLine(prev, lineId));
   }
 
   async function submitOrder() {
@@ -357,8 +428,7 @@ export function Camarera() {
     setSending(true);
     setMessage("");
 
-    const { kitchenItems, directItems } = splitCartByDestination(cart, kitchenEnabled);
-    let comandaId: string | null = null;
+    const { kitchenItems } = splitCartByDestination(cart, kitchenEnabled);
 
     if (kitchenItems.length > 0) {
       const { data: cocinaEstado } = await supabase
@@ -373,41 +443,29 @@ export function Camarera() {
         setSending(false);
         return;
       }
+    }
 
-      const items = kitchenItems.map((item) => ({
-        nombre: item.plato.nombre,
-        categoria: item.plato.categoria || "General",
-        cantidad: item.cantidad,
-        precio: item.plato.precio,
-      }));
+    const orderWrites = buildOrderWrites(cart, {
+      tenantId,
+      sucursalId: activeSucursalId ?? "",
+      mesaNumero: selectedMesa.numero,
+      userId: user?.id ?? null,
+      notes: orderNotes,
+      kitchenEnabled,
+    });
 
-      const localComandaId = crypto.randomUUID();
-      const comandaPayload = {
-        id: localComandaId,
-        mesa_numero: selectedMesa.numero,
-        sucursal_id: activeSucursalId,
-        estado: "pendiente",
-        items,
-        notas: orderNotes.trim() || null,
-        tenant_id: tenantId,
-        creado_por: user?.id ?? null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-
+    if (orderWrites.comanda) {
+      const comanda = orderWrites.comanda;
       try {
         // SQLite-local-first (matches the comanda update path below): write +
         // outbox in one transaction so the kitchen screen's SQLite read shows
         // the order immediately, without a cloud round-trip.
-        await saveLocalComanda(tenantId, comandaPayload);
+        await saveLocalComanda(tenantId, comanda);
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "No se pudo crear la comanda.");
         setSending(false);
         return;
       }
-
-      const comanda = comandaPayload;
-      comandaId = localComandaId;
 
       // Cloud when reachable, else the local tenant row, else a minimal header:
       // the kitchen ticket must print even with the cloud down.
@@ -428,12 +486,12 @@ export function Camarera() {
           const html = buildComandaReceiptHtml(
             tenantRow,
             {
-              id: comanda.id,
+              id: String(comanda.id),
               numero_comanda: (comanda as { numero_comanda?: number }).numero_comanda,
-              mesa_numero: comanda.mesa_numero,
-              items,
-              notas: comanda.notas,
-              created_at: comanda.created_at,
+              mesa_numero: comanda.mesa_numero as number | null,
+              items: (comanda.items as Array<{ nombre: string; cantidad: number; precio?: number; categoria?: string; notas?: string }>) ?? [],
+              notas: (comanda.notas as string | null) ?? null,
+              created_at: (comanda.created_at as string | null) ?? null,
             },
             paperWidthMm
           );
@@ -453,46 +511,9 @@ export function Camarera() {
       });
     }
 
-    const consumosToInsert = [
-      ...kitchenItems.map((item) => ({
-        mesa_numero: selectedMesa.numero,
-        tenant_id: tenantId,
-        sucursal_id: activeSucursalId,
-        comanda_id: comandaId,
-        plato_id: item.plato.id,
-        nombre: item.plato.nombre,
-        cantidad: item.cantidad,
-        precio_unitario: item.plato.precio,
-        subtotal: item.plato.precio * item.cantidad,
-        tipo: "cocina" as const,
-        estado: "enviado_cocina" as const,
-        created_by_auth_user_id: user?.id ?? null,
-      })),
-      ...directItems.map((item) => ({
-        mesa_numero: selectedMesa.numero,
-        tenant_id: tenantId,
-        sucursal_id: activeSucursalId,
-        comanda_id: null,
-        plato_id: item.plato.id,
-        nombre: item.plato.nombre,
-        cantidad: item.cantidad,
-        precio_unitario: item.plato.precio,
-        subtotal: item.plato.precio * item.cantidad,
-        tipo: "directo" as const,
-        estado: "entregado" as const,
-        created_by_auth_user_id: user?.id ?? null,
-      })),
-    ];
-
     try {
-      for (const consumo of consumosToInsert) {
-        const rowId = (consumo as { id?: string }).id ?? crypto.randomUUID();
-        await saveLocalConsumo(tenantId, {
-          ...consumo,
-          id: rowId,
-          sucursal_id: activeSucursalId,
-          created_by_auth_user_id: user?.id ?? null,
-        });
+      for (const consumo of orderWrites.consumos) {
+        await saveLocalConsumo(tenantId, consumo);
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "No se pudo registrar consumos.");
@@ -547,7 +568,13 @@ export function Camarera() {
         const comandas = await readLocalComandas(tenantId);
         const comanda = comandas.find((row: any) => row.id === comandaId);
         const items = Array.isArray(comanda?.items) ? [...(comanda.items as any[])] : [];
-        const idx = items.findIndex((item) => item.nombre === group.nombre && Number(item.precio) === Number(group.precio_unitario));
+        const groupFp = optionsFingerprint(group.opciones);
+        const idx = items.findIndex(
+          (item) =>
+            item.nombre === group.nombre &&
+            Number(item.precio) === Number(group.precio_unitario) &&
+            optionsFingerprint(parseOptionSnapshot(item.opciones)) === groupFp
+        );
         if (idx >= 0) {
           const currentQty = Number(items[idx].cantidad || 0);
           if (currentQty <= qtyToRemove) items.splice(idx, 1);
@@ -658,19 +685,31 @@ export function Camarera() {
                 <div className="col-span-full rounded-2xl border border-dashed border-black/10 p-6 text-center text-sm text-muted-foreground dark:border-white/10">
                   No hay platos que coincidan con la búsqueda.
                 </div>
-              ) : filteredPlatos.map((plato) => (
+              ) : filteredPlatos.map((plato) => {
+                const hasOptions = groupsForDish(plato.id).length > 0;
+                const qtyInCart = getDishCountInCart(cart, plato.id);
+                return (
                 <button
                   key={plato.id}
                   type="button"
-                  onClick={() => addToCart(plato)}
+                  onClick={() => handleDishTap(plato)}
                   disabled={!canEditSelectedMesa}
                   className="min-h-[118px] sm:min-h-[132px] rounded-[18px] sm:rounded-[20px] border border-black/10 dark:border-white/10 bg-background p-3 sm:p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/45 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <span className="block font-['Space_Grotesk'] text-sm sm:text-base font-bold text-foreground leading-tight">{plato.nombre}</span>
-                  <span className="mt-2 block text-[11px] text-muted-foreground uppercase tracking-widest">{plato.categoria || "General"}</span>
-                  <span className="mt-3 sm:mt-4 block text-base sm:text-lg font-bold text-primary">{formatMoney(plato.precio)}</span>
+                  <span className="mt-2 block text-[11px] text-muted-foreground uppercase tracking-widest">
+                    {plato.categoria || "General"}
+                    {hasOptions ? " · con opciones" : ""}
+                  </span>
+                  <div className="mt-3 sm:mt-4 flex items-baseline justify-between gap-2">
+                    <span className="text-base sm:text-lg font-bold text-primary">{formatMoney(plato.precio)}</span>
+                    {qtyInCart > 0 ? (
+                      <span className="text-[10px] font-bold uppercase text-primary">{qtyInCart}</span>
+                    ) : null}
+                  </div>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </main>
 
@@ -703,6 +742,10 @@ export function Camarera() {
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <p className="text-[13px] font-bold text-foreground leading-tight">{group.cantidad}× {group.nombre}</p>
+                            <CartLineOptionsSummary
+                              opciones={group.opciones}
+                              className="pl-0 mt-0.5"
+                            />
                             <p className="text-[10px] font-bold uppercase text-muted-foreground">{group.tipo} · {group.estado}</p>
                             <p className="text-[10px] font-semibold text-muted-foreground">Camarera: {group.ownerName}</p>
                           </div>
@@ -728,25 +771,49 @@ export function Camarera() {
                 <div className="rounded-2xl border border-dashed border-black/10 dark:border-white/10 p-6 text-center text-sm text-muted-foreground">
                   {canEditSelectedMesa ? "Agrega platos desde la carta. Si algo se cargo mal, lo podes eliminar antes de mandar." : "Esta mesa es de otra camarera. Podes verla en rojo, pero no editarla."}
                 </div>
-              ) : cart.map((item) => (
-                <div key={item.plato.id} className="rounded-2xl border border-black/10 dark:border-white/10 bg-background p-3">
+              ) : cart.map((item) => {
+                const canEditOptions = groupsForDish(item.plato.id).length > 0;
+                return (
+                <div key={item.lineId} className="rounded-2xl border border-black/10 dark:border-white/10 bg-background p-3">
                   <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-bold text-foreground leading-tight">{item.plato.nombre}</p>
-                      <p className="text-xs text-muted-foreground">{formatMoney(item.plato.precio)} c/u</p>
-                    </div>
-                    <p className="font-bold text-primary">{formatMoney(item.plato.precio * item.cantidad)}</p>
+                    {canEditOptions ? (
+                      <button
+                        type="button"
+                        onClick={() => handleEditCartLine(item)}
+                        className="text-left bg-transparent border-none p-0 cursor-pointer hover:opacity-85 min-w-0 flex-1"
+                      >
+                        <p className="font-bold text-foreground leading-tight">{item.cantidad} × {item.plato.nombre}</p>
+                        <CartLineOptionsSummary
+                          opciones={item.opciones}
+                          nota={item.nota}
+                          className="pl-2 mt-0.5"
+                        />
+                        <p className="text-xs text-muted-foreground mt-0.5">{formatMoney(item.unitPrice)} c/u</p>
+                      </button>
+                    ) : (
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-foreground leading-tight">{item.cantidad} × {item.plato.nombre}</p>
+                        <CartLineOptionsSummary
+                          opciones={item.opciones}
+                          nota={item.nota}
+                          className="pl-2 mt-0.5"
+                        />
+                        <p className="text-xs text-muted-foreground mt-0.5">{formatMoney(item.unitPrice)} c/u</p>
+                      </div>
+                    )}
+                    <p className="font-bold text-primary shrink-0">{formatMoney(item.unitPrice * item.cantidad)}</p>
                   </div>
                   <div className="mt-3 flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <button type="button" onClick={() => changeQty(item.plato.id, -1)} className="size-10 rounded-xl bg-muted text-foreground font-bold border border-black/10 dark:border-white/10">−</button>
+                      <button type="button" onClick={() => changeQty(item.lineId, -1)} className="min-w-[44px] min-h-[44px] rounded-xl bg-muted text-foreground font-bold border border-black/10 dark:border-white/10">−</button>
                       <span className="w-8 text-center font-bold tabular-nums">{item.cantidad}</span>
-                      <button type="button" onClick={() => changeQty(item.plato.id, 1)} className="size-10 rounded-xl bg-muted text-foreground font-bold border border-black/10 dark:border-white/10">+</button>
+                      <button type="button" onClick={() => changeQty(item.lineId, 1)} className="min-w-[44px] min-h-[44px] rounded-xl bg-muted text-foreground font-bold border border-black/10 dark:border-white/10">+</button>
                     </div>
-                    <button type="button" onClick={() => changeQty(item.plato.id, -item.cantidad)} className="text-[10px] font-bold uppercase tracking-widest text-destructive bg-transparent border-none">Eliminar</button>
+                    <button type="button" onClick={() => removeItem(item.lineId)} className="text-[10px] font-bold uppercase tracking-widest text-destructive bg-transparent border-none">Eliminar</button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
             
             {cart.length > 0 ? (
@@ -810,6 +877,22 @@ export function Camarera() {
         onCancel={() => setConfirmState(s => ({ ...s, open: false }))}
         variant={confirmState.variant}
       />
+
+      {pickerTarget && (
+        <ModifierPickerDialog
+          open={true}
+          mode={pickerTarget.mode}
+          platoName={pickerTarget.plato.nombre}
+          basePrice={pickerTarget.plato.precio}
+          groups={pickerTarget.groups}
+          initialOptions={pickerTarget.line?.opciones}
+          initialQuantity={pickerTarget.line?.cantidad}
+          initialNote={pickerTarget.line?.nota}
+          formatMoney={formatMoney}
+          onClose={() => setPickerTarget(null)}
+          onConfirm={handlePickerConfirm}
+        />
+      )}
     </div>
   );
 }

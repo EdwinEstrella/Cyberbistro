@@ -1,3 +1,5 @@
+import { unitPriceWithOptions, type OptionSnapshot } from "../../menu/lib/modifiers";
+
 /**
  * Pure builders for the "enviar a cocina" write set, extracted from the POS
  * component so every branch (kitchen / direct / mixed) is unit-testable without
@@ -5,16 +7,22 @@
  * SQLite local-first save functions and to the panel refresh.
  */
 
-export interface OrderCartLine {
-  plato: {
-    id: number;
-    nombre: string;
-    precio: number;
-    categoria: string;
-    /** false = served directly (no kitchen ticket); anything else goes to the kitchen. */
-    va_a_cocina: boolean;
-  };
+export interface OrderCartPlato {
+  id: number;
+  nombre: string;
+  precio: number;
+  categoria: string;
+  /** false = served directly (no kitchen ticket); anything else goes to the kitchen. */
+  va_a_cocina: boolean;
+}
+
+export interface OrderCartLine<TPlato extends OrderCartPlato = OrderCartPlato> {
+  lineId?: string;
+  plato: TPlato;
   cantidad: number;
+  opciones?: OptionSnapshot[];
+  unitPrice?: number;
+  nota?: string;
 }
 
 export interface OrderWriteContext {
@@ -40,16 +48,36 @@ export interface OrderWrites {
   consumos: Array<Record<string, unknown>>;
 }
 
+function resolveLinePricing(line: OrderCartLine): {
+  opciones: OptionSnapshot[] | null;
+  unitPrice: number;
+  subtotal: number;
+  lineNota: string | undefined;
+} {
+  const opciones = line.opciones && line.opciones.length > 0 ? line.opciones : null;
+  const unitPrice =
+    line.unitPrice ??
+    (opciones ? unitPriceWithOptions(line.plato.precio, opciones) : line.plato.precio);
+  const subtotal = (Math.round(unitPrice * 100) * line.cantidad) / 100;
+  const trimmedNote = line.nota?.trim();
+  return {
+    opciones,
+    unitPrice,
+    subtotal,
+    lineNota: trimmedNote ? trimmedNote : undefined,
+  };
+}
+
 /**
  * Splits cart lines by destination. When kitchenEnabled is false, no items go to
  * kitchen and all lines are treated as direct. Defaults to true (fail safe).
  */
-export function splitCartByDestination(
-  cart: readonly OrderCartLine[],
+export function splitCartByDestination<TLine extends OrderCartLine>(
+  cart: readonly TLine[],
   kitchenEnabled: boolean = true
 ): {
-  kitchenItems: OrderCartLine[];
-  directItems: OrderCartLine[];
+  kitchenItems: TLine[];
+  directItems: TLine[];
 } {
   if (kitchenEnabled === false) {
     return {
@@ -82,12 +110,17 @@ export function buildOrderWrites(cart: readonly OrderCartLine[], ctx: OrderWrite
       id: comandaId,
       mesa_numero: ctx.mesaNumero,
       estado: "pendiente",
-      items: kitchenItems.map((i) => ({
-        nombre: i.plato.nombre,
-        categoria: i.plato.categoria || "General",
-        cantidad: i.cantidad,
-        precio: i.plato.precio,
-      })),
+      items: kitchenItems.map((i) => {
+        const { opciones, unitPrice, lineNota } = resolveLinePricing(i);
+        return {
+          nombre: i.plato.nombre,
+          categoria: i.plato.categoria || "General",
+          cantidad: i.cantidad,
+          precio: unitPrice,
+          ...(opciones ? { opciones } : {}),
+          ...(lineNota ? { notas: lineNota } : {}),
+        };
+      }),
       notas: ctx.notes.trim() || null,
       tenant_id: ctx.tenantId,
       sucursal_id: ctx.sucursalId,
@@ -98,40 +131,48 @@ export function buildOrderWrites(cart: readonly OrderCartLine[], ctx: OrderWrite
   }
 
   const consumos: Array<Record<string, unknown>> = [
-    ...kitchenItems.map((i) => ({
-      id: newId(),
-      mesa_numero: ctx.mesaNumero,
-      tenant_id: ctx.tenantId,
-      sucursal_id: ctx.sucursalId,
-      comanda_id: comandaId,
-      plato_id: i.plato.id,
-      nombre: i.plato.nombre,
-      cantidad: i.cantidad,
-      precio_unitario: i.plato.precio,
-      subtotal: i.plato.precio * i.cantidad,
-      tipo: "cocina" as const,
-      estado: "enviado_cocina" as const,
-      created_by_auth_user_id: ctx.userId,
-      created_at: now(),
-      updated_at: now(),
-    })),
-    ...directItems.map((i) => ({
-      id: newId(),
-      mesa_numero: ctx.mesaNumero,
-      tenant_id: ctx.tenantId,
-      sucursal_id: ctx.sucursalId,
-      comanda_id: null,
-      plato_id: i.plato.id,
-      nombre: i.plato.nombre,
-      cantidad: i.cantidad,
-      precio_unitario: i.plato.precio,
-      subtotal: i.plato.precio * i.cantidad,
-      tipo: "directo" as const,
-      estado: "entregado" as const,
-      created_by_auth_user_id: ctx.userId,
-      created_at: now(),
-      updated_at: now(),
-    })),
+    ...kitchenItems.map((i) => {
+      const { opciones, unitPrice, subtotal } = resolveLinePricing(i);
+      return {
+        id: newId(),
+        mesa_numero: ctx.mesaNumero,
+        tenant_id: ctx.tenantId,
+        sucursal_id: ctx.sucursalId,
+        comanda_id: comandaId,
+        plato_id: i.plato.id,
+        nombre: i.plato.nombre,
+        cantidad: i.cantidad,
+        precio_unitario: unitPrice,
+        subtotal,
+        opciones,
+        tipo: "cocina" as const,
+        estado: "enviado_cocina" as const,
+        created_by_auth_user_id: ctx.userId,
+        created_at: now(),
+        updated_at: now(),
+      };
+    }),
+    ...directItems.map((i) => {
+      const { opciones, unitPrice, subtotal } = resolveLinePricing(i);
+      return {
+        id: newId(),
+        mesa_numero: ctx.mesaNumero,
+        tenant_id: ctx.tenantId,
+        sucursal_id: ctx.sucursalId,
+        comanda_id: null,
+        plato_id: i.plato.id,
+        nombre: i.plato.nombre,
+        cantidad: i.cantidad,
+        precio_unitario: unitPrice,
+        subtotal,
+        opciones,
+        tipo: "directo" as const,
+        estado: "entregado" as const,
+        created_by_auth_user_id: ctx.userId,
+        created_at: now(),
+        updated_at: now(),
+      };
+    }),
   ];
 
   return { comanda, comandaId, consumos };

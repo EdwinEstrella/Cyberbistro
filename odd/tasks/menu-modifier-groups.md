@@ -48,8 +48,8 @@ Out:
 - [x] **T2**: Pure domain lib `src/features/menu/lib/modifiers.ts` (validation, pricing, snapshot, fingerprint, formatting) + unit tests — commit d25deac (T1 migration file only, not applied to prod; T2 16 tests)
 - [x] **T3**: Desktop SQLite schema + two-way sync for the 4 new tables + `consumos.opciones`; web read/write path — commit bb57d725
 - [x] **T4a**: Menú admin workspace shell (`MenuWorkspacePage`) with top tabs (`Resumen | Menú | Opciones | Horarios | Apariencia | Enlace y QR | Pedidos online`); move dish/category catalog CRUD out of `Soporte` (fixing `is_extra` persistence); `menu_modifiers` plan key; sidebar "Menú" without page-level lock — commits `84d0b59d`, `3d8093f9` (design alignment)
-- [x] **T4b**: `Opciones` library CRUD + dish `Opciones` and `Receta` inner tabs (uncommitted on `feat/menu-modifier-groups`)
-- [ ] **T5**: POS (`Dashboard` + `Camarera`): modifier picker dialog, cart `lineId`, `orderWrites` with `opciones`, checkout grouping by fingerprint (`Dashboard` + `MesaCloseAccountModal`)
+- [x] **T4b**: `Opciones` library CRUD + dish `Opciones` and `Receta` inner tabs — commit `cc0792bf`
+- [x] **T5**: POS (`Dashboard` + `Camarera`): modifier picker dialog, cart `lineId`, `orderWrites` with `opciones`, checkout grouping by fingerprint (`Dashboard` + `MesaCloseAccountModal`)
 - [ ] **T6**: Inventory deduction of option recipes (desktop `tenantStore` + web `localFirst`), comanda print, factura receipt, e-CF `NombreItem` / `DescripcionItem` with DGII length limits
 - [ ] **T7**: Digital menu: public payload includes groups, dish sheet with groups, server-side validation/pricing in create order RPCs, `Pedidos` accept carries `opciones`
 - [ ] **T8**: Plan gate feature `menu_modifiers` (`profesional`+), sidebar rename ("Menú digital" → "Menú"), e2e/regression pass
@@ -87,9 +87,12 @@ Out:
 - T4-design done in commit `3d8093f9`: realigned Menú workspace UI to `Main.dc.html` (workspace header row, category column, horizontal dish cards with filter pills, underlined editor tabs, sticky "El cliente paga" footer via `priceRangeForDish`).
   - Modified: `src/features/menu/lib/modifiers.ts`, `src/features/menu/lib/modifiers.test.ts`, `src/features/menu/MenuWorkspacePage.tsx`, `src/features/menu/MenuWorkspacePage.test.tsx`, `src/features/menu/tabs/MenuTab.tsx`, `src/features/menu/components/CategoryList.tsx`, `src/features/menu/components/DishList.tsx`, `src/features/menu/components/DishEditor.tsx`, `src/features/menu/components/DishEditor.test.tsx`
   - Added: `src/features/menu/components/DishList.test.tsx`
-- T4b done (uncommitted on `feat/menu-modifier-groups`):
+- T4b done in commit `cc0792bf`:
   - Added: `src/features/inventario/lib/recipesRepo.ts`, `src/features/inventario/lib/recipesRepo.test.ts`, `src/features/menu/lib/modifierLibraryHelpers.ts`, `src/features/menu/lib/modifierLibraryOps.ts`, `src/features/menu/lib/modifierLibraryOps.test.ts`, `src/features/menu/hooks/useModifierLibrary.ts`, `src/features/menu/hooks/useDishRecipe.ts`, `src/features/menu/components/options/InsumoRecipePicker.tsx`, `src/features/menu/components/options/ModifierGroupList.tsx`, `src/features/menu/components/options/ModifierGroupEditor.tsx`, `src/features/menu/components/options/OptionRecipePanel.tsx`, `src/features/menu/components/DishOptionsPanel.tsx`, `src/features/menu/components/DishRecipePanel.tsx`, `src/features/menu/tabs/OpcionesTab.test.tsx`
   - Modified: `src/features/inventario/components/Inventario.tsx`, `src/features/menu/tabs/OpcionesTab.tsx`, `src/features/menu/components/DishEditor.tsx`, `src/features/menu/components/DishEditor.test.tsx`, `src/features/menu/tabs/MenuTab.tsx`, `src/features/menu/MenuWorkspacePage.tsx`, `src/features/menu/MenuWorkspacePage.test.tsx`
+- T5 done (uncommitted on `feat/menu-modifier-groups`):
+  - Added: `src/features/pos/lib/modifierPickerState.ts`, `src/features/pos/lib/modifierPickerState.test.ts`, `src/features/pos/lib/cartLines.ts`, `src/features/pos/lib/cartLines.test.ts`, `src/features/pos/hooks/useDishModifiers.ts`, `src/features/pos/hooks/useDishModifiers.test.ts`, `src/features/pos/components/ModifierPickerDialog.tsx`, `src/features/pos/components/ModifierPickerDialog.test.tsx`, `src/features/pos/components/CartLineOptionsSummary.tsx`, `src/features/pos/components/CartLineOptionsSummary.test.tsx`, `src/features/billing/lib/groupConsumosForFactura.ts`, `src/features/billing/lib/groupConsumosForFactura.test.ts`, `src/features/dashboard/components/Dashboard.test.tsx`, `src/features/camarera/components/Camarera.test.tsx`
+  - Modified: `src/features/pos/lib/orderWrites.ts`, `src/features/pos/lib/orderWrites.test.ts`, `src/features/dashboard/components/Dashboard.tsx`, `src/features/camarera/components/Camarera.tsx`, `src/features/billing/components/MesaCloseAccountModal.tsx`, `src/features/tables/components/Tables.tsx`
 
 ## Next step
-T5 (`POS` modifier picker, `lineId` keying, `orderWrites` with `opciones`, checkout grouping by fingerprint)
+T6 (option recipe inventory deduction on Desktop SQLite + Web localFirst, comanda/factura print templates, e-CF `NombreItem` / `DescripcionItem` mapping)
