@@ -3,6 +3,7 @@ import { getLogoUrlForPrint } from "./logoCache";
 import QRCode from "qrcode";
 import { isCreditNoteInvoice } from "./invoiceKind";
 import { isEcfRejectedStatus } from "./ecfRejection";
+import { formatPaymentMethodLabel } from "./paymentMethodLabel";
 
 export interface TenantReceiptInfo {
   nombre_negocio: string | null;
@@ -389,7 +390,7 @@ export async function buildFacturaReceiptHtml(
     ${metaNcf}
     ${metaEcf}
     <tr class="header-row"><td>Mesa</td><td style="text-align:right">${escapeHtml(mesaLabel)}</td></tr>
-    <tr class="header-row"><td>Método</td><td style="text-align:right">${escapeHtml(factura.metodo_pago.toUpperCase())}</td></tr>
+    <tr class="header-row"><td>Método</td><td style="text-align:right">${escapeHtml(formatPaymentMethodLabel(factura.metodo_pago).toUpperCase())}</td></tr>
   </table>
   <div class="divider"></div>
   <table>
@@ -920,7 +921,7 @@ export function buildNominaReceiptHtml(
     <tr class="header-row"><td>Período</td><td style="text-align:right;font-weight:bold">${escapeHtml(data.periodo)}</td></tr>
     <tr class="header-row"><td>Modalidad</td><td style="text-align:right">${escapeHtml(frecuenciaText)}</td></tr>
     <tr class="header-row"><td>Fecha de pago</td><td style="text-align:right">${escapeHtml(fechaStr)} ${escapeHtml(horaStr)}</td></tr>
-    ${data.metodoPago ? `<tr class="header-row"><td>Método</td><td style="text-align:right">${escapeHtml(data.metodoPago.toUpperCase())}</td></tr>` : ""}
+    ${data.metodoPago ? `<tr class="header-row"><td>Método</td><td style="text-align:right">${escapeHtml(formatPaymentMethodLabel(data.metodoPago).toUpperCase())}</td></tr>` : ""}
   </table>
   <div class="divider"></div>
   <table>

@@ -5,6 +5,7 @@ import { useAuth } from "../../../shared/hooks/useAuth";
 import { useSucursal } from "../../../app/context/SucursalContext";
 import { canAttemptCloudRead } from "../../../shared/lib/cloudAvailability";
 import { isCreditNoteInvoice } from "../../../shared/lib/invoiceKind";
+import { formatPaymentMethodLabel } from "../../../shared/lib/paymentMethodLabel";
 import {
   INELIGIBLE_REASON_LABELS,
   buildCreditNoteRows,
@@ -218,7 +219,7 @@ export function NotasCredito() {
                     <td className="px-4 py-3">{formatDateTimeDo(row.invoice.created_at)}</td>
                     <td className="px-4 py-3">{row.invoice.cliente_nombre || "Consumidor final"}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{formatRd(row.invoice.total)}</td>
-                    <td className="px-4 py-3 capitalize">{row.invoice.metodo_pago || "-"}</td>
+                    <td className="px-4 py-3">{formatPaymentMethodLabel(row.invoice.metodo_pago) || "-"}</td>
                     <td className="px-4 py-3 text-right">
                       <button
                         type="button"

@@ -8,6 +8,7 @@ import { getThermalPrintSettings } from "../../../shared/lib/thermalStorage";
 import { printThermalHtml } from "../../../shared/lib/thermalPrint";
 import { gateFiscalPrint, getRejectionMessage, isRejectedEcf } from "../../../shared/lib/fiscalPrintGate";
 import { buildLocalInvoiceReceiptHtml } from "../../../shared/lib/localInvoiceReceipt";
+import { formatPaymentMethodLabel } from "../../../shared/lib/paymentMethodLabel";
 import { exportReceiptHtmlToPdf } from "../../../shared/lib/receiptPdf";
 import { readLocalMirror, shouldReadLocalFirst } from "../../../shared/lib/localFirst";
 import { readLocalInvoices, deleteLocalInvoice } from "../lib/invoicesLocal";
@@ -254,17 +255,22 @@ function getInvoiceCycleIso(invoice: Pick<Invoice, "estado" | "created_at" | "pa
 }
 
 function getMethodDisplay(method: string): { label: string; pillClass: string } {
-  switch (method) {
+  const label = formatPaymentMethodLabel(method);
+  switch (method.trim().toLowerCase()) {
     case "efectivo":
-      return { label: "Efectivo", pillClass: "bg-green-500/10 text-green-500" };
+      return { label, pillClass: "bg-green-500/10 text-green-500" };
     case "tarjeta":
-      return { label: "Tarjeta", pillClass: "bg-blue-500/10 text-blue-400" };
+      return { label, pillClass: "bg-blue-500/10 text-blue-400" };
     case "digital":
-      return { label: "Digital", pillClass: "bg-orange-500/10 text-orange-400" };
+      return { label, pillClass: "bg-orange-500/10 text-orange-400" };
     case "transferencia":
-      return { label: "Transferencia", pillClass: "bg-purple-500/10 text-purple-400" };
+      return { label, pillClass: "bg-purple-500/10 text-purple-400" };
+    case "fiado":
+    case "credito":
+    case "crédito":
+      return { label, pillClass: "bg-amber-500/10 text-amber-400" };
     default:
-      return { label: method, pillClass: "bg-muted text-muted-foreground" };
+      return { label: label || method, pillClass: "bg-muted text-muted-foreground" };
   }
 }
 

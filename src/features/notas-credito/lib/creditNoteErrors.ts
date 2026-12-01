@@ -22,7 +22,7 @@ const ERROR_MESSAGES: ReadonlyArray<readonly [string, string]> = [
   ["CREDIT_NOTE_TYPE_NOT_ALLOWED", "Solo se pueden acreditar facturas e-CF de tipo E31 o E32."],
   ["CREDIT_NOTE_ORIGINAL_NOT_ACCEPTED", "La DGII aún no aceptó la factura original."],
   ["CREDIT_NOTE_ALREADY_EXISTS", "Esta factura ya tiene una nota de crédito."],
-  ["CREDIT_NOTE_CREDIT_SALE_UNSUPPORTED", "Las ventas a crédito (fiado) todavía no admiten notas de crédito."],
+  ["CREDIT_NOTE_CREDIT_SALE_UNSUPPORTED", "Las ventas a crédito todavía no admiten notas de crédito."],
   ["CREDIT_NOTE_WINDOW_EXPIRED", "Pasaron más de 30 días desde la emisión de la factura."],
   ["CREDIT_NOTE_NO_OPEN_CYCLE", "Abrí la caja primero: el dinero de la devolución sale de la caja del turno actual."],
   ["ECF_RANGE_NOT_CONFIGURED", "No hay un rango de secuencias E34 configurado. Pedí al soporte que lo habilite."],

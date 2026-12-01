@@ -1024,7 +1024,7 @@ export function Dashboard() {
       return;
     }
     if (paymentMethod === "fiado" && !takeoutCustomer) {
-      alert("Debes seleccionar un cliente para registrar una venta al fiado.");
+      alert("Debes seleccionar un cliente para registrar una venta a crédito.");
       return;
     }
     const cycleOpen = await hasOpenCycle(tenantId, activeSucursalId);
@@ -2291,7 +2291,7 @@ export function Dashboard() {
                           { value: "tarjeta" as const, label: "Tarjeta", icon: "💳" },
                           { value: "digital" as const, label: "Digital", icon: "📱" },
                           { value: "transferencia" as const, label: "Transf.", icon: "🏦" },
-                          { value: "fiado" as const, label: "Crédito / Fiado", icon: "🤝" },
+                          { value: "fiado" as const, label: "A crédito", icon: "🤝" },
                         ] as const
                       ).map((method) => {
                         const active = paymentMethod === method.value;
@@ -2305,7 +2305,7 @@ export function Dashboard() {
                                 setDeleteConfirm({
                                   open: true,
                                   title: "Función Premium",
-                                  message: "🔒 El pago 'Al Fiado' (Cuentas por Cobrar) es una función del Plan Profesional.\n\n¿Deseas solicitar la actualización de tu plan por WhatsApp?",
+                                  message: "🔒 El pago 'A crédito' (Cuentas por Cobrar) es una función del Plan Profesional.\n\n¿Deseas solicitar la actualización de tu plan por WhatsApp?",
                                   variant: "primary",
                                   onConfirm: () => {
                                     setDeleteConfirm(s => ({ ...s, open: false }));
