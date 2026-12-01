@@ -1,0 +1,79 @@
+# Feature: menu-modifier-groups
+
+## Objective
+Add Uber/PedidosYa-style reusable modifier groups for dishes (e.g., "Elige tu carne" required pick 1 with extra prices; "Adicionales" optional up to N) across POS (`Venta`/caja, `Mesas`, `Camarera`), kitchen comanda, factura + e-CF, and the public digital menu, with optional per-option recipes that deduct inventory. Gate the feature at the `profesional` plan and above. Introduce a new "Menú" admin page with top tabs (`Resumen` | `Menú` | `Opciones` | `Horarios` | `Apariencia` | `Enlace y QR` | `Pedidos online`) replacing the cramped `PublicMenuAdminCard`, moving dish catalog CRUD out of `Ayuda → Soporte` into `Menú`, and renaming the sidebar entry "Menú digital" (`/menu-links`) to "Menú" while leaving the global sidebar otherwise unchanged.
+
+## Problem
+Dishes in CyberBistro currently only support flat add-on `extras` (`platos.is_extra`) on link-based digital menus, which lack reusable required/optional option groups, min/max selection rules, per-option quantities, option-level inventory recipes, and unified support across POS, kitchen tickets, facturas, e-CF, and the public digital menu. Additionally, dish catalog CRUD lives under `Ayuda → Soporte`, while digital menu configuration is squeezed into `PublicMenuAdminCard`.
+
+## Why
+Restaurants need structured dish customizations (proteins, sides, cooking temps, paid add-ons) that enforce selection constraints, calculate accurate prices and inventory deductions offline and online, print clearly for kitchen and customers, comply with DGII e-CF limits, and are managed from one cohesive "Menú" workspace.
+
+## Scope
+In:
+- Cloud PostgreSQL schema migration for `modifier_groups`, `modifier_options`, `plato_modifier_groups`, `modifier_option_recetas`, plus nullable `opciones jsonb` columns on `consumos` and `digital_order_items`.
+- Pure domain library `src/features/menu/lib/modifiers.ts` (validation, pricing, immutable snapshot building, fingerprinting, summary formatting, truncation, tolerant parsing) + unit tests.
+- Desktop SQLite schema + two-way sync (`sync_outbox` / pull-push) for the 4 new tables and `consumos.opciones`, plus web read/write path.
+- New "Menú" admin page with top tabs, relocating dish/category CRUD out of `Soporte`, adding the `Opciones` library, and dish `Opciones` + `Receta` tabs.
+- POS (`Dashboard` + `Camarera`): modifier picker dialog, cart `lineId` keying, `orderWrites` with `opciones`, and checkout grouping by `plato_id` + options fingerprint (`Dashboard` + `MesaCloseAccountModal`).
+- Inventory deduction for option recipes (desktop `tenantStore` + web `localFirst`), kitchen comanda option sub-lines, factura receipt formatting, and e-CF `NombreItem` / `DescripcionItem` mapping within DGII limits.
+- Digital menu: public payload with modifier groups, dish sheet with modifier selection, server-side validation/pricing in order creation RPCs, and `Pedidos` accept carrying `opciones`.
+- Plan gate feature `menu_modifiers` (`profesional`+), sidebar label rename ("Menú digital" → "Menú"), and e2e/regression pass.
+
+Out:
+- Applying any migration directly to production without explicit user approval.
+- Replacing or altering existing `is_extra` historical order records beyond backwards-compatible handling.
+
+## Constraints
+- Offline-first on Desktop: new modifier tables and `consumos.opciones` must persist in SQLite and sync via `sync_outbox` (`localFirst.ts` IndexedDB must not be used for Desktop writes).
+- Never key POS/digital cart lines or factura checkout grouping by `plato_id` alone; always include the options fingerprint.
+- All new cloud tables use `uuid` primary keys (`gen_random_uuid()`) to avoid `platos` integer/negative temporary ID collisions.
+- DGII e-CF XML must respect `NombreItem` and `DescripcionItem` character limits without XSD rejection.
+- Do not apply DB migrations to cloud/prod without explicit user confirmation.
+
+## Decisions
+- Groups are reusable across dishes and linked via join table `plato_modifier_groups`.
+- Each sold line (`consumos`, `digital_order_items`) stores an immutable `opciones` JSONB snapshot array of `{group_id, group_name, option_id, option_name, extra_price, quantity}`.
+- Unit price = `dish base price + Σ(extra_price × quantity)` (computed in integer cents to prevent float drift).
+- Factura / e-CF emits one line per dish with the final unit price and puts chosen options in the description (respecting DGII length limits).
+- Cart and checkout lines are keyed by `plato_id + options fingerprint` (never `plato_id` alone).
+- New tables use `uuid` primary keys and follow `platos` / `recetas` RLS and Desktop SQLite + `sync_outbox` two-way sync patterns.
+- Plan gate: `menu_modifiers` enabled for `profesional`, `empresarial`, and `corporativo`.
+- UI strings in Spanish; code, identifiers, comments, and docs in English.
+- Design mockups: https://claude.ai/artifact/BUMbMPXrfJixpVfJmZDf4X
+
+## Tasks
+- [ ] **T1**: Cloud schema migration file (`modifier_groups`, `modifier_options`, `plato_modifier_groups`, `modifier_option_recetas`, RLS, indexes, `consumos.opciones`, `digital_order_items.opciones`) — applying to prod needs explicit user OK
+- [ ] **T2**: Pure domain lib `src/features/menu/lib/modifiers.ts` (validation, pricing, snapshot, fingerprint, formatting) + unit tests
+- [ ] **T3**: Desktop SQLite schema + two-way sync for the 4 new tables + `consumos.opciones`; web read/write path
+- [ ] **T4**: Menú admin page with top tabs (`Resumen | Menú | Opciones | Horarios | Apariencia | Enlace y QR | Pedidos online`); move plato/category CRUD from `Soporte`; `Opciones` library; dish `Opciones` + `Receta` tabs
+- [ ] **T5**: POS (`Dashboard` + `Camarera`): modifier picker dialog, cart `lineId`, `orderWrites` with `opciones`, checkout grouping by fingerprint (`Dashboard` + `MesaCloseAccountModal`)
+- [ ] **T6**: Inventory deduction of option recipes (desktop `tenantStore` + web `localFirst`), comanda print, factura receipt, e-CF `NombreItem` / `DescripcionItem` with DGII length limits
+- [ ] **T7**: Digital menu: public payload includes groups, dish sheet with groups, server-side validation/pricing in create order RPCs, `Pedidos` accept carries `opciones`
+- [ ] **T8**: Plan gate feature `menu_modifiers` (`profesional`+), sidebar rename ("Menú digital" → "Menú"), e2e/regression pass
+
+## Acceptance criteria
+- Required and optional modifier groups enforce min/max selection and per-option max quantity both client-side (pure domain lib + UI) and server-side (digital menu RPCs).
+- Two lines of the same dish with different modifier selections stay separate in POS/digital carts, `consumos`, `facturas`, and e-CF items, each using `basePrice + Σ(extra_price × qty)`.
+- Sold lines retain their immutable `opciones` snapshot even if the group/option is later edited or deleted.
+- Checkout deducts both the dish recipe (`recetas`) and each chosen option's recipe (`modifier_option_recetas`) multiplied by item quantity on both Desktop SQLite and Web.
+- Kitchen comandas render chosen options beneath each dish; facturas and e-CF XML emit one line per dish variant with options in description within DGII length limits.
+- Admin manages dishes, categories, modifier groups, schedules, appearance, QR/links, and online orders from the "Menú" workspace (`profesional`+ plan gate).
+
+## Checks
+- `npm run typecheck`
+- `npm test` (Vitest)
+- `npm run test:schema` (for SQLite schema changes)
+- TDD mode: off (not configured; source: no project TDD config) — ordinary functional checks after every change, test coverage for all new logic (project norm).
+
+## Delivery
+- Work-unit commits per task on branch `feat/menu-modifier-groups`.
+- Merge to `master` and push at the end per the user's delivery rule.
+- Forecast: well above 400 changed lines across the full feature.
+- Route per task: delegated direct (`agy` writer, Claude reviews).
+
+## Progress
+- T1, T2 in progress.
+
+## Next step
+T3
