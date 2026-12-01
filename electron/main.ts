@@ -54,6 +54,78 @@ type PrintThermalOptions = {
 
 type PrintThermalResponse = { ok: boolean; error?: string }
 
+type HtmlToPdfOptions = { html: string; paperWidthMm: number }
+type HtmlToPdfResponse = { ok: true; data: Uint8Array } | { ok: false; error: string }
+
+const MM_PER_INCH = 25.4
+const CSS_PX_PER_INCH = 96
+
+/**
+ * Renders receipt HTML in a short-lived hidden window and returns it as a single continuous
+ * PDF page of the roll width, so the exported file looks exactly like the printed receipt.
+ */
+async function renderHtmlToPdf(opts: HtmlToPdfOptions): Promise<HtmlToPdfResponse> {
+  const pdfWin = new BrowserWindow({
+    width: 420,
+    height: 900,
+    show: false,
+    skipTaskbar: true,
+    backgroundColor: '#ffffff',
+    webPreferences: { nodeIntegration: false, contextIsolation: true, backgroundThrottling: false },
+  })
+  let timer: NodeJS.Timeout | undefined
+  try {
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('Tiempo de generación del PDF agotado')), 30_000)
+    })
+    const render = async () => {
+      await pdfWin.loadURL('about:blank')
+      const heightPx = (await pdfWin.webContents.executeJavaScript(
+        `new Promise((resolve) => {
+          document.open();
+          document.write(${JSON.stringify(opts.html)});
+          document.close();
+          const pending = Array.from(document.images).filter((img) => !img.complete)
+            .map((img) => new Promise((done) => { img.onload = done; img.onerror = done; }));
+          Promise.all(pending).then(() => requestAnimationFrame(() => requestAnimationFrame(() =>
+            resolve(Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)))));
+        })`,
+        true
+      )) as number
+      const data = await pdfWin.webContents.printToPDF({
+        printBackground: true,
+        margins: { top: 0, bottom: 0, left: 0, right: 0 },
+        pageSize: {
+          width: opts.paperWidthMm / MM_PER_INCH,
+          height: Math.max(Number(heightPx) || 0, CSS_PX_PER_INCH) / CSS_PX_PER_INCH + 0.2,
+        },
+      })
+      return new Uint8Array(data)
+    }
+    const data = await Promise.race([render(), timeout])
+    return { ok: true, data }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  } finally {
+    if (timer) clearTimeout(timer)
+    if (!pdfWin.isDestroyed()) pdfWin.destroy()
+  }
+}
+
+function isHtmlToPdfPayload(v: unknown): v is HtmlToPdfOptions {
+  if (!v || typeof v !== 'object') return false
+  const o = v as Record<string, unknown>
+  return (
+    typeof o.html === 'string' &&
+    o.html.length > 0 &&
+    o.html.length <= 5_000_000 &&
+    typeof o.paperWidthMm === 'number' &&
+    Number.isFinite(o.paperWidthMm) &&
+    o.paperWidthMm >= 40 &&
+    o.paperWidthMm <= 120
+  )
+}
+
 type RncLookupResponse = {
   data: {
     rnc: string
@@ -459,6 +531,11 @@ if (gotTheLock) {
       return printHtmlToThermal(opts)
     }
   )
+
+  ipcMain.handle('pdf:from-html', async (_event, opts: unknown): Promise<HtmlToPdfResponse> => {
+    if (!isHtmlToPdfPayload(opts)) return { ok: false, error: 'Datos inválidos para generar el PDF' }
+    return renderHtmlToPdf(opts)
+  })
 
   ipcMain.handle(
     'cash-drawer:open',

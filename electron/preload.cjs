@@ -127,6 +127,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     }
     return ipcRenderer.invoke('print:thermal', opts)
   },
+  htmlToPdf: (opts) => ipcRenderer.invoke('pdf:from-html', opts),
   openCashDrawer: (opts) => {
     if (!isOpenCashDrawerPayload(opts)) {
       return Promise.resolve({ ok: false, error: 'Payload de caja inválido' })
