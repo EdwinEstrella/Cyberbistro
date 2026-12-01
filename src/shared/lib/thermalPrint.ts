@@ -43,7 +43,7 @@ export function enqueueThermalPrint(args: {
  * error. An iframe needs no popup permission and still opens the system print
  * dialog, so the cashier can pick the printer as before.
  */
-export function openBrowserPrint(html: string): void {
+function openBrowserPrint(html: string): void {
   const isMobile = window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
 
   const iframe = document.createElement("iframe");
