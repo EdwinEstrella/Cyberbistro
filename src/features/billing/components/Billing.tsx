@@ -1,11 +1,16 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { ChevronDown, Eye, Pencil, Printer, Trash2, TrendingUp, DollarSign, RefreshCw, FileText, Activity, Calendar, Search, X } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "../../../shared/lib/supabase";
 import { useAuth, ensureAuthSessionFresh } from "../../../shared/hooks/useAuth";
 import { buildCierreDiaReceiptHtml } from "../../../shared/lib/receiptTemplates";
 import { getThermalPrintSettings } from "../../../shared/lib/thermalStorage";
 import { printThermalHtml } from "../../../shared/lib/thermalPrint";
 import { gateFiscalPrint } from "../../../shared/lib/fiscalPrintGate";
+import { loadReceiptTenantForPrint } from "../../../shared/lib/localInvoiceReceipt";
+import { buildPrintedPdf } from "../../fiscal/lib/ecfPrintedPdf";
+import { saveFile } from "../../fiscal/lib/saveFile";
+import { buildInvoicePrintedEcf } from "../lib/invoicePrintedEcf";
 import { readLocalMirror, shouldReadLocalFirst } from "../../../shared/lib/localFirst";
 import { readLocalInvoices, deleteLocalInvoice } from "../lib/invoicesLocal";
 import { searchInvoicesGlobal } from "../lib/invoicesSearch";
@@ -300,6 +305,7 @@ export function Billing() {
   const [currentPage, setCurrentPage] = useState(1);
   const [methodFilter, setMethodFilter] = useState<string>("todos");
   const [invoiceModal, setInvoiceModal] = useState<Invoice | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [editInvoice, setEditInvoice] = useState<Invoice | null>(null);
   // deletingInvoiceId removed
   const [dateFrom, setDateFrom] = useState("");
@@ -1044,6 +1050,42 @@ export function Billing() {
       });
     },
     [tenantId, ecfDocuments]
+  );
+
+  const downloadInvoicePdf = useCallback(
+    async (inv: Invoice) => {
+      if (!tenantId || downloadingPdf) return;
+      if (inv.tenant_id != null && inv.tenant_id !== tenantId) return;
+
+      setDownloadingPdf(true);
+      try {
+        const tid = inv.tenant_id ?? tenantId;
+        const tenant = await loadReceiptTenantForPrint(tid);
+        const ecfDoc = ecfDocuments.get(inv.id) ?? null;
+        const result = buildInvoicePrintedEcf({
+          factura: inv,
+          items: inv.items,
+          tenant,
+          ecfDocument: ecfDoc,
+        });
+        if (!result.ok) {
+          toast.error(result.message);
+          return;
+        }
+        const bytes = await buildPrintedPdf({
+          model: result.model,
+          qrUrl: result.qrUrl,
+          securityCode: result.securityCode,
+        });
+        saveFile(result.fileName, bytes, "application/pdf");
+      } catch (err) {
+        console.error("Error al generar PDF de factura:", err);
+        toast.error("No se pudo generar el PDF de la factura.");
+      } finally {
+        setDownloadingPdf(false);
+      }
+    },
+    [tenantId, downloadingPdf, ecfDocuments]
   );
 
   const printCycleReport = useCallback(
@@ -2024,6 +2066,25 @@ export function Billing() {
                 <DialogTitle className="font-['Space_Grotesk',sans-serif] text-xl">Factura #{String(invoiceModal.numero_factura).padStart(4, "0")}</DialogTitle>
                 <DialogDescription className="text-muted-foreground">{formatDateTime(invoiceModal.created_at)} · {invoiceModal.mesa_numero ? `Mesa ${invoiceModal.mesa_numero}` : "Para llevar"}</DialogDescription>
               </DialogHeader>
+              <div className="pt-3 pb-3 border-t border-border space-y-1.5 text-sm">
+                <div className="text-[11px] font-bold text-muted-foreground uppercase">Cliente</div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-muted-foreground">Cliente</span>
+                  <span className="font-medium text-right">{invoiceModal.cliente_nombre?.trim() || "Consumidor final"}</span>
+                </div>
+                {invoiceModal.cliente_rnc?.trim() && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-muted-foreground">RNC/Cédula</span>
+                    <span className="font-mono font-medium text-right">{invoiceModal.cliente_rnc.trim()}</span>
+                  </div>
+                )}
+                {invoiceModal.ncf?.trim() && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-muted-foreground">e-NCF / NCF</span>
+                    <span className="font-mono font-medium text-right">{invoiceModal.ncf.trim()}</span>
+                  </div>
+                )}
+              </div>
               <div className="flex gap-4 py-4 border-y border-border">
                  <div className="flex-1">
                     <div className="text-[11px] font-bold text-muted-foreground uppercase mb-1">Items</div>
@@ -2084,6 +2145,15 @@ export function Billing() {
               </div>
               <div className="flex gap-3 pt-4">
                  <button onClick={() => void printInvoice(invoiceModal)} className="flex-1 bg-primary text-primary-foreground py-3 rounded-xl font-bold uppercase text-[12px] tracking-widest hover:opacity-90 border-none cursor-pointer">Reimprimir</button>
+                 {invoiceModal.ncf?.trim().toUpperCase().startsWith("E") && ecfDocuments.has(invoiceModal.id) && (
+                   <button
+                     onClick={() => void downloadInvoicePdf(invoiceModal)}
+                     disabled={downloadingPdf}
+                     className="flex-1 bg-secondary text-secondary-foreground py-3 rounded-xl font-bold uppercase text-[12px] tracking-widest hover:opacity-90 border-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                   >
+                     {downloadingPdf ? "Generando..." : "Descargar PDF"}
+                   </button>
+                 )}
                  <button onClick={() => setInvoiceModal(null)} className="flex-1 bg-muted text-foreground py-3 rounded-xl font-bold uppercase text-[12px] tracking-widest hover:bg-black/5 dark:hover:bg-white/10 border-none cursor-pointer">Cerrar</button>
               </div>
             </>
