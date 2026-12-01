@@ -161,6 +161,7 @@ export interface ElectronAPI {
   onWindowMaximized?: (callback: (isMaximized: boolean) => void) => void;
   listPrinters?: () => Promise<ThermalPrinterInfo[]>;
   printThermal?: (opts: PrintThermalOptions) => Promise<PrintThermalResponse>;
+  htmlToPdf?: (opts: { html: string; paperWidthMm: number }) => Promise<{ ok: true; data: Uint8Array } | { ok: false; error: string }>;
   openCashDrawer?: (opts?: OpenCashDrawerOptions) => Promise<PrintThermalResponse>;
   lookupBusinessRnc?: (rnc: string) => Promise<RncLookupResponse>;
   openCertificationPortal?: () => Promise<void>;

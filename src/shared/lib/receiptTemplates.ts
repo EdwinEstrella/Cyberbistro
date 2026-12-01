@@ -121,7 +121,7 @@ function formatFacturaDateParts(iso: string | undefined | null): { date: string;
   return { date, time };
 }
 
-export function formatDgiiDate(iso: string | undefined | null): string | null {
+function formatDgiiDate(iso: string | undefined | null): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
@@ -135,7 +135,7 @@ export function formatDgiiDate(iso: string | undefined | null): string | null {
   return `${get("day")}-${get("month")}-${get("year")}`;
 }
 
-export function formatDgiiDateTime(iso: string | undefined | null): string | null {
+function formatDgiiDateTime(iso: string | undefined | null): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
@@ -153,7 +153,7 @@ export function formatDgiiDateTime(iso: string | undefined | null): string | nul
   return `${get("day")}-${get("month")}-${get("year")} ${get("hour")}:${get("minute")}:${get("second")}`;
 }
 
-export function resolveDgiiEnvironment(environment: TenantReceiptInfo["ecf_environment"]): "testecf" | "certecf" | "ecf" {
+function resolveDgiiEnvironment(environment: TenantReceiptInfo["ecf_environment"]): "testecf" | "certecf" | "ecf" {
   if (environment === "production") return "ecf";
   if (environment === "certification") return "certecf";
   return "testecf";

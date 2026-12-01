@@ -6,11 +6,9 @@ import { useAuth, ensureAuthSessionFresh } from "../../../shared/hooks/useAuth";
 import { buildCierreDiaReceiptHtml } from "../../../shared/lib/receiptTemplates";
 import { getThermalPrintSettings } from "../../../shared/lib/thermalStorage";
 import { printThermalHtml } from "../../../shared/lib/thermalPrint";
-import { gateFiscalPrint } from "../../../shared/lib/fiscalPrintGate";
-import { loadReceiptTenantForPrint } from "../../../shared/lib/localInvoiceReceipt";
-import { buildPrintedPdf } from "../../fiscal/lib/ecfPrintedPdf";
-import { saveFile } from "../../fiscal/lib/saveFile";
-import { buildInvoicePrintedEcf } from "../lib/invoicePrintedEcf";
+import { gateFiscalPrint, getRejectionMessage, isRejectedEcf } from "../../../shared/lib/fiscalPrintGate";
+import { buildLocalInvoiceReceiptHtml } from "../../../shared/lib/localInvoiceReceipt";
+import { exportReceiptHtmlToPdf } from "../../../shared/lib/receiptPdf";
 import { readLocalMirror, shouldReadLocalFirst } from "../../../shared/lib/localFirst";
 import { readLocalInvoices, deleteLocalInvoice } from "../lib/invoicesLocal";
 import { searchInvoicesGlobal } from "../lib/invoicesSearch";
@@ -1059,25 +1057,26 @@ export function Billing() {
 
       setDownloadingPdf(true);
       try {
-        const tid = inv.tenant_id ?? tenantId;
-        const tenant = await loadReceiptTenantForPrint(tid);
-        const ecfDoc = ecfDocuments.get(inv.id) ?? null;
-        const result = buildInvoicePrintedEcf({
-          factura: inv,
-          items: inv.items,
-          tenant,
-          ecfDocument: ecfDoc,
-        });
-        if (!result.ok) {
-          toast.error(result.message);
+        const ecfDoc = (ecfDocuments.get(inv.id) as unknown as Record<string, unknown>) ?? null;
+        // Same rule as printing: a rejected e-CF has no fiscal validity and must not be exported.
+        if (isRejectedEcf(ecfDoc)) {
+          toast.error(getRejectionMessage(ecfDoc));
           return;
         }
-        const bytes = await buildPrintedPdf({
-          model: result.model,
-          qrUrl: result.qrUrl,
-          securityCode: result.securityCode,
+        const receipt = await buildLocalInvoiceReceiptHtml({
+          tenantId: inv.tenant_id ?? tenantId,
+          factura: inv as unknown as Record<string, unknown>,
+          numeroFactura: inv.numero_factura,
+          ecfDocument: ecfDoc,
         });
-        saveFile(result.fileName, bytes, "application/pdf");
+        if (!receipt.ok) {
+          toast.error(receipt.error);
+          return;
+        }
+        const ncf = inv.ncf?.trim();
+        const fileName = `Factura-${ncf || String(inv.numero_factura).padStart(6, "0")}.pdf`;
+        const result = await exportReceiptHtmlToPdf(receipt.html, receipt.paperWidthMm, fileName);
+        if (!result.ok) toast.error(result.error);
       } catch (err) {
         console.error("Error al generar PDF de factura:", err);
         toast.error("No se pudo generar el PDF de la factura.");
@@ -2078,6 +2077,10 @@ export function Billing() {
                     <span className="font-mono font-medium text-right">{invoiceModal.cliente_rnc.trim()}</span>
                   </div>
                 )}
+                <div className="flex justify-between gap-4">
+                  <span className="text-muted-foreground">Método de pago</span>
+                  <span className="font-medium text-right">{getMethodDisplay(invoiceModal.metodo_pago).label}</span>
+                </div>
                 {invoiceModal.ncf?.trim() && (
                   <div className="flex justify-between gap-4">
                     <span className="text-muted-foreground">e-NCF / NCF</span>
@@ -2145,15 +2148,13 @@ export function Billing() {
               </div>
               <div className="flex gap-3 pt-4">
                  <button onClick={() => void printInvoice(invoiceModal)} className="flex-1 bg-primary text-primary-foreground py-3 rounded-xl font-bold uppercase text-[12px] tracking-widest hover:opacity-90 border-none cursor-pointer">Reimprimir</button>
-                 {invoiceModal.ncf?.trim().toUpperCase().startsWith("E") && ecfDocuments.has(invoiceModal.id) && (
-                   <button
-                     onClick={() => void downloadInvoicePdf(invoiceModal)}
-                     disabled={downloadingPdf}
-                     className="flex-1 bg-secondary text-secondary-foreground py-3 rounded-xl font-bold uppercase text-[12px] tracking-widest hover:opacity-90 border-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                   >
-                     {downloadingPdf ? "Generando..." : "Descargar PDF"}
-                   </button>
-                 )}
+                 <button
+                   onClick={() => void downloadInvoicePdf(invoiceModal)}
+                   disabled={downloadingPdf}
+                   className="flex-1 bg-secondary text-secondary-foreground py-3 rounded-xl font-bold uppercase text-[12px] tracking-widest hover:opacity-90 border-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                 >
+                   {downloadingPdf ? "Generando..." : "Descargar PDF"}
+                 </button>
                  <button onClick={() => setInvoiceModal(null)} className="flex-1 bg-muted text-foreground py-3 rounded-xl font-bold uppercase text-[12px] tracking-widest hover:bg-black/5 dark:hover:bg-white/10 border-none cursor-pointer">Cerrar</button>
               </div>
             </>
