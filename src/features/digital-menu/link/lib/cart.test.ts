@@ -10,8 +10,10 @@ import {
   removeLine,
   updateLineExtras,
   updateLineNotes,
+  updateLineOptions,
   updateLineQuantity,
 } from "./cart";
+import type { OptionSnapshot } from "../../../menu/lib/modifiers";
 import type { CartLine, LinkMenuExtra, LinkMenuItem } from "./types";
 
 describe("cart helpers", () => {
@@ -234,5 +236,111 @@ describe("cart helpers", () => {
     expect(result.prunedCart[0].plato_id).toBe(1);
     expect(result.prunedCart[0].extras).toHaveLength(1);
     expect(result.prunedCart[0].extras[0].plato_id).toBe(10);
+  });
+
+  it("supports modifier options in line totals, cart merging/splitting, updateLineOptions, payload building, and pruning", () => {
+    const optPollo: OptionSnapshot = {
+      group_id: "g1",
+      group_name: "Carne",
+      option_id: "o-pollo",
+      option_name: "Pollo horneado",
+      extra_price: 75,
+      quantity: 1,
+    };
+    const optRes: OptionSnapshot = {
+      group_id: "g1",
+      group_name: "Carne",
+      option_id: "o-res",
+      option_name: "Res guisada",
+      extra_price: 90,
+      quantity: 1,
+    };
+
+    let cart: CartLine[] = [];
+    cart = addToCart(cart, {
+      plato_id: 10,
+      name: "Arroz blanco",
+      price: 150,
+      quantity: 1,
+      opciones: [optPollo],
+    });
+    cart = addToCart(cart, {
+      plato_id: 10,
+      name: "Arroz blanco",
+      price: 150,
+      quantity: 2,
+      opciones: [optPollo],
+    });
+    cart = addToCart(cart, {
+      plato_id: 10,
+      name: "Arroz blanco",
+      price: 150,
+      quantity: 1,
+      opciones: [optRes],
+    });
+
+    expect(cart).toHaveLength(2);
+    expect(cart[0].quantity).toBe(3);
+    expect(calculateLineTotal(cart[0])).toBe(675); // (150 + 75) * 3
+    expect(calculateLineTotal(cart[1])).toBe(240); // (150 + 90) * 1
+    expect(calculateCartTotal(cart)).toBe(915);
+
+    const updated = updateLineOptions(cart, cart[1].id, [optPollo]);
+    expect(calculateLineTotal(updated[1])).toBe(225);
+
+    const payload = buildCreateOrderPayload("tok-1", "Ana", null, updated, "s-1");
+    expect(payload.p_items[0].options).toEqual([{ option_id: "o-pollo", quantity: 1 }]);
+    expect(JSON.stringify(payload.p_items)).not.toContain("extra_price");
+
+    const pruned = pruneCart(
+      cart,
+      [
+        {
+          id: "m1",
+          plato_id: 10,
+          name: "Arroz blanco",
+          description: null,
+          image_url: null,
+          price: 150,
+          category: "Platos",
+          sort_order: 0,
+          modifier_groups: [
+            {
+              id: "g1",
+              name: "Carne",
+              required: true,
+              minSelect: 1,
+              maxSelect: 1,
+              sortOrder: 0,
+              options: [
+                {
+                  id: "o-pollo",
+                  groupId: "g1",
+                  name: "Pollo horneado",
+                  extraPrice: 75,
+                  maxQuantity: 1,
+                  available: true,
+                  sortOrder: 0,
+                },
+                {
+                  id: "o-res",
+                  groupId: "g1",
+                  name: "Res guisada",
+                  extraPrice: 90,
+                  maxQuantity: 1,
+                  available: false,
+                  sortOrder: 1,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      []
+    );
+
+    expect(pruned.prunedCart).toHaveLength(1);
+    expect(pruned.prunedCart[0].opciones?.[0].option_id).toBe("o-pollo");
+    expect(pruned.removedLines).toEqual(["Arroz blanco"]);
   });
 });

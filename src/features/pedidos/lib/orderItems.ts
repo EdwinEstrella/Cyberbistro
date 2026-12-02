@@ -1,4 +1,9 @@
 import type { DigitalOrder, DigitalOrderItem, MenuLinkJoined } from './pedidosTypes';
+import {
+  formatOptionsSummary,
+  parseOptionSnapshot,
+  type OptionSnapshot,
+} from '../../menu/lib/modifiers';
 
 export interface GroupedOrderItem {
   mainItem: DigitalOrderItem;
@@ -95,4 +100,55 @@ export function formatCurrencyDOP(value: number): string {
 
 export function formatExtraDisplay(extra: DigitalOrderItem): string {
   return `+ ${extra.name_snapshot} ×${extra.quantity}  ${formatCurrencyDOP(extra.subtotal)}`;
+}
+
+export function formatOrderItemOptionsSummary(item: Pick<DigitalOrderItem, 'opciones'>): string {
+  const opciones = parseOptionSnapshot(item.opciones);
+  return formatOptionsSummary(opciones);
+}
+
+export interface DigitalOrderConsumoInsert {
+  tenant_id: string | null;
+  sucursal_id: string;
+  comanda_id: string | null;
+  mesa_numero: number | null;
+  plato_id: number | null;
+  nombre: string;
+  cantidad: number;
+  precio_unitario: number;
+  subtotal: number;
+  tipo: 'cocina' | 'directo';
+  estado: 'enviado_cocina' | 'entregado';
+  created_by_auth_user_id: null;
+  opciones: OptionSnapshot[] | null;
+}
+
+export function buildConsumosFromOrderItems(
+  activeLines: DigitalOrderItem[],
+  ctx: {
+    tenantId: string | null;
+    sucursalId: string;
+    comandaId: string | null;
+    mesaNumero: number | null;
+    kitchenEnabled: boolean;
+  }
+): DigitalOrderConsumoInsert[] {
+  return activeLines.map((line) => {
+    const opciones = parseOptionSnapshot(line.opciones);
+    return {
+      tenant_id: ctx.tenantId,
+      sucursal_id: ctx.sucursalId,
+      comanda_id: ctx.comandaId,
+      mesa_numero: ctx.mesaNumero,
+      plato_id: line.plato_id ?? null,
+      nombre: line.name_snapshot,
+      cantidad: line.quantity,
+      precio_unitario: line.price_snapshot,
+      subtotal: line.subtotal,
+      tipo: ctx.kitchenEnabled ? 'cocina' : 'directo',
+      estado: ctx.kitchenEnabled ? 'enviado_cocina' : 'entregado',
+      created_by_auth_user_id: null,
+      opciones: opciones.length > 0 ? opciones : null,
+    };
+  });
 }

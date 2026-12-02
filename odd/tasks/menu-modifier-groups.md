@@ -31,6 +31,7 @@ Out:
 - DGII e-CF XML must respect `NombreItem` and `DescripcionItem` character limits without XSD rejection.
 - Do not apply DB migrations to cloud/prod without explicit user confirmation.
 - Release ordering: the cloud migration `20261201190000_menu_modifier_groups.sql` MUST be applied to production BEFORE shipping any desktop/web build containing T3, because `mapConsumoPayload` now always sends `opciones` and PostgREST rejects unknown columns (it would block all consumo sync).
+- Release ordering (T7): migration `20261201200000_digital_menu_modifiers.sql` MUST be applied after `20261201190000_menu_modifier_groups.sql` and before releasing T7.
 
 ## Decisions
 - Groups are reusable across dishes and linked via join table `plato_modifier_groups`.
@@ -50,8 +51,8 @@ Out:
 - [x] **T4a**: Menú admin workspace shell (`MenuWorkspacePage`) with top tabs (`Resumen | Menú | Opciones | Horarios | Apariencia | Enlace y QR | Pedidos online`); move dish/category catalog CRUD out of `Soporte` (fixing `is_extra` persistence); `menu_modifiers` plan key; sidebar "Menú" without page-level lock — commits `84d0b59d`, `3d8093f9` (design alignment)
 - [x] **T4b**: `Opciones` library CRUD + dish `Opciones` and `Receta` inner tabs — commit `cc0792bf`
 - [x] **T5**: POS (`Dashboard` + `Camarera`): modifier picker dialog, cart `lineId`, `orderWrites` with `opciones`, checkout grouping by fingerprint (`Dashboard` + `MesaCloseAccountModal`) — commit `ccce8d6d`
-- [x] **T6**: Inventory deduction of option recipes (desktop `tenantStore` + web `localFirst`), comanda print, factura receipt, e-CF `NombreItem` / `DescripcionItem` with DGII length limits (uncommitted on `feat/menu-modifier-groups`)
-- [ ] **T7**: Digital menu: public payload includes groups, dish sheet with groups, server-side validation/pricing in create order RPCs, `Pedidos` accept carries `opciones`
+- [x] **T6**: Inventory deduction of option recipes (desktop `tenantStore` + web `localFirst`), comanda print, factura receipt, e-CF `NombreItem` / `DescripcionItem` with DGII length limits — commit `a04c74a9`
+- [x] **T7**: Digital menu: public payload includes groups, dish sheet with groups, server-side validation/pricing in create order RPCs, `Pedidos` accept carries `opciones` (uncommitted on `feat/menu-modifier-groups`)
 - [ ] **T8**: Plan gate feature `menu_modifiers` (`profesional`+), sidebar rename ("Menú digital" → "Menú"), e2e/regression pass
 
 ## Acceptance criteria
@@ -93,9 +94,12 @@ Out:
 - T5 done in commit `ccce8d6d`:
   - Added: `src/features/pos/lib/modifierPickerState.ts`, `src/features/pos/lib/modifierPickerState.test.ts`, `src/features/pos/lib/cartLines.ts`, `src/features/pos/lib/cartLines.test.ts`, `src/features/pos/hooks/useDishModifiers.ts`, `src/features/pos/hooks/useDishModifiers.test.ts`, `src/features/pos/components/ModifierPickerDialog.tsx`, `src/features/pos/components/ModifierPickerDialog.test.tsx`, `src/features/pos/components/CartLineOptionsSummary.tsx`, `src/features/pos/components/CartLineOptionsSummary.test.tsx`, `src/features/billing/lib/groupConsumosForFactura.ts`, `src/features/billing/lib/groupConsumosForFactura.test.ts`, `src/features/dashboard/components/Dashboard.test.tsx`, `src/features/camarera/components/Camarera.test.tsx`
   - Modified: `src/features/pos/lib/orderWrites.ts`, `src/features/pos/lib/orderWrites.test.ts`, `src/features/dashboard/components/Dashboard.tsx`, `src/features/camarera/components/Camarera.tsx`, `src/features/billing/components/MesaCloseAccountModal.tsx`, `src/features/tables/components/Tables.tsx`
-- T6 done (uncommitted on `feat/menu-modifier-groups`):
+- T6 done in commit `a04c74a9`:
   - Added: `src/shared/lib/inventoryDeductions.ts`, `src/shared/lib/inventoryDeductions.test.ts`
   - Modified: `electron/persistence/tenantStore.ts`, `src/shared/lib/localFirst.ts`, `src/shared/lib/localFirst.test.ts`, `src/shared/lib/receiptTemplates.ts`, `src/shared/lib/receiptTemplates.test.ts`, `src/features/pedidos/lib/pedidosTypes.ts`, `src/features/pedidos/lib/comandaLines.ts`, `src/features/pedidos/lib/comandaLines.test.ts`, `src/features/dashboard/lib/printKitchenComanda.ts`, `src/features/cocina/lib/cocinaBoard.ts`, `src/features/dashboard/components/Dashboard.tsx`, `src/features/camarera/components/Camarera.tsx`, `worker/fiscal/mapper.ts`, `test/local-sqlite-modifiers.test.ts`, `test/fiscal-worker-dgii-mapper-parity.test.ts`
+- T7 done (uncommitted on `feat/menu-modifier-groups`):
+  - Added: `supabase/migrations/20261201200000_digital_menu_modifiers.sql`, `src/features/digital-menu/components/ModifierGroupSections.tsx`, `src/features/digital-menu/lib/modifierMapper.ts`, `src/features/digital-menu/lib/types.ts`, `src/features/digital-menu/link/DishExtrasModal.test.tsx`, `test/sql/digital_menu_modifiers.test.sql`
+  - Modified: `src/features/digital-menu/PublicDigitalMenu.tsx`, `src/features/digital-menu/components/public-app/DishDetailSheet.tsx`, `src/features/digital-menu/components/public-app/DishDetailSheet.test.tsx`, `src/features/digital-menu/components/public-app/DishRow.tsx`, `src/features/digital-menu/components/public-app/DishRow.test.tsx`, `src/features/digital-menu/components/public-app/CartDrawer.tsx`, `src/features/digital-menu/components/public-app/CartDrawer.test.tsx`, `src/features/digital-menu/components/PublicMenuCartPanel.tsx`, `src/features/digital-menu/components/PublicMenuOrderScreen.tsx`, `src/features/digital-menu/lib/cartOperations.ts`, `src/features/digital-menu/lib/cartOperations.test.ts`, `src/features/digital-menu/lib/publicMenuPayload.ts`, `src/features/digital-menu/lib/publicMenuPayload.test.ts`, `src/features/digital-menu/link/LinkDigitalMenu.tsx`, `src/features/digital-menu/link/DishExtrasModal.tsx`, `src/features/digital-menu/link/lib/cart.ts`, `src/features/digital-menu/link/lib/cart.test.ts`, `src/features/digital-menu/link/lib/types.ts`, `src/features/pedidos/Pedidos.tsx`, `src/features/pedidos/lib/orderItems.ts`, `src/features/pedidos/lib/orderItems.test.ts`, `scripts/test-sql.sh`
 
 ## Next step
-T7 (digital menu public payload with modifier groups, dish sheet with modifier selection, server-side validation/pricing in order creation RPCs, `Pedidos` accept carrying `opciones`)
+T8 (plan gate feature `menu_modifiers` (`profesional`+), sidebar rename ("Menú digital" → "Menú"), e2e/regression pass)

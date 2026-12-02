@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { supabase } from "../../../shared/lib/supabase";
+import { formatOptionsSummary, priceRangeForDish, type OptionSnapshot } from "../../menu/lib/modifiers";
+import { withParsedModifierGroups } from "../lib/modifierMapper";
 import { ClosedRestaurantState } from "../components/ClosedRestaurantState";
 import { isRestaurantClosedError, RESTAURANT_CLOSED_MESSAGE } from "../lib/onlineStatus";
 import { useOnlineMenuStatus } from "../lib/useOnlineMenuStatus";
@@ -15,6 +17,7 @@ import {
   pruneCart,
   removeLine,
   updateLineExtras,
+  updateLineOptions,
   updateLineQuantity,
 } from "./lib/cart";
 import { mapLinkOrderError, mapMenuUnavailableReason } from "./lib/errors";
@@ -56,7 +59,7 @@ function asLinkMenuPayload(data: unknown): LinkMenuPayload {
           theme: rest.theme,
         }
       : null,
-    items: Array.isArray(obj?.items) ? obj!.items : [],
+    items: Array.isArray(obj?.items) ? withParsedModifierGroups<LinkMenuItem>(obj.items) : [],
     extras: Array.isArray(obj?.extras) ? obj!.extras : [],
   };
 }
@@ -80,13 +83,14 @@ export function LinkDigitalMenu() {
   const [prunedNotice, setPrunedNotice] = useState<string | null>(null);
   const [successOrder, setSuccessOrder] = useState<CreateOrderResult | null>(null);
 
-  // Modal for extras
+  // Modal for extras / modifier groups
   const [modalDish, setModalDish] = useState<LinkMenuItem | null>(null);
   const [modalMode, setModalMode] = useState<"add" | "edit">("add");
   const [editingLineId, setEditingLineId] = useState<string | null>(null);
   const [modalInitialQty, setModalInitialQty] = useState(1);
   const [modalInitialNotes, setModalInitialNotes] = useState("");
   const [modalInitialExtras, setModalInitialExtras] = useState<CartExtra[]>([]);
+  const [modalInitialOpciones, setModalInitialOpciones] = useState<OptionSnapshot[]>([]);
 
   // Session ID
   const sessionId = useMemo(() => (token ? getLinkSessionId(token) : ""), [token]);
@@ -182,13 +186,15 @@ export function LinkDigitalMenu() {
     setSubmitError(null);
     setPrunedNotice(null);
 
-    if (hasExtrasConfigured) {
+    const dishHasModifiers = (dish.modifier_groups?.length ?? 0) > 0;
+    if (dishHasModifiers || hasExtrasConfigured) {
       setModalDish(dish);
       setModalMode("add");
       setEditingLineId(null);
       setModalInitialQty(1);
       setModalInitialNotes("");
       setModalInitialExtras([]);
+      setModalInitialOpciones([]);
     } else {
       setCart((current) =>
         addToCart(current, {
@@ -203,7 +209,7 @@ export function LinkDigitalMenu() {
   }
 
   function handleEditExtrasClick(line: CartLine) {
-    if (!hasExtrasConfigured || !menu) return;
+    if (!menu) return;
     const foundDish = menu.items.find((i) => i.plato_id === line.plato_id) ?? {
       id: line.id,
       plato_id: line.plato_id,
@@ -214,6 +220,10 @@ export function LinkDigitalMenu() {
       category: "General",
       sort_order: 0,
     };
+    const dishHasModifiers = (foundDish.modifier_groups?.length ?? 0) > 0;
+    if (!hasExtrasConfigured && !dishHasModifiers && !(line.opciones && line.opciones.length > 0)) {
+      return;
+    }
 
     setModalDish(foundDish);
     setModalMode("edit");
@@ -221,12 +231,14 @@ export function LinkDigitalMenu() {
     setModalInitialQty(line.quantity);
     setModalInitialNotes(line.notes || "");
     setModalInitialExtras(line.extras || []);
+    setModalInitialOpciones(line.opciones || []);
   }
 
   function handleModalConfirm(data: {
     quantity: number;
     notes: string;
     extras: CartExtra[];
+    opciones?: OptionSnapshot[];
   }) {
     if (!modalDish) return;
 
@@ -236,7 +248,8 @@ export function LinkDigitalMenu() {
         const withNotes = withQty.map((l) =>
           l.id === editingLineId ? { ...l, notes: data.notes || undefined } : l
         );
-        return updateLineExtras(withNotes, editingLineId, data.extras);
+        const withExtras = updateLineExtras(withNotes, editingLineId, data.extras);
+        return updateLineOptions(withExtras, editingLineId, data.opciones);
       });
     } else {
       setCart((current) =>
@@ -247,6 +260,7 @@ export function LinkDigitalMenu() {
           quantity: data.quantity,
           notes: data.notes,
           extras: data.extras,
+          opciones: data.opciones,
         })
       );
     }
@@ -306,7 +320,8 @@ export function LinkDigitalMenu() {
         if (
           upper.includes("ITEM_SOLD_OUT") ||
           upper.includes("ITEM_NOT_AVAILABLE") ||
-          upper.includes("MENU_NOT_AVAILABLE")
+          upper.includes("MENU_NOT_AVAILABLE") ||
+          upper.includes("ESTÁ AGOTADA")
         ) {
           // Reload the menu and prune unavailable lines
           const freshMenu = await loadMenu();
@@ -589,42 +604,56 @@ export function LinkDigitalMenu() {
                   {category}
                 </h2>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  {items.map((dish) => (
-                    <article
-                      key={dish.id}
-                      className="rounded-[28px] border border-white/10 bg-white/[0.05] p-4 shadow-xl flex flex-col justify-between"
-                    >
-                      <div>
-                        {dish.image_url && (
-                          <img
-                            src={dish.image_url}
-                            alt={dish.name}
-                            className="mb-3 h-36 w-full rounded-2xl object-cover bg-black/20"
-                          />
-                        )}
-                        <div className="flex items-start justify-between gap-3">
-                          <h3 className="font-black text-base">{dish.name}</h3>
-                          <strong className="whitespace-nowrap text-orange-200 text-sm font-extrabold">
-                            {formatCurrency(dish.price, currencyCode)}
-                          </strong>
-                        </div>
-                        {dish.description && (
-                          <p className="mt-1 text-xs text-orange-50/65 line-clamp-3 leading-relaxed">
-                            {dish.description}
-                          </p>
-                        )}
-                      </div>
+                  {items.map((dish) => {
+                    const groups = dish.modifier_groups ?? [];
+                    const dishHasModifiers = groups.length > 0;
+                    const range = dishHasModifiers ? priceRangeForDish(dish.price, groups) : null;
+                    const priceLabel =
+                      range && range.max > range.min
+                        ? `Desde ${formatCurrency(range.min, currencyCode)}`
+                        : formatCurrency(range ? range.min : dish.price, currencyCode);
 
-                      <button
-                        type="button"
-                        onClick={() => handleAddDishClick(dish)}
-                        aria-label={`Agregar ${dish.name} al pedido`}
-                        className="mt-4 w-full rounded-2xl bg-[#ff906d] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-[#24120b] shadow-md hover:bg-[#ff825b] transition cursor-pointer"
+                    return (
+                      <article
+                        key={dish.id}
+                        className="rounded-[28px] border border-white/10 bg-white/[0.05] p-4 shadow-xl flex flex-col justify-between"
                       >
-                        {hasExtrasConfigured ? "Agregar / Extras" : "Agregar"}
-                      </button>
-                    </article>
-                  ))}
+                        <div>
+                          {dish.image_url && (
+                            <img
+                              src={dish.image_url}
+                              alt={dish.name}
+                              className="mb-3 h-36 w-full rounded-2xl object-cover bg-black/20"
+                            />
+                          )}
+                          <div className="flex items-start justify-between gap-3">
+                            <h3 className="font-black text-base">{dish.name}</h3>
+                            <strong className="whitespace-nowrap text-orange-200 text-sm font-extrabold">
+                              {priceLabel}
+                            </strong>
+                          </div>
+                          {dish.description && (
+                            <p className="mt-1 text-xs text-orange-50/65 line-clamp-3 leading-relaxed">
+                              {dish.description}
+                            </p>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleAddDishClick(dish)}
+                          aria-label={`Agregar ${dish.name} al pedido`}
+                          className="mt-4 w-full rounded-2xl bg-[#ff906d] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-[#24120b] shadow-md hover:bg-[#ff825b] transition cursor-pointer"
+                        >
+                          {dishHasModifiers
+                            ? "Elegir opciones"
+                            : hasExtrasConfigured
+                              ? "Agregar / Extras"
+                              : "Agregar"}
+                        </button>
+                      </article>
+                    );
+                  })}
                 </div>
               </div>
             ))
@@ -726,6 +755,7 @@ export function LinkDigitalMenu() {
         initialQuantity={modalInitialQty}
         initialNotes={modalInitialNotes}
         initialExtras={modalInitialExtras}
+        initialOpciones={modalInitialOpciones}
         mode={modalMode}
         onConfirm={handleModalConfirm}
       />
@@ -794,6 +824,11 @@ function CartPanel({
         ) : (
           cart.map((line) => {
             const lineTotal = calculateLineTotal(line);
+            const optionsSummary = formatOptionsSummary(line.opciones);
+            const matchingDish = menu.items.find((i) => i.plato_id === line.plato_id);
+            const dishHasModifiers = (matchingDish?.modifier_groups?.length ?? 0) > 0;
+            const canEditLine =
+              hasExtrasConfigured || dishHasModifiers || Boolean(line.opciones && line.opciones.length > 0);
             return (
               <div
                 key={line.id}
@@ -805,6 +840,13 @@ function CartPanel({
                     {formatCurrency(lineTotal, currencyCode)}
                   </span>
                 </div>
+
+                {/* Modifier options summary if any */}
+                {optionsSummary && (
+                  <p className="pl-2 border-l border-orange-300/30 text-xs text-orange-100/80 leading-snug">
+                    {optionsSummary}
+                  </p>
+                )}
 
                 {/* Extras list if any */}
                 {line.extras && line.extras.length > 0 && (
@@ -849,16 +891,18 @@ function CartPanel({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {hasExtrasConfigured && (
+                    {canEditLine && (
                       <button
                         type="button"
                         onClick={() => onEditExtras(line)}
-                        aria-label={`Modificar extras para ${line.name}`}
+                        aria-label={`Modificar opciones para ${line.name}`}
                         className="text-xs text-orange-300 hover:text-orange-200 underline font-semibold cursor-pointer"
                       >
-                        {line.extras && line.extras.length > 0
-                          ? "Editar extras"
-                          : "Agregar extras"}
+                        {dishHasModifiers || (line.opciones && line.opciones.length > 0)
+                          ? "Editar opciones"
+                          : line.extras && line.extras.length > 0
+                            ? "Editar extras"
+                            : "Agregar extras"}
                       </button>
                     )}
                     <button

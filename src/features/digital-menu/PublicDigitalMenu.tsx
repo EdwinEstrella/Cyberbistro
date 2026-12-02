@@ -17,7 +17,12 @@ import {
 } from "./lib/publicMenuPayload";
 import { resolvePublicMenuMode } from "./lib/publicMenuMode";
 import { EMPTY_DELIVERY_DRAFT, validateDeliveryDraft, type DeliveryDraft } from "./lib/deliveryOrder";
-import { addToCartWithNote } from "./lib/cartOperations";
+import type { OptionSnapshot } from "../menu/lib/modifiers";
+import {
+  addToCartWithNote,
+  getCartTotal,
+  updateCartLineQuantity,
+} from "./lib/cartOperations";
 import { loadRecentDishes, recordRecentOrder, type RecentDish } from "./lib/recentDishes";
 import { useOnlineMenuStatus } from "./lib/useOnlineMenuStatus";
 import { publicMenuTheme } from "./components/public-app/publicMenuTheme";
@@ -163,30 +168,21 @@ export function PublicDigitalMenu() {
   // Cart actions
   function addItem(item: PublicMenuItem) {
     setSuccess(null);
-    setCart((current) => {
-      const existing = current.find((line) => line.plato_id === item.plato_id);
-      if (existing) {
-        return current.map((line) =>
-          line.plato_id === item.plato_id ? { ...line, quantity: line.quantity + 1 } : line
-        );
-      }
-      return [...current, { ...item, quantity: 1 }];
-    });
+    setCart((current) => addToCartWithNote(current, item, 1));
   }
 
-  function addItemWithDetails(item: PublicMenuItem, qty: number, note?: string) {
+  function addItemWithDetails(
+    item: PublicMenuItem,
+    qty: number,
+    note?: string,
+    opciones?: OptionSnapshot[],
+  ) {
     setSuccess(null);
-    setCart((current) => addToCartWithNote(current, item, qty, note));
+    setCart((current) => addToCartWithNote(current, item, qty, note, opciones));
   }
 
-  function updateQuantity(platoId: number, quantity: number) {
-    setCart((current) =>
-      current.flatMap((line) => {
-        if (line.plato_id !== platoId) return [line];
-        if (quantity <= 0) return [];
-        return [{ ...line, quantity }];
-      })
-    );
+  function updateQuantity(lineId: string, quantity: number) {
+    setCart((current) => updateCartLineQuantity(current, lineId, quantity));
   }
 
   function clearCart() {
@@ -260,7 +256,7 @@ export function PublicDigitalMenu() {
     }
 
     const result = data as { order_id?: string; total?: number; numero_pedido?: number } | null;
-    const currentTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const currentTotal = getCartTotal(cart);
     const orderTotal = Number(result?.total ?? currentTotal);
     const numeroPedido = result?.numero_pedido ?? null;
 

@@ -1,3 +1,6 @@
+import type { ModifierGroup, OptionSnapshot } from "../../../menu/lib/modifiers";
+import type { OrderItemOptionArg } from "../../lib/modifierMapper";
+
 export interface LinkMenuRestaurant {
   title: string;
   description: string | null;
@@ -19,6 +22,7 @@ export interface LinkMenuItem {
   price: number;
   category: string;
   sort_order: number;
+  modifier_groups?: ModifierGroup[];
 }
 
 export interface LinkMenuExtra {
@@ -61,6 +65,7 @@ export interface CartLine {
   quantity: number;
   notes?: string;
   extras: CartExtra[];
+  opciones?: OptionSnapshot[];
 }
 
 export interface CreateOrderPayloadItem {
@@ -71,6 +76,7 @@ export interface CreateOrderPayloadItem {
     plato_id: number;
     quantity: number;
   }>;
+  options?: OrderItemOptionArg[];
 }
 
 export interface CreateOrderRpcArgs {

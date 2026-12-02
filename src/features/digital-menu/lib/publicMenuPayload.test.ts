@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildCreateOrderRpcArgs } from "./publicMenuPayload";
+import { asMenuPayload, buildCreateOrderRpcArgs } from "./publicMenuPayload";
 import type { DeliveryDraft } from "./deliveryOrder";
 import type { PublicMenuMode } from "./publicMenuMode";
+import type { CartLine } from "./types";
 
-const cart = [
+const cart: CartLine[] = [
   {
     id: "it-1",
+    lineId: "101::::",
     plato_id: 101,
     name: "Tacos",
     description: null,
@@ -19,12 +21,12 @@ const cart = [
 
 const delivery: DeliveryDraft = { mode: "delivery", lat: 18.4861, lng: -69.9312, reference: "Casa azul" };
 
-function build(mode: PublicMenuMode, deliveryDraft?: DeliveryDraft | null) {
+function build(mode: PublicMenuMode, deliveryDraft?: DeliveryDraft | null, customCart: CartLine[] = cart) {
   return buildCreateOrderRpcArgs({
     slug: "bistro",
     customerName: "Ana",
     customerPhone: "8095551234",
-    cart,
+    cart: customCart,
     mode,
     partySize: 3,
     mesaCodigo: "1234",
@@ -33,7 +35,88 @@ function build(mode: PublicMenuMode, deliveryDraft?: DeliveryDraft | null) {
   });
 }
 
-describe("buildCreateOrderRpcArgs delivery", () => {
+describe("asMenuPayload modifier_groups", () => {
+  it("normalizes snake_case RPC modifier_groups into ModifierGroup[]", () => {
+    const parsed = asMenuPayload({
+      settings: null,
+      items: [
+        {
+          id: "m1",
+          plato_id: 10,
+          name: "Arroz blanco",
+          description: null,
+          image_url: null,
+          price: 150,
+          category: "Platos",
+          sort_order: 1,
+          modifier_groups: [
+            {
+              id: "g1",
+              nombre: "Elige tu carne",
+              obligatorio: true,
+              min_select: 1,
+              max_select: 1,
+              sort_order: 0,
+              options: [
+                {
+                  id: "o1",
+                  nombre: "Pollo horneado",
+                  precio_extra: 75,
+                  max_cantidad: 1,
+                  disponible: true,
+                  sort_order: 0,
+                },
+                {
+                  id: "o2",
+                  nombre: "Chuleta",
+                  precio_extra: 60,
+                  max_cantidad: 1,
+                  disponible: false,
+                  sort_order: 1,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      cantidad_mesas: 5,
+      contact: {},
+    });
+
+    expect(parsed.items[0].modifier_groups).toEqual([
+      {
+        id: "g1",
+        name: "Elige tu carne",
+        required: true,
+        minSelect: 1,
+        maxSelect: 1,
+        sortOrder: 0,
+        options: [
+          {
+            id: "o1",
+            groupId: "g1",
+            name: "Pollo horneado",
+            extraPrice: 75,
+            maxQuantity: 1,
+            available: true,
+            sortOrder: 0,
+          },
+          {
+            id: "o2",
+            groupId: "g1",
+            name: "Chuleta",
+            extraPrice: 60,
+            maxQuantity: 1,
+            available: false,
+            sortOrder: 1,
+          },
+        ],
+      },
+    ]);
+  });
+});
+
+describe("buildCreateOrderRpcArgs delivery and options", () => {
   it("adds the delivery arguments to a takeout order", () => {
     expect(build({ kind: "takeout", invalidMesa: false }, delivery)).toMatchObject({
       p_order_type: "takeout",
@@ -42,6 +125,48 @@ describe("buildCreateOrderRpcArgs delivery", () => {
       p_delivery_lng: -69.9312,
       p_delivery_reference: "Casa azul",
     });
+  });
+
+  it("includes minimal { option_id, quantity } options per item without prices", () => {
+    const cartWithOptions: CartLine[] = [
+      {
+        ...cart[0],
+        lineId: "101::opt-aguacate:2|opt-pollo:1::",
+        opciones: [
+          {
+            group_id: "g1",
+            group_name: "Carne",
+            option_id: "opt-pollo",
+            option_name: "Pollo horneado",
+            extra_price: 75,
+            quantity: 1,
+          },
+          {
+            group_id: "g2",
+            group_name: "Extras",
+            option_id: "opt-aguacate",
+            option_name: "Aguacate",
+            extra_price: 40,
+            quantity: 2,
+          },
+        ],
+      },
+    ];
+
+    const args = build({ kind: "takeout", invalidMesa: false }, delivery, cartWithOptions);
+    expect(args.p_items).toEqual([
+      {
+        plato_id: 101,
+        quantity: 2,
+        notes: null,
+        options: [
+          { option_id: "opt-pollo", quantity: 1 },
+          { option_id: "opt-aguacate", quantity: 2 },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(args.p_items)).not.toContain("extra_price");
+    expect(JSON.stringify(args.p_items)).not.toContain("465");
   });
 
   it("omits every delivery argument for pickup or when no draft is given", () => {

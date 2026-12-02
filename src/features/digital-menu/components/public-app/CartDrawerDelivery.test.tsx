@@ -11,6 +11,7 @@ const baseProps: CartDrawerProps = {
   cart: [
     {
       id: "line-1",
+      lineId: "201::::",
       plato_id: 201,
       name: "Ceviche Mixto",
       description: null,

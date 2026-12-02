@@ -9,10 +9,12 @@ import type {
   MenuSettings,
 } from "./lib/pedidosTypes";
 import {
+  buildConsumosFromOrderItems,
   computeActiveTotal,
   extractOrderLinkInfo,
   formatCurrencyDOP,
   formatExtraDisplay,
+  formatOrderItemOptionsSummary,
   getActiveItems,
   groupOrderItems,
 } from "./lib/orderItems";
@@ -139,7 +141,7 @@ export function Pedidos() {
         const orderItemsRes = await supabase
           .from("digital_order_items")
           .select(
-            "id, order_id, plato_id, name_snapshot, price_snapshot, quantity, subtotal, status, parent_item_id, notes"
+            "id, order_id, plato_id, name_snapshot, price_snapshot, quantity, subtotal, status, parent_item_id, notes, opciones"
           )
           .in("order_id", orderIds);
         if (orderItemsRes.error) console.error(orderItemsRes.error.message);
@@ -475,20 +477,13 @@ export function Pedidos() {
 
         // Consumos for in-store orders (excluding cancelled items)
         if (isInStore && activeLines.length > 0) {
-          const consumosPayload = activeLines.map((line) => ({
-            tenant_id: tenantId,
-            sucursal_id: activeSucursalId,
-            comanda_id: comandaId,
-            mesa_numero: order.mesa_numero,
-            plato_id: line.plato_id ?? null,
-            nombre: line.name_snapshot,
-            cantidad: line.quantity,
-            precio_unitario: line.price_snapshot,
-            subtotal: line.subtotal,
-            tipo: kitchenEnabled ? "cocina" : "directo",
-            estado: kitchenEnabled ? "enviado_cocina" : "entregado",
-            created_by_auth_user_id: null,
-          }));
+          const consumosPayload = buildConsumosFromOrderItems(activeLines, {
+            tenantId,
+            sucursalId: activeSucursalId,
+            comandaId,
+            mesaNumero: order.mesa_numero,
+            kitchenEnabled,
+          });
 
           const { error: consumosError } = await supabase
             .from("consumos")
@@ -866,6 +861,7 @@ export function Pedidos() {
                         <ul className="mt-3 space-y-2 text-sm">
                           {grouped.map(({ mainItem, extras }) => {
                             const isMainCancelled = mainItem.status === "cancelled";
+                            const optionsSummary = formatOrderItemOptionsSummary(mainItem);
 
                             return (
                               <li key={mainItem.id} className="space-y-1">
@@ -900,6 +896,18 @@ export function Pedidos() {
                                     </button>
                                   )}
                                 </div>
+
+                                {optionsSummary && (
+                                  <p
+                                    className={`ml-4 text-xs ${
+                                      isMainCancelled
+                                        ? "line-through text-muted-foreground/50"
+                                        : "text-muted-foreground"
+                                    }`}
+                                  >
+                                    {optionsSummary}
+                                  </p>
+                                )}
 
                                 {/* Nested extras */}
                                 {extras.length > 0 && (

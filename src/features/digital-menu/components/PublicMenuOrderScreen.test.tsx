@@ -305,6 +305,7 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
     const singleCart: CartLine[] = [
       {
         ...sampleItems[0],
+        lineId: "101::::",
         quantity: 1,
       },
     ];
@@ -346,6 +347,7 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
     const multiCart: CartLine[] = [
       {
         ...sampleItems[0],
+        lineId: "101::::",
         quantity: 3,
       },
     ];
@@ -386,6 +388,7 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
     const multiCart: CartLine[] = [
       {
         ...sampleItems[0],
+        lineId: "101::::",
         quantity: 2,
       },
     ];
@@ -455,6 +458,7 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
   it("renders floating cart bar when cart has items and hides it when empty", () => {
     const cartLine: CartLine = {
       ...sampleItems[0],
+      lineId: "101::::",
       quantity: 2,
     };
 
@@ -653,7 +657,7 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
       expect(qtySpan?.textContent).toBe("2");
 
       // Cart changes while sheet is open (e.g. background sync or item added to cart)
-      const newCart: CartLine[] = [{ ...sampleItems[0], quantity: 1 }];
+      const newCart: CartLine[] = [{ ...sampleItems[0], lineId: "101::::", quantity: 1 }];
       flushSync(() => {
         root.render(renderWithCart(newCart));
       });
@@ -664,6 +668,92 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
       );
       expect(qtySpanAfter).not.toBeNull();
       expect(qtySpanAfter?.textContent).toBe("2");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("for a dish without groups with two noted lines, row decrement opens cart without touching lines and row increment adds to no-note line", () => {
+    const { root, findElement, cleanup } = setupFakeDom();
+
+    try {
+      const onAddItem = vi.fn();
+      const onUpdateQuantity = vi.fn();
+      const twoNotedLines: CartLine[] = [
+        {
+          ...sampleItems[0],
+          lineId: "101::::sin cebolla",
+          quantity: 1,
+          notes: "sin cebolla",
+        },
+        {
+          ...sampleItems[0],
+          lineId: "101::::con picante",
+          quantity: 2,
+          notes: "con picante",
+        },
+      ];
+
+      flushSync(() => {
+        root.render(
+          <PublicMenuOrderScreen
+            settings={mockSettings}
+            mode={{ kind: "takeout", invalidMesa: false }}
+            partySize={null}
+            items={sampleItems}
+            cart={twoNotedLines}
+            onAddItem={onAddItem}
+            onAddItemWithDetails={vi.fn()}
+            onUpdateQuantity={onUpdateQuantity}
+            customerName=""
+            onCustomerNameChange={vi.fn()}
+            customerPhone=""
+            onCustomerPhoneChange={vi.fn()}
+            notes=""
+            onNotesChange={vi.fn()}
+            mesaCodigo=""
+            onMesaCodigoChange={vi.fn()}
+            mesaCodeError={null}
+            error={null}
+            success={null}
+            placing={false}
+            onPlaceOrder={vi.fn()}
+            onPartySizeChange={vi.fn()}
+            currencyFormatter={formatCurrency}
+          />
+        );
+      });
+
+      const incrementBtn = findElement(
+        (el) =>
+          el.tagName === "BUTTON" &&
+          el.attributes["aria-label"] === `Aumentar cantidad de ${sampleItems[0].name}`
+      );
+      const decrementBtn = findElement(
+        (el) =>
+          el.tagName === "BUTTON" &&
+          el.attributes["aria-label"] === `Disminuir cantidad de ${sampleItems[0].name}`
+      );
+      expect(incrementBtn).not.toBeNull();
+      expect(decrementBtn).not.toBeNull();
+
+      // Increasing calls onAddItem(dish) so it merges into the no-note line
+      flushSync(() => {
+        incrementBtn!.dispatchEvent({ type: "click", bubbles: true });
+      });
+      expect(onAddItem).toHaveBeenCalledTimes(1);
+      expect(onAddItem).toHaveBeenCalledWith(sampleItems[0]);
+      expect(onUpdateQuantity).not.toHaveBeenCalled();
+
+      // Decreasing when 2 lines exist opens the cart and does NOT touch either line
+      flushSync(() => {
+        decrementBtn!.dispatchEvent({ type: "click", bubbles: true });
+      });
+      expect(onUpdateQuantity).not.toHaveBeenCalled();
+      const cartDialog = findElement(
+        (el) => el.attributes.role === "dialog" && el.attributes["aria-modal"] === "true"
+      );
+      expect(cartDialog).not.toBeNull();
     } finally {
       cleanup();
     }

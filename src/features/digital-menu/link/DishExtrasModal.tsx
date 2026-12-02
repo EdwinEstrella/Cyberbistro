@@ -1,4 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
+import type { ModifierGroup, OptionSnapshot } from "../../menu/lib/modifiers";
+import {
+  createModifierPickerState,
+  decrementModifierOption,
+  deriveModifierPickerState,
+  incrementModifierOption,
+  selectSingleOption,
+  setPickerLineQuantity,
+  setPickerNote,
+  type ModifierPickerState,
+} from "../../pos/lib/modifierPickerState";
+import { ModifierGroupSections } from "../components/ModifierGroupSections";
 import { calculateLineTotal } from "./lib/cart";
 import type { CartExtra, CartLine, LinkMenuExtra, LinkMenuItem } from "./lib/types";
 
@@ -11,9 +23,17 @@ interface DishExtrasModalProps {
   initialQuantity?: number;
   initialNotes?: string;
   initialExtras?: CartExtra[];
+  initialOpciones?: OptionSnapshot[];
   mode?: "add" | "edit";
-  onConfirm: (data: { quantity: number; notes: string; extras: CartExtra[] }) => void;
+  onConfirm: (data: {
+    quantity: number;
+    notes: string;
+    extras: CartExtra[];
+    opciones?: OptionSnapshot[];
+  }) => void;
 }
+
+const EMPTY_GROUPS: ModifierGroup[] = [];
 
 const formatCurrency = (value: number, code: string = "DOP") =>
   new Intl.NumberFormat("es-DO", {
@@ -30,17 +50,29 @@ export function DishExtrasModal({
   initialQuantity = 1,
   initialNotes = "",
   initialExtras = [],
+  initialOpciones = [],
   mode = "add",
   onConfirm,
 }: DishExtrasModalProps) {
-  const [quantity, setQuantity] = useState(initialQuantity);
-  const [notes, setNotes] = useState(initialNotes);
   const [selectedExtras, setSelectedExtras] = useState<Map<number, number>>(new Map());
+
+  const groups = dish?.modifier_groups ?? EMPTY_GROUPS;
+  const hasModifiers = groups.length > 0;
+  const basePrice = dish?.price ?? 0;
+
+  const [pickerState, setPickerState] = useState<ModifierPickerState>(() =>
+    createModifierPickerState({
+      groups,
+      basePrice,
+      initialOptions: initialOpciones,
+      initialQuantity: Math.max(1, initialQuantity),
+      initialNote: initialNotes,
+    })
+  );
 
   useEffect(() => {
     if (isOpen && dish) {
-      setQuantity(Math.max(1, initialQuantity));
-      setNotes(initialNotes);
+      const cleanQty = Math.max(1, initialQuantity);
       const map = new Map<number, number>();
       for (const ex of initialExtras) {
         if (ex.quantity > 0) {
@@ -48,8 +80,25 @@ export function DishExtrasModal({
         }
       }
       setSelectedExtras(map);
+      setPickerState(
+        createModifierPickerState({
+          groups,
+          basePrice: dish.price,
+          initialOptions: initialOpciones,
+          initialQuantity: cleanQty,
+          initialNote: initialNotes,
+        })
+      );
     }
-  }, [isOpen, dish, initialQuantity, initialNotes, initialExtras]);
+  }, [isOpen, dish, groups, initialQuantity, initialNotes, initialExtras, initialOpciones]);
+
+  const quantity = pickerState.lineQuantity;
+  const notes = pickerState.note;
+
+  const derived = useMemo(
+    () => deriveModifierPickerState(pickerState),
+    [pickerState]
+  );
 
   const extrasList: CartExtra[] = useMemo(() => {
     return availableExtras
@@ -64,6 +113,9 @@ export function DishExtrasModal({
 
   const lineTotal = useMemo(() => {
     if (!dish) return 0;
+    if (hasModifiers) {
+      return derived.totalPrice;
+    }
     const dummyLine: CartLine = {
       id: "preview",
       plato_id: dish.plato_id,
@@ -73,9 +125,15 @@ export function DishExtrasModal({
       extras: extrasList,
     };
     return calculateLineTotal(dummyLine);
-  }, [dish, quantity, extrasList]);
+  }, [dish, hasModifiers, derived.totalPrice, quantity, extrasList]);
 
   if (!isOpen || !dish) return null;
+
+  const canSubmit = !hasModifiers || derived.isValid;
+  const missingLabel =
+    !canSubmit && derived.missingGroupNames.length > 0
+      ? `Elige: ${derived.missingGroupNames.join(", ")}`
+      : null;
 
   function handleExtraQtyChange(platoId: number, delta: number) {
     setSelectedExtras((prev) => {
@@ -92,10 +150,12 @@ export function DishExtrasModal({
   }
 
   function handleConfirm() {
+    if (!canSubmit) return;
     onConfirm({
       quantity,
       notes: notes.trim(),
-      extras: extrasList,
+      extras: hasModifiers ? [] : extrasList,
+      ...(hasModifiers && derived.snapshot.length > 0 ? { opciones: derived.snapshot } : {}),
     });
     onClose();
   }
@@ -141,7 +201,11 @@ export function DishExtrasModal({
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                onClick={() =>
+                  setPickerState((prev) =>
+                    setPickerLineQuantity(prev, Math.max(1, prev.lineQuantity - 1))
+                  )
+                }
                 disabled={quantity <= 1}
                 aria-label="Disminuir cantidad"
                 className="size-9 rounded-full border border-white/10 bg-white/10 text-white font-bold flex items-center justify-center disabled:opacity-30 cursor-pointer transition hover:bg-white/20"
@@ -153,7 +217,11 @@ export function DishExtrasModal({
               </span>
               <button
                 type="button"
-                onClick={() => setQuantity((q) => Math.min(50, q + 1))}
+                onClick={() =>
+                  setPickerState((prev) =>
+                    setPickerLineQuantity(prev, Math.min(50, prev.lineQuantity + 1))
+                  )
+                }
                 disabled={quantity >= 50}
                 aria-label="Aumentar cantidad"
                 className="size-9 rounded-full border border-white/10 bg-white/10 text-white font-bold flex items-center justify-center disabled:opacity-30 cursor-pointer transition hover:bg-white/20"
@@ -163,66 +231,86 @@ export function DishExtrasModal({
             </div>
           </div>
 
-          {/* Extras list */}
-          {availableExtras.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="text-sm font-black uppercase tracking-wider text-orange-200">
-                Agregar extras
-              </h3>
-              <div className="space-y-2">
-                {availableExtras.map((extra) => {
-                  const currentQty = selectedExtras.get(extra.plato_id) ?? 0;
-                  return (
-                    <div
-                      key={extra.plato_id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="font-bold text-sm truncate">{extra.name}</p>
-                        <p className="text-xs text-orange-200/80">
-                          +{formatCurrency(extra.price, currencyCode)}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {currentQty > 0 ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleExtraQtyChange(extra.plato_id, -1)}
-                              aria-label={`Disminuir ${extra.name}`}
-                              className="size-8 rounded-full border border-white/10 bg-white/10 text-white font-bold flex items-center justify-center cursor-pointer transition hover:bg-white/20"
-                            >
-                              −
-                            </button>
-                            <span className="w-6 text-center font-bold text-sm">
-                              {currentQty}
-                            </span>
+          {/* Modifier groups (for dishes with modifier_groups) or legacy extras */}
+          {hasModifiers ? (
+            <ModifierGroupSections
+              variant="link"
+              groups={pickerState.groups}
+              selections={pickerState.selections}
+              groupStatuses={derived.groupStatuses}
+              currency={currencyCode}
+              currencyFormatter={formatCurrency}
+              onSelectSingle={(groupId, optionId) =>
+                setPickerState((prev) => selectSingleOption(prev, groupId, optionId))
+              }
+              onIncrementOption={(groupId, optionId) =>
+                setPickerState((prev) => incrementModifierOption(prev, groupId, optionId))
+              }
+              onDecrementOption={(groupId, optionId) =>
+                setPickerState((prev) => decrementModifierOption(prev, groupId, optionId))
+              }
+            />
+          ) : (
+            availableExtras.length > 0 && (
+              <div className="space-y-3">
+                <h3 className="text-sm font-black uppercase tracking-wider text-orange-200">
+                  Agregar extras
+                </h3>
+                <div className="space-y-2">
+                  {availableExtras.map((extra) => {
+                    const currentQty = selectedExtras.get(extra.plato_id) ?? 0;
+                    return (
+                      <div
+                        key={extra.plato_id}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-sm truncate">{extra.name}</p>
+                          <p className="text-xs text-orange-200/80">
+                            +{formatCurrency(extra.price, currencyCode)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {currentQty > 0 ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleExtraQtyChange(extra.plato_id, -1)}
+                                aria-label={`Disminuir ${extra.name}`}
+                                className="size-8 rounded-full border border-white/10 bg-white/10 text-white font-bold flex items-center justify-center cursor-pointer transition hover:bg-white/20"
+                              >
+                                −
+                              </button>
+                              <span className="w-6 text-center font-bold text-sm">
+                                {currentQty}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleExtraQtyChange(extra.plato_id, 1)}
+                                disabled={currentQty >= 50}
+                                aria-label={`Aumentar ${extra.name}`}
+                                className="size-8 rounded-full border border-white/10 bg-white/10 text-white font-bold flex items-center justify-center disabled:opacity-30 cursor-pointer transition hover:bg-white/20"
+                              >
+                                +
+                              </button>
+                            </>
+                          ) : (
                             <button
                               type="button"
                               onClick={() => handleExtraQtyChange(extra.plato_id, 1)}
-                              disabled={currentQty >= 50}
-                              aria-label={`Aumentar ${extra.name}`}
-                              className="size-8 rounded-full border border-white/10 bg-white/10 text-white font-bold flex items-center justify-center disabled:opacity-30 cursor-pointer transition hover:bg-white/20"
+                              aria-label={`Agregar ${extra.name}`}
+                              className="rounded-xl border border-orange-300/30 bg-orange-500/20 px-3 py-1.5 text-xs font-bold text-orange-200 hover:bg-orange-500/30 transition cursor-pointer"
                             >
-                              +
+                              Agregar
                             </button>
-                          </>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleExtraQtyChange(extra.plato_id, 1)}
-                            aria-label={`Agregar ${extra.name}`}
-                            className="rounded-xl border border-orange-300/30 bg-orange-500/20 px-3 py-1.5 text-xs font-bold text-orange-200 hover:bg-orange-500/30 transition cursor-pointer"
-                          >
-                            Agregar
-                          </button>
-                        )}
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )
           )}
 
           {/* Notes input */}
@@ -233,7 +321,9 @@ export function DishExtrasModal({
             <textarea
               id="dish-notes-input"
               value={notes}
-              onChange={(e) => setNotes(e.target.value.slice(0, 300))}
+              onChange={(e) =>
+                setPickerState((prev) => setPickerNote(prev, e.target.value.slice(0, 300)))
+              }
               maxLength={300}
               placeholder="Ej. Sin cebolla, aderezo aparte..."
               className="w-full rounded-2xl border border-white/10 bg-white/5 p-3 text-sm outline-none focus:border-orange-300/50 focus:bg-white/10 transition resize-none h-20 text-[#fff7ed] placeholder:text-orange-50/30"
@@ -253,10 +343,12 @@ export function DishExtrasModal({
           </div>
           <button
             type="button"
+            data-testid="link-dish-modal-confirm"
+            disabled={!canSubmit}
             onClick={handleConfirm}
-            className="flex-1 rounded-2xl bg-[#ff906d] px-5 py-3.5 text-sm font-black uppercase tracking-wider text-[#24120b] shadow-lg cursor-pointer hover:bg-[#ff825b] transition"
+            className="flex-1 rounded-2xl bg-[#ff906d] px-5 py-3.5 text-sm font-black uppercase tracking-wider text-[#24120b] shadow-lg cursor-pointer hover:bg-[#ff825b] transition disabled:opacity-45 disabled:cursor-not-allowed"
           >
-            {mode === "edit" ? "Guardar cambios" : "Agregar al pedido"}
+            {missingLabel ?? (mode === "edit" ? "Guardar cambios" : "Agregar al pedido")}
           </button>
         </div>
       </div>

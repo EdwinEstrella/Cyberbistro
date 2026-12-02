@@ -1,14 +1,10 @@
 import type { PublicContact } from "../../menu-links/lib/publicMenuCalendar";
+import type { CartLine, PublicMenuItem, PublicMenuPayload, PublicMenuSettings } from "./types";
 import type { PublicMenuMode } from "./publicMenuMode";
-import type { CartLine, PublicMenuItem, PublicMenuSettings } from "../components/PublicMenuOrderScreen";
 import { toDeliveryRpcArgs, type DeliveryDraft } from "./deliveryOrder";
+import { toOrderItemOptions, withParsedModifierGroups } from "./modifierMapper";
 
-export type PublicMenuPayload = {
-  settings: PublicMenuSettings | null;
-  items: PublicMenuItem[];
-  cantidad_mesas: number;
-  contact: PublicContact;
-};
+export type { PublicMenuPayload, PublicMenuSettings, PublicMenuItem, CartLine };
 
 export const formatCurrency = (value: number, code: string) =>
   new Intl.NumberFormat("es-DO", {
@@ -18,9 +14,12 @@ export const formatCurrency = (value: number, code: string) =>
 
 export function asMenuPayload(value: unknown): PublicMenuPayload {
   const payload = value as Partial<PublicMenuPayload> | null;
+  const rawItems = Array.isArray(payload?.items) ? payload.items : [];
+  const items = withParsedModifierGroups<PublicMenuItem>(rawItems);
+
   return {
     settings: payload?.settings ?? null,
-    items: Array.isArray(payload?.items) ? payload.items : [],
+    items,
     cantidad_mesas: Number(payload?.cantidad_mesas ?? 0),
     contact:
       payload?.contact && typeof payload.contact === "object"
@@ -61,11 +60,15 @@ export function buildCreateOrderRpcArgs({
     p_customer_name: customerName.trim(),
     p_customer_phone: customerPhone?.trim() || null,
     p_notes: notes?.trim() || null,
-    p_items: cart.map((line) => ({
-      plato_id: line.plato_id,
-      quantity: line.quantity,
-      notes: line.notes ?? null,
-    })),
+    p_items: cart.map((line) => {
+      const options = toOrderItemOptions(line.opciones);
+      return {
+        plato_id: line.plato_id,
+        quantity: line.quantity,
+        notes: line.notes ?? null,
+        ...(options.length > 0 ? { options } : {}),
+      };
+    }),
     p_order_type: isTable ? "in_store" : "takeout",
     p_mesa_numero: isTable ? mode.mesa : null,
     p_mesa_codigo: isTable ? mesaCodigo?.trim() || null : null,
