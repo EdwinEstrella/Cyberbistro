@@ -53,7 +53,7 @@ Out:
 - [x] **T5**: POS (`Dashboard` + `Camarera`): modifier picker dialog, cart `lineId`, `orderWrites` with `opciones`, checkout grouping by fingerprint (`Dashboard` + `MesaCloseAccountModal`) — commit `ccce8d6d`
 - [x] **T6**: Inventory deduction of option recipes (desktop `tenantStore` + web `localFirst`), comanda print, factura receipt, e-CF `NombreItem` / `DescripcionItem` with DGII length limits — commit `a04c74a9`
 - [x] **T7**: Digital menu: public payload includes groups, dish sheet with groups, server-side validation/pricing in create order RPCs, `Pedidos` accept carries `opciones` — commit `fcb880d8`
-- [ ] **T8**: Plan gate feature `menu_modifiers` (`profesional`+), sidebar rename ("Menú digital" → "Menú"), e2e/regression pass
+- [x] **T8**: Plan gate feature `menu_modifiers` (`profesional`+), sidebar rename ("Menú digital" → "Menú"), e2e/regression pass (commit 731982cb)
 
 ## Acceptance criteria
 - Required and optional modifier groups enforce min/max selection and per-option max quantity both client-side (pure domain lib + UI) and server-side (digital menu RPCs).
@@ -100,7 +100,7 @@ Out:
 - T7 done in commit `fcb880d8`:
   - Added: `supabase/migrations/20261201200000_digital_menu_modifiers.sql`, `src/features/digital-menu/components/ModifierGroupSections.tsx`, `src/features/digital-menu/lib/modifierMapper.ts`, `src/features/digital-menu/lib/types.ts`, `src/features/digital-menu/link/DishExtrasModal.test.tsx`, `test/sql/digital_menu_modifiers.test.sql`
   - Modified: `src/features/digital-menu/PublicDigitalMenu.tsx`, `src/features/digital-menu/components/public-app/DishDetailSheet.tsx`, `src/features/digital-menu/components/public-app/DishDetailSheet.test.tsx`, `src/features/digital-menu/components/public-app/DishRow.tsx`, `src/features/digital-menu/components/public-app/DishRow.test.tsx`, `src/features/digital-menu/components/public-app/CartDrawer.tsx`, `src/features/digital-menu/components/public-app/CartDrawer.test.tsx`, `src/features/digital-menu/components/PublicMenuCartPanel.tsx`, `src/features/digital-menu/components/PublicMenuOrderScreen.tsx`, `src/features/digital-menu/lib/cartOperations.ts`, `src/features/digital-menu/lib/cartOperations.test.ts`, `src/features/digital-menu/lib/publicMenuPayload.ts`, `src/features/digital-menu/lib/publicMenuPayload.test.ts`, `src/features/digital-menu/link/LinkDigitalMenu.tsx`, `src/features/digital-menu/link/DishExtrasModal.tsx`, `src/features/digital-menu/link/lib/cart.ts`, `src/features/digital-menu/link/lib/cart.test.ts`, `src/features/digital-menu/link/lib/types.ts`, `src/features/pedidos/Pedidos.tsx`, `src/features/pedidos/lib/orderItems.ts`, `src/features/pedidos/lib/orderItems.test.ts`, `scripts/test-sql.sh`
-- T8 audit & regression/e2e pass (uncommitted on `feat/menu-modifier-groups`):
+- T8 audit & regression/e2e pass (commit 731982cb):
   - Gate audit:
     | Entry point | Gate location | Status |
     | --- | --- | --- |
