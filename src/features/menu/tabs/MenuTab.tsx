@@ -168,11 +168,12 @@ export function MenuTab({
 
   const dishGroupsMap = useMemo(() => {
     const map = new Map<number, ModifierGroup[]>();
+    if (!canUseModifiers) return map;
     for (const plato of catalog.platos) {
       map.set(plato.id, buildDishModifierGroups(plato.id, modifierCatalog));
     }
     return map;
-  }, [catalog.platos, modifierCatalog]);
+  }, [canUseModifiers, catalog.platos, modifierCatalog]);
 
   const menuItemByPlatoId = useMemo(() => {
     const map = new Map<number, DigitalMenuItem>();

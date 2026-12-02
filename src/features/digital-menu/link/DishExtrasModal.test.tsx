@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-ignore react-dom types are not installed in devDependencies
 import { flushSync } from "react-dom";
+import { asLinkMenuPayload } from "./LinkDigitalMenu";
 import { DishExtrasModal } from "./DishExtrasModal";
 import type { LinkMenuExtra, LinkMenuItem } from "./lib/types";
 import { setupFakeDom, type FakeDomEnvironment, findElement } from "../test-utils/fakeDom";
@@ -213,5 +214,31 @@ describe("DishExtrasModal", () => {
         },
       ],
     });
+  });
+
+  it("omits modifier_groups in asLinkMenuPayload when server returns [] (gated plan / plain dish)", () => {
+    const payload = asLinkMenuPayload({
+      available: true,
+      link_type: "public",
+      allow_extras: false,
+      items: [
+        {
+          id: "m-plain",
+          plato_id: 30,
+          name: "Sancocho",
+          description: null,
+          image_url: null,
+          price: 280,
+          category: "Sopas",
+          sort_order: 1,
+          modifier_groups: [],
+        },
+      ],
+      extras: [],
+    });
+
+    expect(payload.items).toHaveLength(1);
+    expect(payload.items[0].modifier_groups).toBeUndefined();
+    expect("modifier_groups" in payload.items[0]).toBe(false);
   });
 });

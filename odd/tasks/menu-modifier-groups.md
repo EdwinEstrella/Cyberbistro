@@ -52,7 +52,7 @@ Out:
 - [x] **T4b**: `Opciones` library CRUD + dish `Opciones` and `Receta` inner tabs — commit `cc0792bf`
 - [x] **T5**: POS (`Dashboard` + `Camarera`): modifier picker dialog, cart `lineId`, `orderWrites` with `opciones`, checkout grouping by fingerprint (`Dashboard` + `MesaCloseAccountModal`) — commit `ccce8d6d`
 - [x] **T6**: Inventory deduction of option recipes (desktop `tenantStore` + web `localFirst`), comanda print, factura receipt, e-CF `NombreItem` / `DescripcionItem` with DGII length limits — commit `a04c74a9`
-- [x] **T7**: Digital menu: public payload includes groups, dish sheet with groups, server-side validation/pricing in create order RPCs, `Pedidos` accept carries `opciones` (uncommitted on `feat/menu-modifier-groups`)
+- [x] **T7**: Digital menu: public payload includes groups, dish sheet with groups, server-side validation/pricing in create order RPCs, `Pedidos` accept carries `opciones` — commit `fcb880d8`
 - [ ] **T8**: Plan gate feature `menu_modifiers` (`profesional`+), sidebar rename ("Menú digital" → "Menú"), e2e/regression pass
 
 ## Acceptance criteria
@@ -97,9 +97,27 @@ Out:
 - T6 done in commit `a04c74a9`:
   - Added: `src/shared/lib/inventoryDeductions.ts`, `src/shared/lib/inventoryDeductions.test.ts`
   - Modified: `electron/persistence/tenantStore.ts`, `src/shared/lib/localFirst.ts`, `src/shared/lib/localFirst.test.ts`, `src/shared/lib/receiptTemplates.ts`, `src/shared/lib/receiptTemplates.test.ts`, `src/features/pedidos/lib/pedidosTypes.ts`, `src/features/pedidos/lib/comandaLines.ts`, `src/features/pedidos/lib/comandaLines.test.ts`, `src/features/dashboard/lib/printKitchenComanda.ts`, `src/features/cocina/lib/cocinaBoard.ts`, `src/features/dashboard/components/Dashboard.tsx`, `src/features/camarera/components/Camarera.tsx`, `worker/fiscal/mapper.ts`, `test/local-sqlite-modifiers.test.ts`, `test/fiscal-worker-dgii-mapper-parity.test.ts`
-- T7 done (uncommitted on `feat/menu-modifier-groups`):
+- T7 done in commit `fcb880d8`:
   - Added: `supabase/migrations/20261201200000_digital_menu_modifiers.sql`, `src/features/digital-menu/components/ModifierGroupSections.tsx`, `src/features/digital-menu/lib/modifierMapper.ts`, `src/features/digital-menu/lib/types.ts`, `src/features/digital-menu/link/DishExtrasModal.test.tsx`, `test/sql/digital_menu_modifiers.test.sql`
   - Modified: `src/features/digital-menu/PublicDigitalMenu.tsx`, `src/features/digital-menu/components/public-app/DishDetailSheet.tsx`, `src/features/digital-menu/components/public-app/DishDetailSheet.test.tsx`, `src/features/digital-menu/components/public-app/DishRow.tsx`, `src/features/digital-menu/components/public-app/DishRow.test.tsx`, `src/features/digital-menu/components/public-app/CartDrawer.tsx`, `src/features/digital-menu/components/public-app/CartDrawer.test.tsx`, `src/features/digital-menu/components/PublicMenuCartPanel.tsx`, `src/features/digital-menu/components/PublicMenuOrderScreen.tsx`, `src/features/digital-menu/lib/cartOperations.ts`, `src/features/digital-menu/lib/cartOperations.test.ts`, `src/features/digital-menu/lib/publicMenuPayload.ts`, `src/features/digital-menu/lib/publicMenuPayload.test.ts`, `src/features/digital-menu/link/LinkDigitalMenu.tsx`, `src/features/digital-menu/link/DishExtrasModal.tsx`, `src/features/digital-menu/link/lib/cart.ts`, `src/features/digital-menu/link/lib/cart.test.ts`, `src/features/digital-menu/link/lib/types.ts`, `src/features/pedidos/Pedidos.tsx`, `src/features/pedidos/lib/orderItems.ts`, `src/features/pedidos/lib/orderItems.test.ts`, `scripts/test-sql.sh`
+- T8 audit & regression/e2e pass (uncommitted on `feat/menu-modifier-groups`):
+  - Gate audit:
+    | Entry point | Gate location | Status |
+    | --- | --- | --- |
+    | Menú workspace `Opciones` tab | `src/features/menu/MenuWorkspacePage.tsx:46,71,86,216,348` (`canUseFeature(plan, "menu_modifiers")`) | Covered (`MenuWorkspacePage.test.tsx`) |
+    | Menú catalog & Dish editor `Opciones` / `Receta` / price range | `src/features/menu/tabs/MenuTab.tsx:171`, `src/features/menu/components/DishEditor.tsx:168,240,515,535`, `src/features/menu/components/DishOptionsPanel.tsx:54`, `src/features/menu/components/DishRecipePanel.tsx:202` | Fixed & covered (`MenuTab.test.tsx`, `DishEditor.test.tsx`) |
+    | POS `useDishModifiers` (Dashboard, Camarera, mesas) | `src/features/pos/hooks/useDishModifiers.ts:40,45,64,106,118`, `src/features/dashboard/components/Dashboard.tsx:195`, `src/features/camarera/components/Camarera.tsx:184` (`Tables.tsx:277` is read-only data-driven) | Covered (`useDishModifiers.test.ts`) |
+    | Checkout grouping & printing | `src/features/billing/lib/groupConsumosForFactura.ts:34`, `Dashboard.tsx:994,1088`, `MesaCloseAccountModal.tsx:189`, `receiptTemplates.ts`, `comandaLines.ts` | Data-driven (no gate needed) |
+    | Digital-menu RPCs (`get_public_digital_menu`, `create_public_digital_order`, `get_menu_by_link`, `create_order_by_link`) | `supabase/migrations/20261201200000_digital_menu_modifiers.sql:20,98,335,369,700,851,1180` (`IN ('profesional', 'empresarial', 'corporativo')` matches `planFeatures.ts`) | Covered (`test/sql/digital_menu_modifiers.test.sql`) |
+    | Link menu (`LinkDigitalMenu`, `DishExtrasModal`) | `src/features/digital-menu/link/LinkDigitalMenu.tsx:39,62,189,223`, `src/features/digital-menu/link/DishExtrasModal.tsx:59` (RPC returns `[]` on gated plans; `withParsedModifierGroups` strips `[]`) | Covered (`DishExtrasModal.test.tsx`) |
+  - Sidebar label `"Menú"` and route `/menu-links` verified at `src/app/components/AppLayout.tsx:77`, `src/app/routes.tsx:49`.
+  - Modified: `src/features/menu/tabs/MenuTab.tsx`, `src/features/menu/components/DishEditor.tsx`, `src/features/menu/components/DishEditor.test.tsx`, `src/features/menu/components/DishRecipePanel.tsx`, `src/features/pos/hooks/useDishModifiers.test.ts`, `src/features/digital-menu/link/LinkDigitalMenu.tsx`, `src/features/digital-menu/link/DishExtrasModal.test.tsx`, `src/shared/lib/receiptTemplates.test.ts`, `src/features/digital-menu/lib/publicMenuPayload.test.ts`
+  - Added: `src/features/menu/tabs/MenuTab.test.tsx`, `test/menu-modifiers.e2e.spec.ts`
 
 ## Next step
-T8 (plan gate feature `menu_modifiers` (`profesional`+), sidebar rename ("Menú digital" → "Menú"), e2e/regression pass)
+Release checklist:
+1. Apply `supabase/migrations/20261201190000_menu_modifier_groups.sql` to prod.
+2. Apply `supabase/migrations/20261201200000_digital_menu_modifiers.sql` to prod.
+3. Verify with `NOTIFY pgrst, 'reload schema'` / a smoke query.
+4. Merge `feat/menu-modifier-groups` to `master`.
+5. Release.

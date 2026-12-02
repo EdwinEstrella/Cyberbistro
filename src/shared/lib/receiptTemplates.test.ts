@@ -566,5 +566,28 @@ describe("receiptTemplates fiscal regression", () => {
       const plain = await buildFacturaReceiptHtml(tenant, baseFactura(), 44, 80);
       expect(plain).not.toContain('class="fdo-item-options"');
     });
+
+    it("keeps buildComandaReceiptHtml free of option or note sub-lines for plain legacy items", () => {
+      const plainComanda = buildComandaReceiptHtml(
+        tenant,
+        {
+          id: "comanda-plain-1",
+          numero_comanda: 16,
+          mesa_numero: 3,
+          items: [
+            {
+              nombre: "Sancocho",
+              cantidad: 1,
+              categoria: "Sopas",
+            },
+          ],
+        },
+        80
+      );
+
+      expect(plainComanda).toContain("Sancocho");
+      expect(plainComanda).not.toContain("&gt; ");
+      expect(plainComanda).not.toContain("↳ ");
+    });
   });
 });

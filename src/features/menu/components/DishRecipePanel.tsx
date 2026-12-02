@@ -17,6 +17,7 @@ export interface DishRecipePanelProps {
   saving?: boolean;
   insumos: readonly InsumoRow[];
   insumosMap: ReadonlyMap<string, InsumoRow>;
+  canUseModifiers?: boolean;
   linkedOptionRecipes?: readonly LinkedOptionRecipeInfo[];
   formatMoney: (amount: number) => string;
   onAddRecipeLine?: (input: {
@@ -112,6 +113,7 @@ export function DishRecipePanel({
   saving = false,
   insumos,
   insumosMap,
+  canUseModifiers = true,
   linkedOptionRecipes = [],
   formatMoney,
   onAddRecipeLine,
@@ -197,20 +199,22 @@ export function DishRecipePanel({
         </div>
       )}
 
-      <div className="rounded-[12px] border border-border bg-background/60 p-3 flex flex-col gap-1.5">
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          Además, al vender se descuentan las recetas de las opciones elegidas.
-        </p>
-        {linkedOptionRecipes.length > 0 && (
-          <ul className="text-[11px] text-foreground/85 space-y-1 pl-3 list-disc">
-            {linkedOptionRecipes.map((item) => (
-              <li key={item.optionName}>
-                <span className="font-semibold">{item.optionName}:</span> {item.summary}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {canUseModifiers && (
+        <div className="rounded-[12px] border border-border bg-background/60 p-3 flex flex-col gap-1.5">
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Además, al vender se descuentan las recetas de las opciones elegidas.
+          </p>
+          {linkedOptionRecipes.length > 0 && (
+            <ul className="text-[11px] text-foreground/85 space-y-1 pl-3 list-disc">
+              {linkedOptionRecipes.map((item) => (
+                <li key={item.optionName}>
+                  <span className="font-semibold">{item.optionName}:</span> {item.summary}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }

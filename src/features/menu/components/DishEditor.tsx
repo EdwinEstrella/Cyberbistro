@@ -31,6 +31,7 @@ const DISH_EDITOR_TABS: ReadonlyArray<{ id: DishEditorTab; label: string }> = [
 ];
 
 const EMPTY_INSUMOS_MAP = new Map<string, InsumoRow>();
+const EMPTY_MODIFIER_GROUPS: readonly ModifierGroup[] = [];
 
 export interface DishEditorProps {
   mode: DishEditorMode;
@@ -164,8 +165,10 @@ export function DishEditor({
     [formatMoney, currencySymbol]
   );
 
+  const effectiveDishGroups = canUseModifiers ? dishGroups : EMPTY_MODIFIER_GROUPS;
+
   const linkedOptionRecipes = useMemo<LinkedOptionRecipeInfo[]>(() => {
-    if (dishGroups.length === 0 || modifierCatalog.optionRecipes.length === 0) return [];
+    if (effectiveDishGroups.length === 0 || modifierCatalog.optionRecipes.length === 0) return [];
     const recipesByOption = new Map<string, typeof modifierCatalog.optionRecipes>();
     for (const row of modifierCatalog.optionRecipes) {
       const list = recipesByOption.get(row.option_id) ?? [];
@@ -174,7 +177,7 @@ export function DishEditor({
     }
 
     const result: LinkedOptionRecipeInfo[] = [];
-    for (const group of dishGroups) {
+    for (const group of effectiveDishGroups) {
       for (const option of group.options) {
         const optionRecipes = recipesByOption.get(option.id);
         if (!optionRecipes || optionRecipes.length === 0) continue;
@@ -185,7 +188,7 @@ export function DishEditor({
       }
     }
     return result;
-  }, [dishGroups, modifierCatalog.optionRecipes, insumosMap]);
+  }, [effectiveDishGroups, modifierCatalog.optionRecipes, insumosMap]);
 
   if (mode === null) {
     return (
@@ -230,9 +233,9 @@ export function DishEditor({
   const parsedPrice = Number.isFinite(parseFloat(form.precio))
     ? Math.max(0, parseFloat(form.precio))
     : (selected?.precio ?? 0);
-  const priceRange = priceRangeForDish(parsedPrice, dishGroups);
+  const priceRange = priceRangeForDish(parsedPrice, effectiveDishGroups);
   const priceRangeDisplay =
-    dishGroups.length === 0 || priceRange.min === priceRange.max
+    effectiveDishGroups.length === 0 || priceRange.min === priceRange.max
       ? formatAmount(priceRange.min)
       : `${formatAmount(priceRange.min)} – ${formatAmount(priceRange.max)}`;
   const dishTitle =
@@ -529,6 +532,7 @@ export function DishEditor({
             saving={dishRecipesSaving}
             insumos={insumos}
             insumosMap={insumosMap}
+            canUseModifiers={canUseModifiers}
             linkedOptionRecipes={linkedOptionRecipes}
             formatMoney={formatAmount}
             onAddRecipeLine={onAddDishRecipeLine}

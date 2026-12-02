@@ -114,6 +114,40 @@ describe("asMenuPayload modifier_groups", () => {
       },
     ]);
   });
+
+  it("omits modifier_groups on basico / legacy items when absent or empty", () => {
+    const parsed = asMenuPayload({
+      settings: null,
+      items: [
+        {
+          id: "m1",
+          plato_id: 10,
+          name: "Sancocho",
+          description: null,
+          image_url: null,
+          price: 280,
+          category: "Sopas",
+          sort_order: 1,
+        },
+        {
+          id: "m2",
+          plato_id: 11,
+          name: "Jugo",
+          description: null,
+          image_url: null,
+          price: 90,
+          category: "Bebidas",
+          sort_order: 2,
+          modifier_groups: [],
+        },
+      ],
+      cantidad_mesas: 5,
+      contact: {},
+    });
+
+    expect("modifier_groups" in parsed.items[0]).toBe(false);
+    expect("modifier_groups" in parsed.items[1]).toBe(false);
+  });
 });
 
 describe("buildCreateOrderRpcArgs delivery and options", () => {
@@ -181,5 +215,17 @@ describe("buildCreateOrderRpcArgs delivery and options", () => {
     const args = build({ kind: "table", mesa: 4 }, delivery);
     expect(args.p_order_type).toBe("in_store");
     expect(Object.keys(args).filter((key) => key.startsWith("p_delivery"))).toEqual([]);
+  });
+
+  it("omits options key from p_items when cart items have no modifier selections", () => {
+    const args = build({ kind: "takeout", invalidMesa: false }, null, cart);
+    expect(args.p_items).toEqual([
+      {
+        plato_id: 101,
+        quantity: 2,
+        notes: null,
+      },
+    ]);
+    expect("options" in (args.p_items as Array<Record<string, unknown>>)[0]).toBe(false);
   });
 });

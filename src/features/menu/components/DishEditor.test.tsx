@@ -164,7 +164,11 @@ describe("DishEditor", () => {
   });
 
   it("shows price range in footer when modifier groups are linked and Inactivo pill when unavailable", () => {
-    const html = renderEditor(false, { dishGroups: sampleGroups, disponible: false });
+    const html = renderEditor(false, {
+      canUseModifiers: true,
+      dishGroups: sampleGroups,
+      disponible: false,
+    });
 
     expect(html).toContain("Inactivo");
     expect(html).toContain("El cliente paga");
@@ -250,5 +254,17 @@ describe("DishEditor", () => {
     expect(html).toContain("Además, al vender se descuentan las recetas de las opciones elegidas.");
     expect(html).toContain("Pollo:");
     expect(html).toContain("Pollo entero 0.25 unid");
+  });
+
+  it("ignores modifier price range and option-recipe notice on basico (canUseModifiers=false)", () => {
+    const html = renderEditor(false, {
+      canUseModifiers: false,
+      dishGroups: sampleGroups,
+      initialInnerTab: "receta",
+    });
+
+    expect(html).toContain("RD$ 350.00");
+    expect(html).not.toContain("RD$ 465.00");
+    expect(html).not.toContain("Además, al vender se descuentan las recetas de las opciones elegidas.");
   });
 });

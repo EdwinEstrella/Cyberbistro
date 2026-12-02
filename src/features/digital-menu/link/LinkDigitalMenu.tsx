@@ -36,7 +36,7 @@ const formatCurrency = (value: number, code: string = "DOP") =>
     currency: code === "ARS" ? "ARS" : "DOP",
   }).format(value || 0);
 
-function asLinkMenuPayload(data: unknown): LinkMenuPayload {
+export function asLinkMenuPayload(data: unknown): LinkMenuPayload {
   const obj = data as Partial<LinkMenuPayload> | null;
   const rest = obj?.restaurant ?? obj?.settings ?? null;
   return {

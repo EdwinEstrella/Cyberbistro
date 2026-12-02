@@ -1,7 +1,10 @@
+import React from "react";
 import { describe, expect, it } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
 import { canUseFeature } from "../../../shared/lib/planFeatures";
 import type { ModifierCatalog } from "../../menu/lib/modifierTypes";
-import { resolveDishModifierGroups } from "./useDishModifiers";
+import { resolveDishTapAction } from "../lib/cartLines";
+import { resolveDishModifierGroups, useDishModifiers } from "./useDishModifiers";
 
 const sampleCatalog: ModifierCatalog = {
   groups: [
@@ -62,5 +65,27 @@ describe("useDishModifiers / resolveDishModifierGroups", () => {
       required: true,
     });
     expect(resolveDishModifierGroups(999, sampleCatalog, true)).toEqual([]);
+  });
+
+  it("exposes enabled=false, empty groupsForDish, and direct POS add (no picker) on basico plan", () => {
+    let observed: { enabled: boolean; loading: boolean; count: number; tapType: string } | null = null;
+    function Probe({ plan }: { plan: string }) {
+      const { enabled, loading, groupsForDish } = useDishModifiers("tenant-1", plan);
+      const groups = groupsForDish(42);
+      const action = resolveDishTapAction(
+        { id: 42, nombre: "Mofongo", precio: 350, categoria: "Platos", va_a_cocina: true },
+        groups,
+      );
+      observed = { enabled, loading, count: groups.length, tapType: action.type };
+      return React.createElement("span", { "data-enabled": String(enabled) });
+    }
+
+    renderToStaticMarkup(React.createElement(Probe, { plan: "basico" }));
+    expect(observed).toEqual({
+      enabled: false,
+      loading: false,
+      count: 0,
+      tapType: "add_direct",
+    });
   });
 });
