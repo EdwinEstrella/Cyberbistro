@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import type { OptionSnapshot } from "../../menu/lib/modifiers";
 import { buildOrderWrites, persistOrderWrites, splitCartByDestination, type OrderCartLine, type OrderWriteContext } from "./orderWrites";
 
 const plato = (over: Partial<OrderCartLine["plato"]> = {}): OrderCartLine["plato"] => ({
@@ -9,6 +10,17 @@ const plato = (over: Partial<OrderCartLine["plato"]> = {}): OrderCartLine["plato
   va_a_cocina: true,
   ...over,
 });
+
+const optionSnapshot: OptionSnapshot[] = [
+  {
+    group_id: "g1",
+    group_name: "Tamaño",
+    option_id: "o1",
+    option_name: "Grande",
+    extra_price: 75,
+    quantity: 1,
+  },
+];
 
 let seq = 0;
 const ctx = (over: Partial<OrderWriteContext> = {}): OrderWriteContext => {
@@ -85,9 +97,76 @@ describe("buildOrderWrites", () => {
       expect(c.tenant_id).toBe("t1");
       expect(c.sucursal_id).toBe("suc1");
       expect(c.mesa_numero).toBe(5);
+      expect(c.opciones).toBeNull();
     }
     expect(writes.consumos[0]).toMatchObject({ plato_id: 1, cantidad: 2, precio_unitario: 100, subtotal: 200 });
     expect(writes.consumos[1]).toMatchObject({ plato_id: 2, cantidad: 1, precio_unitario: 150, subtotal: 150 });
+  });
+
+  it("carries unitPrice, opciones snapshot, and line note onto consumos and comanda items", () => {
+    const cart: OrderCartLine[] = [
+      {
+        lineId: "l1",
+        plato: plato({ id: 1, nombre: "Pizza", precio: 100, va_a_cocina: true }),
+        cantidad: 2,
+        opciones: optionSnapshot,
+        unitPrice: 175,
+        nota: "  sin orégano  ",
+      },
+      {
+        lineId: "l2",
+        plato: plato({ id: 9, nombre: "Jugo", precio: 50, va_a_cocina: false }),
+        cantidad: 1,
+        opciones: [
+          {
+            group_id: "g2",
+            group_name: "Tamaño",
+            option_id: "o2",
+            option_name: "Litro",
+            extra_price: 30,
+            quantity: 1,
+          },
+        ],
+        unitPrice: 80,
+      },
+    ];
+    const writes = buildOrderWrites(cart, ctx());
+
+    expect(writes.comanda!.items).toEqual([
+      {
+        nombre: "Pizza",
+        categoria: "Platos Fuertes",
+        cantidad: 2,
+        precio: 175,
+        opciones: optionSnapshot,
+        notas: "sin orégano",
+      },
+    ]);
+
+    expect(writes.consumos[0]).toMatchObject({
+      plato_id: 1,
+      cantidad: 2,
+      precio_unitario: 175,
+      subtotal: 350,
+      opciones: optionSnapshot,
+    });
+    expect(writes.consumos[1]).toMatchObject({
+      plato_id: 9,
+      cantidad: 1,
+      precio_unitario: 80,
+      subtotal: 80,
+      tipo: "directo",
+      opciones: [
+        {
+          group_id: "g2",
+          group_name: "Tamaño",
+          option_id: "o2",
+          option_name: "Litro",
+          extra_price: 30,
+          quantity: 1,
+        },
+      ],
+    });
   });
 
   it("direct-only: no comanda, consumos are unlinked and already delivered", () => {
@@ -102,6 +181,7 @@ describe("buildOrderWrites", () => {
       estado: "entregado",
       comanda_id: null,
       subtotal: 360,
+      opciones: null,
     });
   });
 

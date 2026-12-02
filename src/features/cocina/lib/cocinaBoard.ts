@@ -13,6 +13,7 @@ export interface CocinaComandaItem {
   precio: number;
   categoria?: string;
   notas?: string;
+  opciones?: unknown;
 }
 
 export interface CocinaComanda {

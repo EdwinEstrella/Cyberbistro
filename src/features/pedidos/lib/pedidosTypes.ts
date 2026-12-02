@@ -50,6 +50,7 @@ export type DigitalOrderItem = {
   status: 'active' | 'cancelled' | string;
   parent_item_id: string | null;
   notes?: string | null;
+  opciones?: unknown;
 };
 
 export type CancelItemRpcResult = {

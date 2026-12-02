@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { DurableSyncStore, DurableOperation, DurableOperationStatus, DurableOperationKind, PullBatch } from "./syncWorker";
 import { reconcileGhostCycles, type GhostCycleCloudPort, type ReconcileGhostCyclesResult } from "./ghostCycleReconcile";
-import { applyCloudTenantRows, applyCloudSucursalRows, applyCloudExpenseRows, applyCloudExpenseCategoryRows, applyCloudCustomerRows, applyCloudOperationalCycleRows, applyCloudFacturaRows, applyCloudCompraRows, applyCloudCompraFiscalRows, applyCloudReceivableRows, applyCloudPayableRows, applyCloudCxcPagoRows, applyCloudCxpPagoRows, applyCloudDeletes, applyCloudMenuCategoryRows, applyCloudPlatoRows, applyCloudInventoryProductRows, applyCloudRecipeRows, applyCloudMesasEstadoRows, applyCloudCocinaEstadoRows, applyCloudComandaRows, applyCloudConsumoRows } from "./cloudApply";
+import { applyCloudTenantRows, applyCloudSucursalRows, applyCloudExpenseRows, applyCloudExpenseCategoryRows, applyCloudCustomerRows, applyCloudOperationalCycleRows, applyCloudFacturaRows, applyCloudCompraRows, applyCloudCompraFiscalRows, applyCloudReceivableRows, applyCloudPayableRows, applyCloudCxcPagoRows, applyCloudCxpPagoRows, applyCloudDeletes, applyCloudMenuCategoryRows, applyCloudPlatoRows, applyCloudInventoryProductRows, applyCloudRecipeRows, applyCloudModifierGroupRows, applyCloudModifierOptionRows, applyCloudPlatoModifierGroupRows, applyCloudModifierOptionRecipeRows, applyCloudMesasEstadoRows, applyCloudCocinaEstadoRows, applyCloudComandaRows, applyCloudConsumoRows } from "./cloudApply";
 import { createHash } from "node:crypto";
 import { applyCloudPayrollEmployees, applyCloudPayrollPayments, applyCloudPayrollAdjustments } from "./payrollCloudApply";
 import { SYNC_PULL_TABLES, SYNC_PULLABLE_LOCAL_TABLES, SYNC_PULL_DELETE_ORDER } from "./syncPullRegistry";
@@ -30,6 +30,10 @@ const PULL_APPLIERS: Record<string, CloudRowApplier> = {
   menu_categories: applyCloudMenuCategoryRows,
   productos_inventario: applyCloudInventoryProductRows,
   recetas: applyCloudRecipeRows,
+  modifier_groups: applyCloudModifierGroupRows,
+  modifier_options: applyCloudModifierOptionRows,
+  plato_modifier_groups: applyCloudPlatoModifierGroupRows,
+  modifier_option_recetas: applyCloudModifierOptionRecipeRows,
   mesas_estado: applyCloudMesasEstadoRows,
   cocina_estado: applyCloudCocinaEstadoRows,
   comandas: applyCloudComandaRows,
@@ -57,6 +61,10 @@ export const SUPPORTED_OUTBOX_TABLES = [
   "cierres_operativos",
   "platos",
   "menu_categories",
+  "modifier_groups",
+  "modifier_options",
+  "plato_modifier_groups",
+  "modifier_option_recetas",
   "facturas",
   "cuentas_cobrar",
   "cxc_pagos",

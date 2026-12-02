@@ -28,6 +28,9 @@ import { useSucursal } from "../../../app/context/SucursalContext";
 import { CustomerSelect } from "../../clientes/components/CustomerSelect";
 import type { Customer } from "../../clientes/lib/customers";
 import { readLocalCierres } from "../../cierre/lib/cierresLocal";
+import { parseOptionSnapshot } from "../../menu/lib/modifiers";
+import { groupConsumosForFactura as groupFacturaConsumos } from "../lib/groupConsumosForFactura";
+import { CartLineOptionsSummary } from "../../pos/components/CartLineOptionsSummary";
 import {
   Select,
   SelectContent,
@@ -90,6 +93,7 @@ export interface MesaConsumoRow {
   created_at: string;
   updated_at?: string;
   sucursal_id?: string | null;
+  opciones?: unknown;
 }
 
 export interface MesaCloseAccountModalProps {
@@ -182,39 +186,7 @@ async function groupConsumosForFactura(
     }
   }
 
-  const groupedItems = consumos.reduce(
-    (acc, consumo) => {
-      const key = consumo.plato_id;
-      if (!acc[key]) {
-        acc[key] = {
-          plato_id: consumo.plato_id,
-          nombre: consumo.nombre,
-          categoria:
-            consumo.categoria?.trim() ||
-            categoriaPorPlato.get(consumo.plato_id) ||
-            "General",
-          cantidad: 0,
-          precio_unitario: consumo.precio_unitario,
-          subtotal: 0,
-        };
-      }
-      acc[key].cantidad += consumo.cantidad;
-      acc[key].subtotal += consumo.subtotal;
-      return acc;
-    },
-    {} as Record<
-      number,
-      {
-        plato_id: number;
-        nombre: string;
-        categoria: string;
-        cantidad: number;
-        precio_unitario: number;
-        subtotal: number;
-      }
-    >
-  );
-  const facturaItems = Object.values(groupedItems);
+  const facturaItems = groupFacturaConsumos(consumos, categoriaPorPlato);
   const grossSubtotal = consumos.reduce((sum, c) => sum + Number(c.subtotal), 0);
   const { subtotal, itbis, propina, total } = calculateInvoiceTotals({ subtotal: grossSubtotal, itbisRate, propinaEnabled, itbisIncluded });
   return { facturaItems, subtotal, itbis, propina, total };
@@ -1232,6 +1204,10 @@ export function MesaCloseAccountModal({
                           <div className="font-['Space_Grotesk',sans-serif] font-bold text-white text-[14px]">
                             {consumo.nombre}
                           </div>
+                          <CartLineOptionsSummary
+                            opciones={parseOptionSnapshot(consumo.opciones)}
+                            className="pl-0 mt-0.5"
+                          />
                           <div className="text-zinc-400 text-[12px] font-['Inter',sans-serif] mt-0.5">
                             RD$ {Number(consumo.precio_unitario).toFixed(2)} c/u
                           </div>

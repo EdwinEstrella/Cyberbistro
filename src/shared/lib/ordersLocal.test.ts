@@ -1,0 +1,87 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readLocalConsumos, saveLocalConsumo } from "./ordersLocal";
+
+const mocks = vi.hoisted(() => ({
+  supabaseFrom: vi.fn(),
+}));
+
+vi.mock("./supabase", () => ({
+  supabase: {
+    from: mocks.supabaseFrom,
+  },
+}));
+
+describe("ordersLocal consumos.opciones passthrough", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("round-trips opciones through desktop electronAPI and normalizes missing/string values", async () => {
+    const saved: Array<Record<string, unknown>> = [];
+    const snapshot = [{ group_id: "g1", group_name: "Carne", option_id: "o1", option_name: "Res", extra_price: 50, quantity: 1 }];
+
+    vi.stubGlobal("window", {
+      electronAPI: {
+        saveConsumo: vi.fn(async (payload: Record<string, unknown>) => {
+          saved.push(payload);
+          return { ok: true };
+        }),
+        listConsumos: vi.fn(async () => ({
+          ok: true,
+          data: [
+            { id: "c1", opciones: JSON.stringify(snapshot) },
+            { id: "c2", opciones: snapshot },
+            { id: "c3" },
+          ],
+        })),
+      },
+    });
+
+    await saveLocalConsumo("t1", { id: "c1", opciones: snapshot });
+    await saveLocalConsumo("t1", { id: "c1", estado: "pagado" });
+
+    expect(saved[0]).toEqual({ id: "c1", tenant_id: "t1", opciones: snapshot });
+    expect(saved[1]).toEqual({ id: "c1", tenant_id: "t1", estado: "pagado" });
+    expect("opciones" in saved[1]).toBe(false);
+
+    const rows = await readLocalConsumos("t1");
+    expect(rows.map((r) => r.opciones)).toEqual([snapshot, snapshot, null]);
+  });
+
+  it("round-trips opciones through web supabase path without clobbering partial updates", async () => {
+    vi.stubGlobal("window", {});
+    const upserts: Array<Array<Record<string, unknown>>> = [];
+    const snapshot = [{ group_id: "g1", group_name: "Carne", option_id: "o1", option_name: "Res", extra_price: 50, quantity: 1 }];
+
+    mocks.supabaseFrom.mockReturnValue({
+      upsert: async (rows: Array<Record<string, unknown>>) => {
+        upserts.push(rows);
+        return { error: null };
+      },
+      select: () => ({
+        eq: () => ({
+          order: async () => ({
+            data: [
+              { id: "c1", opciones: snapshot },
+              { id: "c2", opciones: null },
+            ],
+          }),
+        }),
+      }),
+    });
+
+    await saveLocalConsumo("t1", { id: "c1", opciones: JSON.stringify(snapshot) });
+    await saveLocalConsumo("t1", { id: "c1", estado: "entregado" });
+
+    expect(upserts[0][0]).toEqual({ id: "c1", tenant_id: "t1", opciones: snapshot });
+    expect(upserts[1][0]).toEqual({ id: "c1", tenant_id: "t1", estado: "entregado" });
+    expect("opciones" in upserts[1][0]).toBe(false);
+
+    const rows = await readLocalConsumos("t1");
+    expect(rows.map((r) => r.opciones)).toEqual([snapshot, null]);
+  });
+});

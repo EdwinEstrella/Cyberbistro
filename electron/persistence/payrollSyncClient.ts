@@ -4,6 +4,7 @@ import { createSupabaseGhostCycleCloudPort, type GhostCycleCloudPort } from "./g
 import { LOCAL_BRANCH_SENTINEL, toRemoteBranchId } from "./branchSentinel";
 import { SYNC_PULL_TABLES } from "./syncPullRegistry";
 import { buildEcfDocumentPayloadForServer, buildFiscalOutboxPayloadForServer } from "../../src/shared/lib/fiscalSyncPayload";
+import { parseConsumoOpciones } from "../../src/shared/lib/consumoOpciones";
 
 /** Cloud→local pull tables, from the shared registry (single source of truth).
  * Children have neither tenant_id nor updated_at: scope via the employee join.
@@ -485,6 +486,18 @@ function mapDeleteOperation(operation: DurableOperation):
   if (operation.tableName === "menu_categories") {
     return { ok: true, remoteTable: "menu_categories" };
   }
+  if (operation.tableName === "modifier_groups") {
+    return { ok: true, remoteTable: "modifier_groups" };
+  }
+  if (operation.tableName === "modifier_options") {
+    return { ok: true, remoteTable: "modifier_options" };
+  }
+  if (operation.tableName === "plato_modifier_groups") {
+    return { ok: true, remoteTable: "plato_modifier_groups" };
+  }
+  if (operation.tableName === "modifier_option_recetas") {
+    return { ok: true, remoteTable: "modifier_option_recetas" };
+  }
   // Deleting a cxc_pago fires the cloud trigger, which recomputes the parent
   // cuentas_cobrar balance from the remaining payments — no parent update needed.
   if (operation.tableName === "cxc_pagos") {
@@ -570,6 +583,14 @@ function mapOperation(operation: DurableOperation):
         return { ok: true, remoteTable: "productos_inventario", payload: mapInventoryProductStockPayload(operation, operation.payload), isPartial: true };
       case "menu_categories":
         return { ok: true, remoteTable: "menu_categories", payload: mapMenuCategoryPayload(operation, operation.payload) };
+      case "modifier_groups":
+        return { ok: true, remoteTable: "modifier_groups", payload: mapModifierGroupPayload(operation, operation.payload) };
+      case "modifier_options":
+        return { ok: true, remoteTable: "modifier_options", payload: mapModifierOptionPayload(operation, operation.payload) };
+      case "plato_modifier_groups":
+        return { ok: true, remoteTable: "plato_modifier_groups", payload: mapPlatoModifierGroupPayload(operation, operation.payload) };
+      case "modifier_option_recetas":
+        return { ok: true, remoteTable: "modifier_option_recetas", payload: mapModifierOptionRecipePayload(operation, operation.payload) };
       case "cuentas_cobrar":
         return { ok: true, remoteTable: "cuentas_cobrar", payload: mapReceivablePayload(operation, operation.payload) };
       case "cxc_pagos":
@@ -799,6 +820,55 @@ function mapMenuCategoryPayload(operation: DurableOperation, payload: Record<str
     color: payload.color ? String(payload.color) : null,
     sort_order: typeof payload.sortOrder === "number" ? payload.sortOrder : null,
     sucursal_id: requireString(payload.sucursalId, "menu_categories.sucursalId"),
+  };
+}
+
+function mapModifierGroupPayload(operation: DurableOperation, payload: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id: operation.rowId,
+    tenant_id: operation.tenantId,
+    nombre: requireString(payload.nombre, "modifier_groups.nombre"),
+    obligatorio: coerceBoolean(payload.obligatorio ?? false, "modifier_groups.obligatorio"),
+    min_select: coerceNumber(payload.min_select ?? payload.minSelect ?? 0, "modifier_groups.min_select"),
+    max_select: coerceNumber(payload.max_select ?? payload.maxSelect ?? 1, "modifier_groups.max_select"),
+    sort_order: coerceNumber(payload.sort_order ?? payload.sortOrder ?? 0, "modifier_groups.sort_order"),
+    activo: coerceBoolean(payload.activo ?? true, "modifier_groups.activo"),
+  };
+}
+
+function mapModifierOptionPayload(operation: DurableOperation, payload: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id: operation.rowId,
+    tenant_id: operation.tenantId,
+    group_id: requireString(payload.group_id ?? payload.groupId, "modifier_options.group_id"),
+    nombre: requireString(payload.nombre, "modifier_options.nombre"),
+    precio_extra: coerceNumber(payload.precio_extra ?? payload.precioExtra ?? 0, "modifier_options.precio_extra"),
+    max_cantidad: coerceNumber(payload.max_cantidad ?? payload.maxCantidad ?? 1, "modifier_options.max_cantidad"),
+    disponible: coerceBoolean(payload.disponible ?? true, "modifier_options.disponible"),
+    sort_order: coerceNumber(payload.sort_order ?? payload.sortOrder ?? 0, "modifier_options.sort_order"),
+  };
+}
+
+function mapPlatoModifierGroupPayload(operation: DurableOperation, payload: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id: operation.rowId,
+    tenant_id: operation.tenantId,
+    plato_id: coerceNumber(payload.plato_id ?? payload.platoId, "plato_modifier_groups.plato_id"),
+    group_id: requireString(payload.group_id ?? payload.groupId, "plato_modifier_groups.group_id"),
+    sort_order: coerceNumber(payload.sort_order ?? payload.sortOrder ?? 0, "plato_modifier_groups.sort_order"),
+  };
+}
+
+function mapModifierOptionRecipePayload(operation: DurableOperation, payload: Record<string, unknown>): Record<string, unknown> {
+  const rawUnit = payload.unidad;
+  const unidad = rawUnit != null && String(rawUnit).trim() !== "" ? String(rawUnit) : null;
+  return {
+    id: operation.rowId,
+    tenant_id: operation.tenantId,
+    option_id: requireString(payload.option_id ?? payload.optionId, "modifier_option_recetas.option_id"),
+    insumo_id: requireString(payload.insumo_id ?? payload.insumoId, "modifier_option_recetas.insumo_id"),
+    cantidad: coerceNumber(payload.cantidad, "modifier_option_recetas.cantidad"),
+    unidad,
   };
 }
 
@@ -1158,6 +1228,19 @@ function requireNumber(value: unknown, field: string): number {
   unsupportedValue(field, value);
 }
 
+function coerceNumber(value: unknown, field: string): number {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  unsupportedValue(field, value);
+}
+
 function requireBoolean(value: unknown, field: string): boolean {
   if (typeof value === "boolean") {
     return value;
@@ -1450,6 +1533,7 @@ function mapConsumoPayload(operation: DurableOperation, payload: Record<string, 
     }
     if (payload.subtotal != null) patch.subtotal = num(payload.subtotal);
     if (platoId != null && platoId !== 0) patch.plato_id = platoId;
+    if ("opciones" in payload) patch.opciones = parseConsumoOpciones(payload.opciones);
     return { payload: patch, isPartial: true };
   }
 
@@ -1468,6 +1552,7 @@ function mapConsumoPayload(operation: DurableOperation, payload: Record<string, 
       estado: str(payload.estado) ?? "pendiente",
       factura_id: str(payload.factura_id) ?? str(payload.facturaId),
       mesa_numero: num(payload.mesa_numero) ?? num(payload.mesaNumero),
+      opciones: parseConsumoOpciones(payload.opciones),
       created_by_auth_user_id: str(payload.created_by_auth_user_id) ?? str(payload.createdByAuthUserId),
       created_at: str(payload.created_at) ?? new Date().toISOString(),
       updated_at: str(payload.updated_at) ?? new Date().toISOString(),

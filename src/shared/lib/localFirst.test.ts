@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { supabase } from "./supabase";
 import {
   buildServerWritePayload,
   buildEcfDocumentPayloadForServer,
@@ -1319,5 +1320,112 @@ describe("localFirst", () => {
         },
       ])
     ).rejects.toThrow("cannot be enqueued in IndexedDB");
+  });
+
+  it("processInvoiceInventoryDeduction deducts dish and option recipes using Supabase fallback when modifier_option_recetas is not in IndexedDB", async () => {
+    const originalWindow = globalThis.window;
+    const originalIndexedDb = globalThis.indexedDB;
+    const originalNavigator = globalThis.navigator;
+
+    const tables: Record<string, Map<string, any>> = {
+      recetas: new Map([
+        ["r-1", { id: "r-1", tenant_id: "tenant-1", plato_id: 10, insumo_id: "ins-shared", cantidad: 1 }],
+      ]),
+      productos_inventario: new Map([
+        ["ins-shared", { id: "ins-shared", tenant_id: "tenant-1", sucursal_id: "suc-1", stock_actual: 20, costo_promedio: 5 }],
+        ["ins-opt", { id: "ins-opt", tenant_id: "tenant-1", sucursal_id: "suc-1", stock_actual: 30, costo_promedio: 3 }],
+      ]),
+      inventario_movimientos: new Map(),
+      sync_outbox: new Map(),
+    };
+
+    const makeIdbRequest = (run: () => any) => {
+      const req: any = {};
+      queueMicrotask(() => {
+        try {
+          req.result = run();
+          req.onsuccess?.();
+        } catch (err) {
+          req.error = err;
+          req.onerror?.();
+        }
+      });
+      return req;
+    };
+
+    globalThis.window = { location: { protocol: "https:", port: "" } } as unknown as Window & typeof globalThis;
+    Object.defineProperty(globalThis, "navigator", { value: { onLine: true }, configurable: true });
+    globalThis.indexedDB = {
+      open: () => {
+        const req: any = {};
+        queueMicrotask(() => {
+          req.result = {
+            objectStoreNames: { contains: (name: string) => name in tables },
+            transaction: (storeName: string) => {
+              const tx: any = {
+                objectStore: (name = storeName) => ({
+                  getAll: () => makeIdbRequest(() => [...(tables[name]?.values() ?? [])]),
+                  put: (row: any) => makeIdbRequest(() => {
+                    tables[name].set(row.id, row);
+                    return row.id;
+                  }),
+                }),
+              };
+              queueMicrotask(() => queueMicrotask(() => tx.oncomplete?.()));
+              return tx;
+            },
+            close: () => undefined,
+          };
+          req.onsuccess?.();
+        });
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    const inSpy = vi.fn().mockResolvedValue({
+      data: [
+        { tenant_id: "tenant-1", option_id: "opt-1", insumo_id: "ins-shared", cantidad: 0.5 },
+        { tenant_id: "tenant-1", option_id: "opt-1", insumo_id: "ins-opt", cantidad: 2 },
+      ],
+      error: null,
+    });
+    const eqSpy = vi.fn(() => ({ in: inSpy }));
+    const selectSpy = vi.fn(() => ({ eq: eqSpy }));
+    const fromSpy = vi.spyOn(supabase, "from").mockReturnValue({ select: selectSpy } as any);
+
+    try {
+      await processInvoiceInventoryDeduction(
+        "tenant-1",
+        {
+          id: "fac-web-1",
+          items: [
+            {
+              plato_id: 10,
+              nombre: "Burger",
+              cantidad: 2,
+              opciones: [{ option_id: "opt-1", quantity: 2 }],
+            },
+          ],
+        },
+        "user-1",
+        "dev-1",
+      );
+
+      expect(fromSpy).toHaveBeenCalledWith("modifier_option_recetas");
+      expect(inSpy).toHaveBeenCalledWith("option_id", ["opt-1"]);
+      // ins-shared: (1 dish + 0.5 * 2 opt) * 2 items = 4 => 20 - 4 = 16
+      expect(tables.productos_inventario.get("ins-shared").stock_actual).toBe(16);
+      // ins-opt: (2 * 2 opt) * 2 items = 8 => 30 - 8 = 22
+      expect(tables.productos_inventario.get("ins-opt").stock_actual).toBe(22);
+      expect(tables.inventario_movimientos.size).toBe(2);
+    } finally {
+      fromSpy.mockRestore();
+      if (originalWindow === undefined) delete (globalThis as { window?: Window }).window;
+      else globalThis.window = originalWindow;
+      if (originalNavigator !== undefined) {
+        Object.defineProperty(globalThis, "navigator", { value: originalNavigator, configurable: true });
+      }
+      globalThis.indexedDB = originalIndexedDb;
+    }
   });
 });

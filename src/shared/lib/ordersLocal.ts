@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { parseConsumoOpciones } from "./consumoOpciones";
 
 function getElectronAPI(): Window["electronAPI"] | undefined {
   return typeof window !== "undefined" ? window.electronAPI : undefined;
@@ -155,7 +156,12 @@ export async function readLocalConsumos(
         mesaNumero: options?.mesaNumero ?? undefined,
         unpaidOnly: options?.unpaidOnly,
       });
-      if (res?.ok && Array.isArray(res.data)) return res.data;
+      if (res?.ok && Array.isArray(res.data)) {
+        return res.data.map((r) => ({
+          ...r,
+          opciones: parseConsumoOpciones(r.opciones),
+        }));
+      }
     } catch (e) {
       console.warn("[ordersLocal] listConsumos SQLite error:", e);
     }
@@ -168,7 +174,10 @@ export async function readLocalConsumos(
   if (options?.unpaidOnly) q = q.neq("estado", "pagado");
   q = q.order("created_at", { ascending: true });
   const { data } = await q;
-  return data || [];
+  return (data || []).map((r: Record<string, unknown>) => ({
+    ...r,
+    opciones: parseConsumoOpciones(r.opciones),
+  }));
 }
 
 export async function saveLocalConsumo(
@@ -176,7 +185,10 @@ export async function saveLocalConsumo(
   payload: Record<string, unknown>
 ): Promise<void> {
   const api = getElectronAPI();
-  const row = { ...payload, tenant_id: tenantId };
+  const row: Record<string, unknown> = { ...payload, tenant_id: tenantId };
+  if ("opciones" in payload) {
+    row.opciones = parseConsumoOpciones(payload.opciones);
+  }
   if (api?.saveConsumo) {
     await api.saveConsumo(row);
     return;

@@ -26,6 +26,54 @@ const INCLUSIVE_DETECTION_TOLERANCE = 0.05;
 const DGII_PHONE_FORMAT_REGEX = /^(\d{3})(\d{3})(\d{4})$/;
 // DGII e-CF v1.0 <Sucursal>: max 20 chars, ALFANUM, optional.
 const DGII_SUCURSAL_MAX_LENGTH = 20;
+// No XSD files are present in modulo-ecf/ or node_modules/dgii-ecf/;
+// using DGII e-CF v1.0 standard limits: NombreItem <= 80 chars, DescripcionItem <= 1000 chars.
+// <Item> sequence verified in modulo-ecf/src/ecf/__tests__/sample/ECF.xml:211-214
+// and supabase/functions/ecf-certification/builder.ts:212-218:
+// NumeroLinea -> IndicadorFacturacion -> NombreItem -> IndicadorBienoServicio -> DescripcionItem -> CantidadItem.
+const DGII_NOMBRE_ITEM_MAX_LENGTH = 80;
+const DGII_DESCRIPCION_ITEM_MAX_LENGTH = 1000;
+
+export function truncateText(text: string, maxLength: number): string {
+  const trimmed = text.trim();
+  if (maxLength <= 0) return "";
+  if (trimmed.length <= maxLength) return trimmed;
+  if (maxLength === 1) return "…";
+  return `${trimmed.slice(0, maxLength - 1)}…`;
+}
+
+export function formatEcfItemDescription(item: {
+  descripcion?: unknown;
+  opciones?: unknown;
+}): string | null {
+  if (typeof item.descripcion === "string" && item.descripcion.trim().length > 0) {
+    return truncateText(item.descripcion, DGII_DESCRIPCION_ITEM_MAX_LENGTH);
+  }
+
+  let rawOptions: unknown = item.opciones;
+  if (typeof rawOptions === "string") {
+    const trimmed = rawOptions.trim();
+    if (!trimmed) return null;
+    try {
+      rawOptions = JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(rawOptions) || rawOptions.length === 0) return null;
+
+  const parts: string[] = [];
+  for (const entry of rawOptions) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const candidate = entry as Record<string, unknown>;
+    const optionName = typeof candidate.option_name === "string" ? candidate.option_name.trim() : "";
+    const quantity = Number(candidate.quantity ?? 0);
+    if (!optionName || !Number.isInteger(quantity) || quantity <= 0) continue;
+    parts.push(quantity > 1 ? `${quantity}x ${optionName}` : optionName);
+  }
+  if (parts.length === 0) return null;
+  return truncateText(parts.join(", "), DGII_DESCRIPCION_ITEM_MAX_LENGTH);
+}
 
 export function formatDgiiPhone(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
@@ -261,11 +309,15 @@ export function createUnsignedEcfXml(snapshot: FiscalWorkerSnapshot, now: Date):
       const trimmedUnidadMedida = rawUnidadMedida != null ? String(rawUnidadMedida).trim() : "";
       const unidadMedida = /^\d{1,2}$/.test(trimmedUnidadMedida) ? trimmedUnidadMedida : null;
 
+      const nombreItem = truncateText(String(item.nombre ?? ""), DGII_NOMBRE_ITEM_MAX_LENGTH);
+      const descripcionItem = formatEcfItemDescription(item);
+
       return {
         NumeroLinea: index + 1,
         IndicadorFacturacion: indicadorFacturacion,
-        NombreItem: item.nombre,
+        NombreItem: nombreItem,
         IndicadorBienoServicio: indicadorBienoServicio,
+        ...(descripcionItem ? { DescripcionItem: descripcionItem } : {}),
         CantidadItem: item.cantidad,
         ...(unidadMedida ? { UnidadMedida: unidadMedida } : {}),
         PrecioUnitarioItem: unitPrice.toFixed(2),

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createUnsignedEcfXml } from "../worker/fiscal/mapper";
+import { createUnsignedEcfXml, formatEcfItemDescription, truncateText } from "../worker/fiscal/mapper";
 import { convertECF32ToRFCE, describeDgiiError, isDgiiTerminalError, RealDgiiClient } from "../worker/fiscal/dgiiAdapters";
 import type { FiscalWorkerSnapshot } from "../worker/fiscal/types";
 import { FiscalWorker } from "../worker/fiscal/fiscalWorker";
@@ -701,5 +701,89 @@ describe("DGII Mapper Round 2 Rules (IndicadorFacturacion, DescuentoMonto, Fecha
     });
     const e34Xml = createUnsignedEcfXml(e34Snapshot, FIXED_NOW);
     expect(e34Xml).not.toContain("<FechaVencimientoSecuencia>");
+  });
+
+  it("emits DescripcionItem in XSD sequence order when options or descripcion exist, truncates long NombreItem, and omits DescripcionItem when absent", () => {
+    const longDishName = "Pechuga a la plancha con salsa criolla especial de la casa y vegetales salteados al ajillo gourmet";
+    expect(longDishName.length).toBeGreaterThan(80);
+
+    const xmlWithOptions = createUnsignedEcfXml(
+      makeSnapshot({
+        items: [
+          {
+            plato_id: 1,
+            nombre: longDishName,
+            cantidad: 1,
+            precio_unitario: 100,
+            subtotal: 100,
+            descripcion: "Pollo horneado, 2x Tostones",
+            opciones: [
+              { group_id: "g1", group_name: "Carne", option_id: "o1", option_name: "Pollo horneado", extra_price: 75, quantity: 1 },
+              { group_id: "g2", group_name: "Extras", option_id: "o2", option_name: "Tostones", extra_price: 30, quantity: 2 },
+            ],
+          },
+          {
+            plato_id: 2,
+            nombre: "Agua mineral",
+            cantidad: 1,
+            precio_unitario: 0,
+            subtotal: 0,
+          },
+        ],
+      }),
+      FIXED_NOW
+    );
+
+    const itemMatches = [...xmlWithOptions.matchAll(/<Item>([\s\S]*?)<\/Item>/g)].map((m) => m[1]);
+    expect(itemMatches).toHaveLength(2);
+
+    const firstItemXml = itemMatches[0];
+    const nombreMatch = firstItemXml.match(/<NombreItem>([^<]+)<\/NombreItem>/);
+    expect(nombreMatch?.[1]).toHaveLength(80);
+    expect(nombreMatch?.[1].endsWith("…")).toBe(true);
+    expect(firstItemXml).toContain("<DescripcionItem>Pollo horneado, 2x Tostones</DescripcionItem>");
+
+    // XSD element sequence: NombreItem -> IndicadorBienoServicio -> DescripcionItem -> CantidadItem
+    const posNombre = firstItemXml.indexOf("<NombreItem>");
+    const posIndBien = firstItemXml.indexOf("<IndicadorBienoServicio>");
+    const posDescripcion = firstItemXml.indexOf("<DescripcionItem>");
+    const posCantidad = firstItemXml.indexOf("<CantidadItem>");
+    expect(posNombre).toBeGreaterThan(-1);
+    expect(posIndBien).toBeGreaterThan(posNombre);
+    expect(posDescripcion).toBeGreaterThan(posIndBien);
+    expect(posCantidad).toBeGreaterThan(posDescripcion);
+
+    // Second item without options or descripcion omits DescripcionItem completely
+    const secondItemXml = itemMatches[1];
+    expect(secondItemXml).toContain("<NombreItem>Agua mineral</NombreItem>");
+    expect(secondItemXml).not.toContain("<DescripcionItem>");
+  });
+
+  it("derives DescripcionItem from opciones when descripcion is missing and caps at 1000 chars", () => {
+    const xmlFromOptionsOnly = createUnsignedEcfXml(
+      makeSnapshot({
+        items: [
+          {
+            plato_id: 1,
+            nombre: "Mofongo",
+            cantidad: 1,
+            precio_unitario: 100,
+            subtotal: 100,
+            opciones: [
+              { option_name: "Chicharrón", quantity: 1 },
+              { option_name: "Queso frito", quantity: 2 },
+            ],
+          },
+        ],
+      }),
+      FIXED_NOW
+    );
+    expect(xmlFromOptionsOnly).toContain("<DescripcionItem>Chicharrón, 2x Queso frito</DescripcionItem>");
+
+    expect(truncateText("  Hola mundo  ", 80)).toBe("Hola mundo");
+    expect(truncateText("abcdefgh", 5)).toBe("abcd…");
+    expect(truncateText("abc", 1)).toBe("…");
+    expect(formatEcfItemDescription({ descripcion: "x".repeat(1200) })).toHaveLength(1000);
+    expect(formatEcfItemDescription({})).toBeNull();
   });
 });

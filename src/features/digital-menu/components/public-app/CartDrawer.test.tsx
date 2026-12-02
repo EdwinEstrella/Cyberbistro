@@ -10,6 +10,7 @@ describe("CartDrawer", () => {
   const sampleCart: CartLine[] = [
     {
       id: "line-1",
+      lineId: "201::::",
       plato_id: 201,
       name: "Ceviche Mixto",
       description: "Pescado fresco, camarón y leche de tigre",
@@ -376,6 +377,62 @@ describe("CartDrawer", () => {
     expect(html).toContain("sin picante, bien cocido");
     expect(html).toContain("truncate");
     expect(html).toContain("text-[#adaaaa]");
+  });
+
+  it("renders options summary and unit price for customized cart lines", () => {
+    const cartWithOptions: CartLine[] = [
+      {
+        ...sampleCart[0],
+        lineId: "201::o1:1::",
+        price: 150,
+        quantity: 2,
+        opciones: [
+          {
+            group_id: "g1",
+            group_name: "Carne",
+            option_id: "o1",
+            option_name: "Pollo horneado",
+            extra_price: 75,
+            quantity: 1,
+          },
+        ],
+      },
+    ];
+
+    const html = renderToStaticMarkup(
+      <CartDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        cart={cartWithOptions}
+        onUpdateQuantity={vi.fn()}
+        onClearCart={vi.fn()}
+        currency="DOP"
+        isTableMode={false}
+        partySize={null}
+        onPartySizeChange={vi.fn()}
+        itemCount={2}
+        total={450}
+        mesaCodigo=""
+        onMesaCodigoChange={vi.fn()}
+        mesaCodeError={null}
+        customerName="Carlos"
+        onCustomerNameChange={vi.fn()}
+        customerPhone=""
+        onCustomerPhoneChange={vi.fn()}
+        notes=""
+        onNotesChange={vi.fn()}
+        error={null}
+        success={null}
+        placing={false}
+        onPlaceOrder={vi.fn()}
+        currencyFormatter={formatCurrency}
+      />
+    );
+
+    expect(html).toContain('data-testid="cart-line-options-201"');
+    expect(html).toContain("Pollo horneado");
+    expect(html).toContain("DOP $450");
+    expect(html).toContain("DOP $225 c/u");
   });
 
   it("retains focus on active text input when parent re-renders with a new onClose identity", () => {

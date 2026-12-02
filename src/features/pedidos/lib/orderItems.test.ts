@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  buildConsumosFromOrderItems,
   extractOrderLinkInfo,
+  formatOrderItemOptionsSummary,
   groupOrderItems,
   computeActiveTotal,
   getActiveItems,
@@ -213,6 +215,98 @@ describe('orderItems lib', () => {
       const formatted = formatExtraDisplay(extra);
       expect(formatted).toContain('+ Papa extra ×1');
       expect(formatted).toContain('50');
+    });
+  });
+
+  describe('formatOrderItemOptionsSummary & buildConsumosFromOrderItems', () => {
+    it('formats option summaries and carries opciones + price_snapshot into consumos inserts', () => {
+      const opciones = [
+        {
+          group_id: 'g1',
+          group_name: 'Carne',
+          option_id: 'o1',
+          option_name: 'Pollo horneado',
+          extra_price: 75,
+          quantity: 1,
+        },
+        {
+          group_id: 'g2',
+          group_name: 'Adicionales',
+          option_id: 'o2',
+          option_name: 'Aguacate',
+          extra_price: 40,
+          quantity: 2,
+        },
+      ];
+
+      const withOptions: DigitalOrderItem = {
+        id: 'item-1',
+        order_id: 'ord-1',
+        plato_id: 10,
+        name_snapshot: 'Arroz blanco',
+        price_snapshot: 305,
+        quantity: 2,
+        subtotal: 610,
+        status: 'active',
+        parent_item_id: null,
+        opciones,
+      };
+
+      const plainItem: DigitalOrderItem = {
+        id: 'item-2',
+        order_id: 'ord-1',
+        plato_id: 11,
+        name_snapshot: 'Agua',
+        price_snapshot: 50,
+        quantity: 1,
+        subtotal: 50,
+        status: 'active',
+        parent_item_id: null,
+      };
+
+      expect(formatOrderItemOptionsSummary(withOptions)).toBe('Pollo horneado, 2x Aguacate');
+      expect(formatOrderItemOptionsSummary(plainItem)).toBe('');
+
+      const consumos = buildConsumosFromOrderItems([withOptions, plainItem], {
+        tenantId: 't-1',
+        sucursalId: 's-1',
+        comandaId: 'cmd-1',
+        mesaNumero: 4,
+        kitchenEnabled: true,
+      });
+
+      expect(consumos).toEqual([
+        {
+          tenant_id: 't-1',
+          sucursal_id: 's-1',
+          comanda_id: 'cmd-1',
+          mesa_numero: 4,
+          plato_id: 10,
+          nombre: 'Arroz blanco',
+          cantidad: 2,
+          precio_unitario: 305,
+          subtotal: 610,
+          tipo: 'cocina',
+          estado: 'enviado_cocina',
+          created_by_auth_user_id: null,
+          opciones,
+        },
+        {
+          tenant_id: 't-1',
+          sucursal_id: 's-1',
+          comanda_id: 'cmd-1',
+          mesa_numero: 4,
+          plato_id: 11,
+          nombre: 'Agua',
+          cantidad: 1,
+          precio_unitario: 50,
+          subtotal: 50,
+          tipo: 'cocina',
+          estado: 'enviado_cocina',
+          created_by_auth_user_id: null,
+          opciones: null,
+        },
+      ]);
     });
   });
 });

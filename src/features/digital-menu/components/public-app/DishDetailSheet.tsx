@@ -1,7 +1,19 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { X, Minus, Plus } from "lucide-react";
-import type { PublicMenuItem } from "../PublicMenuOrderScreen";
+import type { OptionSnapshot } from "../../../menu/lib/modifiers";
+import {
+  createModifierPickerState,
+  decrementModifierOption,
+  deriveModifierPickerState,
+  incrementModifierOption,
+  selectSingleOption,
+  setPickerLineQuantity,
+  setPickerNote,
+  type ModifierPickerState,
+} from "../../../pos/lib/modifierPickerState";
+import type { PublicMenuItem } from "../../lib/types";
 import { DishImage } from "../DishImage";
+import { ModifierGroupSections } from "../ModifierGroupSections";
 import { getCategoryIcon } from "../../lib/categoryIcons";
 import { publicMenuTheme } from "./publicMenuTheme";
 import { useSheetDialog } from "../../hooks/useSheetDialog";
@@ -10,7 +22,12 @@ export interface DishDetailSheetProps {
   isOpen: boolean;
   item: PublicMenuItem | null;
   onClose: () => void;
-  onAddWithDetails: (item: PublicMenuItem, quantity: number, note?: string) => void;
+  onAddWithDetails: (
+    item: PublicMenuItem,
+    quantity: number,
+    note?: string,
+    opciones?: OptionSnapshot[],
+  ) => void;
   currency: string;
   currencyFormatter: (value: number, code: string) => string;
   initialNotes?: string;
@@ -25,8 +42,22 @@ export function DishDetailSheet({
   currencyFormatter,
   initialNotes = "",
 }: DishDetailSheetProps) {
-  const [qty, setQty] = useState(1);
-  const [note, setNote] = useState(initialNotes ?? "");
+  const groups = item?.modifier_groups ?? [];
+  const basePrice = item?.price ?? 0;
+
+  const [pickerState, setPickerState] = useState<ModifierPickerState>(() =>
+    createModifierPickerState({
+      groups,
+      basePrice,
+      initialQuantity: 1,
+      initialNote: initialNotes ?? "",
+    }),
+  );
+
+  const derived = useMemo(
+    () => deriveModifierPickerState(pickerState),
+    [pickerState],
+  );
 
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -39,20 +70,35 @@ export function DishDetailSheet({
   if (!isOpen || !item) return null;
 
   const CategoryIcon = getCategoryIcon(item.category);
+  const qty = pickerState.lineQuantity;
+  const note = pickerState.note;
+  const hasModifiers = groups.length > 0;
+  const canSubmit = !hasModifiers || derived.isValid;
 
   const handleDecrement = () => {
-    setQty((current) => Math.max(1, current - 1));
+    setPickerState((prev) => setPickerLineQuantity(prev, Math.max(1, prev.lineQuantity - 1)));
   };
 
   const handleIncrement = () => {
-    setQty((current) => Math.min(99, current + 1));
+    setPickerState((prev) => setPickerLineQuantity(prev, Math.min(99, prev.lineQuantity + 1)));
   };
 
   const handleAdd = () => {
+    if (!canSubmit) return;
     const trimmed = note.trim();
-    onAddWithDetails(item, qty, trimmed.length > 0 ? trimmed : undefined);
+    const cleanNote = trimmed.length > 0 ? trimmed : undefined;
+    if (derived.snapshot.length > 0) {
+      onAddWithDetails(item, qty, cleanNote, derived.snapshot);
+    } else {
+      onAddWithDetails(item, qty, cleanNote);
+    }
     onClose();
   };
+
+  const missingLabel =
+    !canSubmit && derived.missingGroupNames.length > 0
+      ? `Elige: ${derived.missingGroupNames.join(", ")}`
+      : null;
 
   return (
     <div
@@ -136,6 +182,27 @@ export function DishDetailSheet({
             )}
           </div>
 
+          {/* Modifier groups */}
+          {hasModifiers && (
+            <ModifierGroupSections
+              variant="public"
+              groups={pickerState.groups}
+              selections={pickerState.selections}
+              groupStatuses={derived.groupStatuses}
+              currency={currency}
+              currencyFormatter={currencyFormatter}
+              onSelectSingle={(groupId, optionId) =>
+                setPickerState((prev) => selectSingleOption(prev, groupId, optionId))
+              }
+              onIncrementOption={(groupId, optionId) =>
+                setPickerState((prev) => incrementModifierOption(prev, groupId, optionId))
+              }
+              onDecrementOption={(groupId, optionId) =>
+                setPickerState((prev) => decrementModifierOption(prev, groupId, optionId))
+              }
+            />
+          )}
+
           {/* Nota para cocina */}
           <div className="space-y-1.5 pt-1">
             <label
@@ -149,7 +216,7 @@ export function DishDetailSheet({
               rows={2}
               maxLength={300}
               value={note}
-              onChange={(e) => setNote(e.target.value)}
+              onChange={(e) => setPickerState((prev) => setPickerNote(prev, e.target.value))}
               placeholder="Ej.: sin cebolla, poca sal"
               className="w-full resize-none rounded-[14px] border border-[#262626] bg-[#1a1a1a] p-3 text-sm text-[#fafafa] placeholder-[#adaaaa]/60 focus:border-[#ff906d] focus:outline-hidden transition"
             />
@@ -194,12 +261,13 @@ export function DishDetailSheet({
           <button
             type="button"
             data-testid="dish-detail-add-btn"
+            disabled={!canSubmit}
             onClick={handleAdd}
-            className="flex-1 flex min-h-[48px] items-center justify-between rounded-full bg-[#fafafa] px-5 py-3 text-sm font-bold text-[#0e0e0e] hover:bg-white active:scale-98 transition shadow-sm cursor-pointer"
+            className="flex-1 flex min-h-[48px] items-center justify-between gap-2 rounded-full bg-[#fafafa] px-5 py-3 text-sm font-bold text-[#0e0e0e] hover:bg-white active:scale-98 transition shadow-sm cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
           >
-            <span>Agregar</span>
-            <span className="tabular-nums font-extrabold">
-              {currencyFormatter(item.price * qty, currency)}
+            <span className="truncate">{missingLabel ?? "Agregar"}</span>
+            <span className="shrink-0 tabular-nums font-extrabold">
+              {currencyFormatter(derived.totalPrice, currency)}
             </span>
           </button>
         </div>

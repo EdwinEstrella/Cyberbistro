@@ -22,6 +22,7 @@ export type Feature =
   | "suppliers"
   | "finance_reports"
   | "digital_menu"
+  | "menu_modifiers"
   | "dgii_ecf"
   | "menu_links"
   | "consolidated_invoice"
@@ -38,6 +39,7 @@ export const PLAN_FEATURES: Record<Plan, ReadonlySet<Feature>> = {
     "suppliers",
     "finance_reports",
     "digital_menu",
+    "menu_modifiers",
     "dgii_ecf",
   ]),
   empresarial: new Set<Feature>([
@@ -48,6 +50,7 @@ export const PLAN_FEATURES: Record<Plan, ReadonlySet<Feature>> = {
     "suppliers",
     "finance_reports",
     "digital_menu",
+    "menu_modifiers",
     "dgii_ecf",
     "menu_links",
   ]),
@@ -59,6 +62,7 @@ export const PLAN_FEATURES: Record<Plan, ReadonlySet<Feature>> = {
     "suppliers",
     "finance_reports",
     "digital_menu",
+    "menu_modifiers",
     "dgii_ecf",
     "menu_links",
     "consolidated_invoice",

@@ -108,6 +108,79 @@ describe("DishRow", () => {
     expect(html).toContain('aria-label="Sin imagen para Hamburguesa Trufada"');
   });
 
+  it("renders 'Desde' price range and Opciones badge when dish has modifier_groups, opening sheet on '+'", () => {
+    const itemWithModifiers: PublicMenuItem = {
+      ...sampleItem,
+      price: 150,
+      modifier_groups: [
+        {
+          id: "g1",
+          name: "Carne",
+          required: true,
+          minSelect: 1,
+          maxSelect: 1,
+          sortOrder: 0,
+          options: [
+            {
+              id: "o1",
+              groupId: "g1",
+              name: "Pollo",
+              extraPrice: 0,
+              maxQuantity: 1,
+              available: true,
+              sortOrder: 0,
+            },
+            {
+              id: "o2",
+              groupId: "g1",
+              name: "Res",
+              extraPrice: 50,
+              maxQuantity: 1,
+              available: true,
+              sortOrder: 1,
+            },
+          ],
+        },
+      ],
+    };
+
+    const html = renderToStaticMarkup(
+      <DishRow
+        item={itemWithModifiers}
+        quantityInCart={0}
+        onAdd={vi.fn()}
+        onUpdateQuantity={vi.fn()}
+        currency="DOP"
+        currencyFormatter={formatCurrency}
+      />
+    );
+
+    expect(html).toContain("Desde DOP $150");
+    expect(html).toContain("Opciones");
+
+    const onSelect = vi.fn();
+    const onAdd = vi.fn();
+    const { findElement, cleanup } = renderInFakeDom(
+      <DishRow
+        item={itemWithModifiers}
+        quantityInCart={0}
+        onAdd={onAdd}
+        onUpdateQuantity={vi.fn()}
+        currency="DOP"
+        currencyFormatter={formatCurrency}
+        onSelect={onSelect}
+      />
+    );
+
+    const plusBtn = findElement(
+      (el) => el.tagName === "BUTTON" && el.attributes["aria-label"] === `Agregar ${itemWithModifiers.name}`
+    );
+    plusBtn!.dispatchEvent({ type: "click", bubbles: true });
+    expect(onSelect).toHaveBeenCalledWith(itemWithModifiers);
+    expect(onAdd).not.toHaveBeenCalled();
+    cleanup();
+  });
+
   describe("tap and stop propagation behavior", () => {
     it("calls onSelect when row is clicked, but not when '+' button is clicked", () => {
       const onSelect = vi.fn();

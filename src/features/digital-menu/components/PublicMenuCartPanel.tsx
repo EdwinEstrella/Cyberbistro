@@ -1,10 +1,12 @@
 import { X, Trash2 } from "lucide-react";
-import type { CartLine } from "./PublicMenuOrderScreen";
+import { formatOptionsSummary } from "../../menu/lib/modifiers";
+import { getCartLineSubtotal } from "../lib/cartOperations";
+import type { CartLine } from "../lib/types";
 import { publicMenuTheme } from "./public-app/publicMenuTheme";
 
 export interface PublicMenuCartPanelProps {
   cart: CartLine[];
-  onUpdateQuantity: (platoId: number, quantity: number) => void;
+  onUpdateQuantity: (lineId: string, quantity: number) => void;
   currency: string;
   isTableMode: boolean;
   mesaNumero?: number;
@@ -85,16 +87,35 @@ export function PublicMenuCartPanel({
           {cart.length === 0 ? (
             <p className="text-xs text-[#adaaaa]">Agregá productos para enviar tu pedido.</p>
           ) : (
-            cart.map((line) => (
-              <div key={line.plato_id} className="rounded-[16px] border border-[#262626] bg-[#1a1a1a] p-3 space-y-2">
+            cart.map((line) => {
+              const lineKey = line.lineId;
+              const lineSubtotal = getCartLineSubtotal(line);
+              const optionsSummary = formatOptionsSummary(line.opciones);
+
+              return (
+              <div key={lineKey} className="rounded-[16px] border border-[#262626] bg-[#1a1a1a] p-3 space-y-2">
                 <div className="flex justify-between gap-3 text-xs font-bold text-[#fafafa]">
-                  <span>{line.name}</span>
-                  <span className="text-[#ff906d]">{currencyFormatter(line.price * line.quantity, currency)}</span>
+                  <div className="min-w-0">
+                    <span>{line.name}</span>
+                    {optionsSummary && (
+                      <p className="mt-0.5 text-[11px] font-normal text-[#ffb59c]/90">
+                        {optionsSummary}
+                      </p>
+                    )}
+                    {line.notes && (
+                      <p className="mt-0.5 text-[11px] font-normal text-[#adaaaa] truncate">
+                        {line.notes}
+                      </p>
+                    )}
+                  </div>
+                  <span className="shrink-0 text-[#ff906d]">
+                    {currencyFormatter(lineSubtotal, currency)}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between pt-1">
                   <button
                     type="button"
-                    onClick={() => onUpdateQuantity(line.plato_id, 0)}
+                    onClick={() => onUpdateQuantity(lineKey, 0)}
                     aria-label={`Quitar ${line.name}`}
                     className="text-[#adaaaa] hover:text-red-400 transition cursor-pointer p-0.5"
                   >
@@ -103,7 +124,7 @@ export function PublicMenuCartPanel({
                   <div className="flex items-center gap-1.5 rounded-full bg-[#131313] border border-[#262626] p-0.5">
                     <button
                       type="button"
-                      onClick={() => onUpdateQuantity(line.plato_id, line.quantity - 1)}
+                      onClick={() => onUpdateQuantity(lineKey, line.quantity - 1)}
                       className="size-6 rounded-full text-[#adaaaa] hover:text-[#fafafa] hover:bg-[#262626] transition cursor-pointer flex items-center justify-center text-xs"
                     >
                       −
@@ -111,7 +132,7 @@ export function PublicMenuCartPanel({
                     <span className="min-w-[18px] text-center text-xs font-bold text-[#fafafa]">{line.quantity}</span>
                     <button
                       type="button"
-                      onClick={() => onUpdateQuantity(line.plato_id, line.quantity + 1)}
+                      onClick={() => onUpdateQuantity(lineKey, line.quantity + 1)}
                       className="size-6 rounded-full text-[#adaaaa] hover:text-[#fafafa] hover:bg-[#262626] transition cursor-pointer flex items-center justify-center text-xs"
                     >
                       +
@@ -119,7 +140,8 @@ export function PublicMenuCartPanel({
                   </div>
                 </div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
 

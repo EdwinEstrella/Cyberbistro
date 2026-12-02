@@ -1,8 +1,11 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
+import type { OptionSnapshot } from "../../menu/lib/modifiers";
 import type { PublicMenuMode } from "../lib/publicMenuMode";
 import type { PublicContact } from "../../menu-links/lib/publicMenuCalendar";
 import type { DeliveryDraft } from "../lib/deliveryOrder";
+import { getCartTotal } from "../lib/cartOperations";
+import type { CartLine, PublicMenuItem, PublicMenuSettings } from "../lib/types";
 import { AppTopBar } from "./public-app/AppTopBar";
 import { CategoryChips } from "./public-app/CategoryChips";
 import { DishRow } from "./public-app/DishRow";
@@ -16,31 +19,7 @@ import { publicMenuTheme } from "./public-app/publicMenuTheme";
 import { filterDishesByName } from "../lib/searchDishes";
 import { resolveRecentDishes, type RecentDish } from "../lib/recentDishes";
 
-export interface PublicMenuSettings {
-  tenant_id: string;
-  public_slug: string;
-  title: string;
-  description: string | null;
-  logo_url: string | null;
-  banner_url: string | null;
-  business_name: string;
-  phone: string | null;
-  address: string | null;
-  currency: string;
-}
-
-export interface PublicMenuItem {
-  id: string;
-  plato_id: number;
-  name: string;
-  description: string | null;
-  image_url: string | null;
-  price: number;
-  category: string;
-  sort_order: number;
-}
-
-export type CartLine = PublicMenuItem & { quantity: number; notes?: string };
+export type { PublicMenuSettings, PublicMenuItem, CartLine };
 
 export interface PublicMenuOrderScreenProps {
   settings: PublicMenuSettings;
@@ -50,8 +29,13 @@ export interface PublicMenuOrderScreenProps {
   items: PublicMenuItem[];
   cart: CartLine[];
   onAddItem: (item: PublicMenuItem) => void;
-  onAddItemWithDetails: (item: PublicMenuItem, quantity: number, note?: string) => void;
-  onUpdateQuantity: (platoId: number, quantity: number) => void;
+  onAddItemWithDetails: (
+    item: PublicMenuItem,
+    quantity: number,
+    note?: string,
+    opciones?: OptionSnapshot[],
+  ) => void;
+  onUpdateQuantity: (lineId: string, quantity: number) => void;
   onClearCart?: () => void;
   customerName: string;
   onCustomerNameChange: (val: string) => void;
@@ -164,18 +148,45 @@ export function PublicMenuOrderScreen({
     [recentDishes, items]
   );
 
-  // Map cart items by plato_id for quick quantity lookup
+  // Map cart items by plato_id for quick quantity lookup (sum across variants)
   const cartQuantities = useMemo(() => {
     const map = new Map<number, number>();
     for (const line of cart) {
-      map.set(line.plato_id, line.quantity);
+      map.set(line.plato_id, (map.get(line.plato_id) ?? 0) + line.quantity);
     }
     return map;
   }, [cart]);
 
-  const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const total = getCartTotal(cart);
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const isTableMode = mode.kind === "table";
+
+  const handleQuickAdd = (item: PublicMenuItem) => {
+    if ((item.modifier_groups?.length ?? 0) > 0) {
+      setSelectedDishForDetail(item);
+      return;
+    }
+    onAddItem(item);
+  };
+
+  const handleRowUpdateQuantity = (item: PublicMenuItem, nextTotalQty: number) => {
+    const currentTotal = cartQuantities.get(item.plato_id) ?? 0;
+    if (nextTotalQty > currentTotal) {
+      if ((item.modifier_groups?.length ?? 0) > 0) {
+        setSelectedDishForDetail(item);
+      } else {
+        onAddItem(item);
+      }
+      return;
+    }
+
+    const matchingLines = cart.filter((line) => line.plato_id === item.plato_id);
+    if (matchingLines.length === 1) {
+      onUpdateQuantity(matchingLines[0].lineId, Math.max(0, nextTotalQty));
+    } else if (matchingLines.length > 1) {
+      setIsCartOpen(true);
+    }
+  };
 
   // Automatically open cart drawer if an error or success occurs
   const handleOpenCart = () => setIsCartOpen(true);
@@ -187,7 +198,7 @@ export function PublicMenuOrderScreen({
     } else {
       // Fallback: update each item to 0
       for (const line of cart) {
-        onUpdateQuantity(line.plato_id, 0);
+        onUpdateQuantity(line.lineId, 0);
       }
     }
   };
@@ -247,7 +258,7 @@ export function PublicMenuOrderScreen({
                   now={now}
                   currency={settings.currency}
                   currencyFormatter={currencyFormatter}
-                  onRepeat={onAddItem}
+                  onRepeat={handleQuickAdd}
                   onSelect={setSelectedDishForDetail}
                 />
               )}
@@ -282,8 +293,8 @@ export function PublicMenuOrderScreen({
                             key={item.id}
                             item={item}
                             quantityInCart={cartQuantities.get(item.plato_id) ?? 0}
-                            onAdd={() => onAddItem(item)}
-                            onUpdateQuantity={(q) => onUpdateQuantity(item.plato_id, q)}
+                            onAdd={() => handleQuickAdd(item)}
+                            onUpdateQuantity={(q) => handleRowUpdateQuantity(item, q)}
                             onSelect={() => setSelectedDishForDetail(item)}
                             currency={settings.currency}
                             currencyFormatter={currencyFormatter}
@@ -366,13 +377,15 @@ export function PublicMenuOrderScreen({
 
         {/* Dish Detail Bottom Sheet */}
         <DishDetailSheet
-          key={selectedDishForDetail?.plato_id ?? "none"}
+          key={selectedDishForDetail ? selectedDishForDetail.plato_id : "none"}
           isOpen={Boolean(selectedDishForDetail)}
           item={selectedDishForDetail}
           onClose={() => setSelectedDishForDetail(null)}
           onAddWithDetails={onAddItemWithDetails}
           initialNotes={
-            cart.find((line) => line.plato_id === selectedDishForDetail?.plato_id)?.notes
+            (selectedDishForDetail?.modifier_groups?.length ?? 0) === 0
+              ? cart.find((line) => line.plato_id === selectedDishForDetail?.plato_id)?.notes
+              : ""
           }
           currency={settings.currency}
           currencyFormatter={currencyFormatter}

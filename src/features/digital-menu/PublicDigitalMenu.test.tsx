@@ -91,6 +91,7 @@ describe("buildCreateOrderRpcArgs", () => {
   const sampleCart = [
     {
       id: "it-1",
+      lineId: "101::::Sin cebolla",
       plato_id: 101,
       name: "Tacos",
       description: null,

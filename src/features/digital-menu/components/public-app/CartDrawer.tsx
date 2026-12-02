@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { X, Trash2, CheckCircle2, ArrowRight, Minus, Plus } from "lucide-react";
-import type { CartLine } from "../PublicMenuOrderScreen";
+import { formatOptionsSummary } from "../../../menu/lib/modifiers";
+import { getCartLineSubtotal, getCartLineUnitPrice } from "../../lib/cartOperations";
+import type { CartLine } from "../../lib/types";
 import { publicMenuTheme } from "./publicMenuTheme";
 import { DeliveryPicker } from "./DeliveryPicker";
 import { PartySizePicker } from "../public-home/PartySizePicker";
@@ -10,7 +12,7 @@ export interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   cart: CartLine[];
-  onUpdateQuantity: (platoId: number, quantity: number) => void;
+  onUpdateQuantity: (lineId: string, quantity: number) => void;
   onClearCart: () => void;
   currency: string;
   isTableMode: boolean;
@@ -234,9 +236,16 @@ export function CartDrawer({
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  {cart.map((line) => (
+                  {cart.map((line) => {
+                    const lineKey = line.lineId;
+                    const unitPrice = getCartLineUnitPrice(line);
+                    const lineSubtotal = getCartLineSubtotal(line);
+                    const optionsSummary = formatOptionsSummary(line.opciones);
+
+                    return (
                     <div
-                      key={line.plato_id}
+                      key={lineKey}
+                      data-testid={`cart-line-${lineKey}`}
                       className="rounded-[18px] border border-[#262626] bg-[#1a1a1a] p-3 space-y-2"
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -244,6 +253,14 @@ export function CartDrawer({
                           <p className={`text-xs font-bold text-[#fafafa] leading-tight ${publicMenuTheme.headingFontClass}`}>
                             {line.name}
                           </p>
+                          {optionsSummary && (
+                            <p
+                              data-testid={`cart-line-options-${line.plato_id}`}
+                              className="mt-0.5 text-[11px] text-[#ffb59c]/90 leading-snug"
+                            >
+                              {optionsSummary}
+                            </p>
+                          )}
                           {line.notes && (
                             <p
                               data-testid={`cart-line-note-${line.plato_id}`}
@@ -253,12 +270,14 @@ export function CartDrawer({
                             </p>
                           )}
                           <span className="text-[11px] font-semibold text-[#ff906d] tabular-nums">
-                            {currencyFormatter(line.price * line.quantity, currency)}
+                            {currencyFormatter(lineSubtotal, currency)}
+                            {(line.quantity > 1 || (line.opciones && line.opciones.length > 0)) &&
+                              ` · ${currencyFormatter(unitPrice, currency)} c/u`}
                           </span>
                         </div>
                         <button
                           type="button"
-                          onClick={() => onUpdateQuantity(line.plato_id, 0)}
+                          onClick={() => onUpdateQuantity(lineKey, 0)}
                           aria-label={`Quitar ${line.name}`}
                           className="text-[#adaaaa] hover:text-red-400 transition cursor-pointer p-1"
                         >
@@ -274,7 +293,7 @@ export function CartDrawer({
                         <div className="flex items-center gap-1.5 rounded-full bg-[#131313] border border-[#262626] p-0.5">
                           <button
                             type="button"
-                            onClick={() => onUpdateQuantity(line.plato_id, line.quantity - 1)}
+                            onClick={() => onUpdateQuantity(lineKey, line.quantity - 1)}
                             aria-label={`Disminuir ${line.name}`}
                             className="size-6 flex items-center justify-center rounded-full text-[#adaaaa] hover:text-[#fafafa] hover:bg-[#262626] transition cursor-pointer"
                           >
@@ -286,7 +305,7 @@ export function CartDrawer({
                           <button
                             type="button"
                             onClick={() =>
-                              onUpdateQuantity(line.plato_id, Math.min(99, line.quantity + 1))
+                              onUpdateQuantity(lineKey, Math.min(99, line.quantity + 1))
                             }
                             disabled={line.quantity >= 99}
                             aria-label={`Aumentar ${line.name}`}
@@ -297,7 +316,8 @@ export function CartDrawer({
                         </div>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 

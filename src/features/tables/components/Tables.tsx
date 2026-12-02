@@ -10,6 +10,7 @@ import { ServiceAlertsBellContainer } from "./ServiceAlertsBellContainer";
 import { readLocalMesasEstado, saveLocalMesaEstado, readLocalConsumos } from "../../../shared/lib/ordersLocal";
 import { useSucursal } from "../../../app/context/SucursalContext";
 import { buildMesaEstadoUpsertPayload, buildTablesForConfiguredCount } from "../lib/tableState";
+import { formatOptionsSummary, parseOptionSnapshot } from "../../menu/lib/modifiers";
 
 type Estado = MesaEstadoVisual;
 
@@ -57,6 +58,7 @@ interface ConsumoPanelRow {
   comanda_id: string | null;
   mesa_numero: number | null;
   sucursal_id?: string | null;
+  opciones?: unknown;
 }
 
 export function Tables() {
@@ -271,12 +273,23 @@ export function Tables() {
              <div className="flex-1 flex flex-col gap-4 min-h-0 bg-muted/20 rounded-2xl border border-black/5 dark:border-white/5 p-4 overflow-hidden">
                 <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Pedido en mesa</span>
                 <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-                   {historialConsumos.length === 0 ? <p className="text-center text-muted-foreground text-xs py-8">Mesa vacía.</p> : historialConsumos.map(row => (
+                   {historialConsumos.length === 0 ? <p className="text-center text-muted-foreground text-xs py-8">Mesa vacía.</p> : historialConsumos.map(row => {
+                      const optionsSummary = formatOptionsSummary(parseOptionSnapshot(row.opciones));
+                      return (
                       <div key={row.id} className="bg-card border border-black/5 dark:border-white/5 rounded-xl p-3 flex flex-col gap-2 shadow-sm">
-                         <div className="flex justify-between items-start gap-2"><span className="text-foreground font-bold text-[13px] leading-tight">{row.cantidad}× {row.nombre}</span><span className="text-primary font-bold text-[13px] tabular-nums">{RD(Number(row.subtotal))}</span></div>
+                         <div className="flex justify-between items-start gap-2">
+                           <div className="min-w-0">
+                             <span className="text-foreground font-bold text-[13px] leading-tight block">{row.cantidad}× {row.nombre}</span>
+                             {optionsSummary ? (
+                               <span className="text-muted-foreground text-[11px] leading-snug block mt-0.5">{optionsSummary}</span>
+                             ) : null}
+                           </div>
+                           <span className="text-primary font-bold text-[13px] tabular-nums shrink-0">{RD(Number(row.subtotal))}</span>
+                         </div>
                          <div className="flex gap-2"><span className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded-full ${row.tipo === 'cocina' ? 'bg-orange-500/10 text-orange-500' : 'bg-green-500/10 text-green-500'}`}>{row.tipo}</span><span className="text-[9px] font-bold uppercase text-muted-foreground/60">{etiquetaEstadoConsumo(row.estado)}</span></div>
                       </div>
-                   ))}
+                      );
+                   })}
                 </div>
                 {historialConsumos.length > 0 && (
                    <button onClick={() => navigate("/dashboard", { state: { selectMesaNumero: selectedMesa.numero } })} className="w-full bg-primary text-primary-foreground py-3 rounded-xl font-bold uppercase text-[11px] tracking-widest shadow-lg hover:opacity-90 transition-all border-none cursor-pointer">Cobrar en POS</button>

@@ -74,7 +74,7 @@ const sidebarSections: readonly SidebarSection[] = [
     items: [
       { label: "Venta", customIcon: "venta", path: "/dashboard" },
       { label: "Pedidos", customIcon: "pedidos", path: "/pedidos", feature: "digital_menu" },
-      { label: "Menú digital", customIcon: "menulinks", path: "/menu-links", feature: "digital_menu" },
+      { label: "Menú", customIcon: "menulinks", path: "/menu-links" },
       { label: "Camarera", customIcon: "camarera", path: "/camarera" },
       { label: "Mesas", customIcon: "mesas", path: "/tables" },
       { label: "Cocina", customIcon: "cocina", path: "/cocina" },
@@ -125,6 +125,7 @@ const routePrefetchers: Record<string, () => Promise<unknown>> = {
   "/cocina": () => import("../../features/cocina"),
   "/entregas": () => import("../../features/entregas"),
   "/camarera": () => import("../../features/camarera"),
+  "/menu-links": () => import("../../features/menu"),
   "/soporte": () => import("../../features/soporte"),
   "/ajustes": () => import("../../features/ajustes"),
   "/cuentas-cobrar": () => import("../../features/cuentas-cobrar"),

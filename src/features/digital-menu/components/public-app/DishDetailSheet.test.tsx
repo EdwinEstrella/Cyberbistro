@@ -398,5 +398,155 @@ describe("DishDetailSheet", () => {
       expect(onAddWithDetails).toHaveBeenCalledWith(sampleItem, 1, undefined);
       expect(onClose).toHaveBeenCalledTimes(1);
     });
+
+    it("renders modifier groups, disables Agregar until required groups are satisfied, updates price, and submits snapshot", () => {
+      const onAddWithDetails = vi.fn();
+      const onClose = vi.fn();
+      const dishWithModifiers: PublicMenuItem = {
+        ...sampleItem,
+        price: 150,
+        modifier_groups: [
+          {
+            id: "g-carne",
+            name: "Elige tu carne",
+            required: true,
+            minSelect: 1,
+            maxSelect: 1,
+            sortOrder: 0,
+            options: [
+              {
+                id: "o-pollo",
+                groupId: "g-carne",
+                name: "Pollo horneado",
+                extraPrice: 75,
+                maxQuantity: 1,
+                available: true,
+                sortOrder: 0,
+              },
+              {
+                id: "o-res",
+                groupId: "g-carne",
+                name: "Res guisada",
+                extraPrice: 0,
+                maxQuantity: 1,
+                available: false,
+                sortOrder: 1,
+              },
+            ],
+          },
+          {
+            id: "g-extras",
+            name: "Adicionales",
+            required: false,
+            minSelect: 0,
+            maxSelect: 5,
+            sortOrder: 1,
+            options: [
+              {
+                id: "o-aguacate",
+                groupId: "g-extras",
+                name: "Aguacate",
+                extraPrice: 40,
+                maxQuantity: 1,
+                available: true,
+                sortOrder: 0,
+              },
+            ],
+          },
+        ],
+      };
+
+      flushSync(() => {
+        root.render(
+          <DishDetailSheet
+            isOpen={true}
+            item={dishWithModifiers}
+            onClose={onClose}
+            onAddWithDetails={onAddWithDetails}
+            currency="DOP"
+            currencyFormatter={formatCurrency}
+          />
+        );
+      });
+
+      expect(container.textContent).toContain("Elige tu carne");
+      expect(container.textContent).toContain("Elige 1");
+      expect(container.textContent).toContain("Obligatorio");
+      expect(container.textContent).toContain("Adicionales");
+      expect(container.textContent).toContain("Hasta 5");
+      expect(container.textContent).toContain("Opcional");
+      expect(container.textContent).toContain("Agotado");
+
+      const agregarBtn = findElement(
+        container,
+        (el) => el.attributes["data-testid"] === "dish-detail-add-btn"
+      );
+      expect(agregarBtn?.attributes.disabled).toBeDefined();
+      expect(agregarBtn?.textContent).toContain("Elige: Elige tu carne");
+
+      const polloRadio = findElement(
+        container,
+        (el) => el.attributes.role === "radio" && el.textContent.includes("Pollo horneado")
+      );
+      expect(polloRadio).not.toBeNull();
+
+      flushSync(() => {
+        polloRadio!.dispatchEvent({ type: "click", bubbles: true });
+      });
+
+      expect(agregarBtn?.attributes.disabled).toBeUndefined();
+      expect(agregarBtn?.textContent).toContain("Agregar");
+      expect(agregarBtn?.textContent).toContain("DOP $225");
+
+      const aguacateCheckbox = findElement(
+        container,
+        (el) => el.attributes.role === "checkbox" && el.textContent.includes("Aguacate")
+      );
+      expect(aguacateCheckbox).not.toBeNull();
+
+      flushSync(() => {
+        aguacateCheckbox!.dispatchEvent({ type: "click", bubbles: true });
+      });
+
+      expect(agregarBtn?.textContent).toContain("DOP $265");
+
+      const incrementBtn = findElement(
+        container,
+        (el) => el.tagName === "BUTTON" && el.attributes["aria-label"] === "Agregar uno"
+      );
+      flushSync(() => {
+        incrementBtn!.dispatchEvent({ type: "click", bubbles: true });
+      });
+      expect(agregarBtn?.textContent).toContain("DOP $530");
+
+      flushSync(() => {
+        agregarBtn!.dispatchEvent({ type: "click", bubbles: true });
+      });
+
+      expect(onAddWithDetails).toHaveBeenCalledWith(
+        dishWithModifiers,
+        2,
+        undefined,
+        [
+          {
+            group_id: "g-carne",
+            group_name: "Elige tu carne",
+            option_id: "o-pollo",
+            option_name: "Pollo horneado",
+            extra_price: 75,
+            quantity: 1,
+          },
+          {
+            group_id: "g-extras",
+            group_name: "Adicionales",
+            option_id: "o-aguacate",
+            option_name: "Aguacate",
+            extra_price: 40,
+            quantity: 1,
+          },
+        ]
+      );
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, Minus } from "lucide-react";
-import type { PublicMenuItem } from "../PublicMenuOrderScreen";
+import { priceRangeForDish } from "../../../menu/lib/modifiers";
+import type { PublicMenuItem } from "../../lib/types";
 import { DishImage } from "../DishImage";
 import { getCategoryIcon } from "../../lib/categoryIcons";
 
@@ -24,8 +25,16 @@ export function DishRow({
   onSelect,
 }: DishRowProps) {
   const [feedback, setFeedback] = useState<string | null>(null);
+  const groups = item.modifier_groups ?? [];
+  const hasModifiers = groups.length > 0;
+  const priceRange = hasModifiers ? priceRangeForDish(item.price, groups) : null;
+  const displayPrice = priceRange ? priceRange.min : item.price;
 
   const handleAdd = () => {
+    if (hasModifiers && onSelect) {
+      onSelect(item);
+      return;
+    }
     onAdd();
     setFeedback("Agregado");
     setTimeout(() => setFeedback(null), 1500);
@@ -37,6 +46,10 @@ export function DishRow({
   };
 
   const handleIncrement = () => {
+    if (hasModifiers && onSelect) {
+      onSelect(item);
+      return;
+    }
     if (quantityInCart < 99) {
       onUpdateQuantity(quantityInCart + 1);
     }
@@ -88,8 +101,15 @@ export function DishRow({
           )}
           <div className="mt-1.5 flex items-center gap-2">
             <span className="text-[14px] font-bold text-[#ff906d] tabular-nums">
-              {currencyFormatter(item.price, currency)}
+              {priceRange && priceRange.max > priceRange.min
+                ? `Desde ${currencyFormatter(displayPrice, currency)}`
+                : currencyFormatter(displayPrice, currency)}
             </span>
+            {hasModifiers && (
+              <span className="text-[10px] font-semibold text-[#adaaaa] bg-[#1a1a1a] border border-[#262626] px-2 py-0.5 rounded-full">
+                Opciones
+              </span>
+            )}
             {feedback && (
               <span
                 role="status"

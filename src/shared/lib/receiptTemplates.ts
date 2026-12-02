@@ -4,6 +4,8 @@ import QRCode from "qrcode";
 import { isCreditNoteInvoice } from "./invoiceKind";
 import { isEcfRejectedStatus } from "./ecfRejection";
 import { formatPaymentMethodLabel } from "./paymentMethodLabel";
+import { parseConsumoOpciones } from "./consumoOpciones";
+import { parseOptionSnapshot } from "../../features/menu/lib/modifiers";
 
 export interface TenantReceiptInfo {
   nombre_negocio: string | null;
@@ -69,6 +71,7 @@ function thermalStyles(paperWidthMm: PaperWidthMm): string {
     .fdo-items-head th.r { text-align: right; }
     .fdo-items-head th.c { text-align: center; }
     .fdo-item-name { font-weight: 700; padding-top: 5px; font-size: 16px; }
+    .fdo-item-options { font-size: 12px; font-weight: 500; color: #444; padding: 1px 0 2px; }
     .fdo-item-sub td { font-size: 14px; padding: 2px 0 3px; font-weight: 600; }
     .fdo-pay-row td { font-size: 14px; padding: 3px 0; font-weight: 600; }
   `;
@@ -200,10 +203,66 @@ function rdFixed(n: number, tenant: TenantReceiptInfo): string {
   return `${currencySymbol(tenant)} ${Number(n).toFixed(2)}`;
 }
 
+function formatExtraPriceTag(extraPrice: number): string {
+  const safe = Number.isFinite(extraPrice) ? extraPrice : 0;
+  return Number.isInteger(safe) ? `(+${safe})` : `(+${safe.toFixed(2)})`;
+}
+
+function formatFacturaItemOptionsLine(item: {
+  descripcion?: string | null;
+  opciones?: unknown;
+}): string | null {
+  const parsedOptions = parseOptionSnapshot(item.opciones);
+  if (parsedOptions.length > 0) {
+    const parts = parsedOptions.map((opt) => {
+      const label = opt.quantity > 1 ? `${opt.quantity}x ${opt.option_name}` : opt.option_name;
+      return opt.extra_price > 0 ? `${label} ${formatExtraPriceTag(opt.extra_price)}` : label;
+    });
+    return `c/ ${parts.join(", ")}`;
+  }
+
+  const desc = typeof item.descripcion === "string" ? item.descripcion.trim() : "";
+  if (!desc) return null;
+  return /^c\//i.test(desc) ? desc : `c/ ${desc}`;
+}
+
+interface ParsedOrderSlipOption {
+  optionName: string;
+  quantity: number;
+  required: boolean;
+}
+
+function parseOrderSlipOptions(rawOpciones: unknown): ParsedOrderSlipOption[] {
+  const parsed = parseConsumoOpciones(rawOpciones);
+  if (!parsed || parsed.length === 0) return [];
+
+  const options: ParsedOrderSlipOption[] = [];
+  for (const entry of parsed) {
+    const optionName = typeof entry.option_name === "string" ? entry.option_name.trim() : "";
+    const quantity = Number(entry.quantity ?? 1);
+    if (!optionName || !Number.isInteger(quantity) || quantity <= 0) continue;
+    const required = entry.required === true || entry.obligatorio === true;
+    options.push({ optionName, quantity, required });
+  }
+
+  // Required-group choices first, preserving snapshot order within each tier.
+  return options.sort((a, b) => (a.required === b.required ? 0 : a.required ? -1 : 1));
+}
+
+export interface FacturaReceiptItem {
+  cantidad: number;
+  nombre: string;
+  categoria?: string;
+  precio_unitario?: number;
+  subtotal?: number;
+  descripcion?: string | null;
+  opciones?: unknown;
+}
+
 export async function buildFacturaReceiptHtml(
   tenant: TenantReceiptInfo,
   factura: {
-    items: Array<{ cantidad: number; nombre: string; categoria?: string; precio_unitario?: number; subtotal?: number }>;
+    items: Array<FacturaReceiptItem>;
     subtotal: number;
     itbis: number;
     total: number;
@@ -271,9 +330,14 @@ export async function buildFacturaReceiptHtml(
         categoria !== ""
           ? `<tr><td colspan="3" style="font-size:13px;font-weight:700;padding-top:5px;padding-bottom:0">${escapeHtml(categoria)}</td></tr>`
           : "";
+      const optionsLine = formatFacturaItemOptionsLine(item);
+      const optionsRow = optionsLine
+        ? `
+    <tr><td colspan="3" class="fdo-item-options" style="font-size:12px;font-weight:500;color:#444;padding:1px 0 2px">${escapeHtml(optionsLine)}</td></tr>`
+        : "";
       return `
     ${categoriaRow}
-    <tr><td colspan="3" class="fdo-item-name" style="padding-top:${categoria !== "" ? "1px" : "5px"}">${escapeHtml(item.nombre)}</td></tr>
+    <tr><td colspan="3" class="fdo-item-name" style="padding-top:${categoria !== "" ? "1px" : "5px"}">${escapeHtml(item.nombre)}</td></tr>${optionsRow}
     <tr class="fdo-item-sub">
       <td colspan="2">${precioStr} × ${qty}</td>
       <td style="text-align:right;font-weight:bold">${rdFixed(line, tenant)}</td>
@@ -464,8 +528,13 @@ async function buildCreditNoteReceiptHtml(
     .map((item) => {
       const pu = Number(item.precio_unitario ?? 0);
       const line = Number(item.subtotal ?? item.cantidad * pu);
+      const optionsLine = formatFacturaItemOptionsLine(item);
+      const optionsRow = optionsLine
+        ? `
+    <tr><td colspan="3" class="fdo-item-options" style="font-size:12px;font-weight:500;color:#444;padding:1px 0 2px">${escapeHtml(optionsLine)}</td></tr>`
+        : "";
       return `
-    <tr><td colspan="3" class="fdo-item-name">${escapeHtml(item.nombre)}</td></tr>
+    <tr><td colspan="3" class="fdo-item-name">${escapeHtml(item.nombre)}</td></tr>${optionsRow}
     <tr class="fdo-item-sub"><td colspan="2">${rdFixed(pu, tenant)} × ${item.cantidad}</td><td style="text-align:right;font-weight:bold">${rdFixed(line, tenant)}</td></tr>`;
     })
     .join("");
@@ -555,13 +624,22 @@ interface OrderSlipFormatOptions {
   footerText: string;
 }
 
+export interface OrderSlipItem {
+  nombre: string;
+  cantidad: number;
+  precio?: number;
+  categoria?: string;
+  notas?: string;
+  opciones?: unknown;
+}
+
 export interface DispatchSlipReceiptData {
   id?: string | null;
   numero_comanda?: number | null;
   numero_pedido?: number | string | null;
   mesa_numero: number | null;
   mesa_label?: string | null;
-  items: Array<{ nombre: string; cantidad: number; precio?: number; categoria?: string; notas?: string }>;
+  items: Array<OrderSlipItem>;
   notas?: string | null;
   created_at?: string | null;
 }
@@ -599,6 +677,14 @@ function buildOrderSlipBaseHtml(
         cat !== ""
           ? `<span style="font-size:14px">[${escapeHtml(cat)}]</span>`
           : `<span style="font-size:14px">—</span>`;
+      const optionLines = parseOrderSlipOptions(it.opciones)
+        .map((opt) => {
+          const optText = opt.quantity > 1 ? `${opt.quantity}x ${opt.optionName}` : opt.optionName;
+          return `<tr><td colspan="2" class="fdo-item-sub" style="padding:0 0 2px 10px;font-size:13px">&gt; ${escapeHtml(
+            optText
+          )}</td></tr>`;
+        })
+        .join("");
       const notasLine = (it.notas || "").trim()
         ? `<tr><td colspan="2" class="fdo-item-sub" style="padding-top:0;padding-bottom:6px;font-size:13px">↳ ${escapeHtml(
             (it.notas || "").trim()
@@ -609,7 +695,7 @@ function buildOrderSlipBaseHtml(
     <tr class="fdo-item-sub">
       <td>${catCell}</td>
       <td style="text-align:right;font-weight:bold;font-size:17px">${it.cantidad}×</td>
-    </tr>${notasLine}`;
+    </tr>${optionLines}${notasLine}`;
     })
     .join("");
 
@@ -647,7 +733,7 @@ export function buildComandaReceiptHtml(
     id: string;
     numero_comanda?: number | null;
     mesa_numero: number | null;
-    items: Array<{ nombre: string; cantidad: number; precio?: number; categoria?: string; notas?: string }>;
+    items: Array<OrderSlipItem>;
     notas?: string | null;
     created_at?: string | null;
   },
