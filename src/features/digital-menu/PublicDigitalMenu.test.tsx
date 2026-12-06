@@ -5,6 +5,7 @@ import {
   buildCreateOrderRpcArgs,
   PublicDigitalMenu,
 } from "./PublicDigitalMenu";
+import { publicMenuTheme } from "./components/public-app/publicMenuTheme";
 import type { PublicMenuMode } from "./lib/publicMenuMode";
 import { supabase } from "../../shared/lib/supabase";
 
@@ -188,5 +189,32 @@ describe("PublicDigitalMenu container rendering", () => {
     vi.mocked(supabase.rpc).mockReturnValue(new Promise(() => {}) as any);
     const html = renderToStaticMarkup(<PublicDigitalMenu />);
     expect(html.toLowerCase()).not.toContain("pagar");
+  });
+
+  it("renders canvas as an independent fixed-height scroll container", () => {
+    vi.mocked(supabase.rpc).mockReturnValue(new Promise(() => {}) as any);
+    const html = renderToStaticMarkup(<PublicDigitalMenu />);
+    const rootClasses = html.match(/^<div class="([^"]+)"/)?.[1] ?? "";
+    expect(rootClasses).toContain("h-dvh");
+    expect(rootClasses).toContain("overflow-y-auto");
+    expect(rootClasses).toContain("overscroll-y-contain");
+    expect(rootClasses).not.toContain("min-h-dvh");
+  });
+});
+
+describe("publicMenuTheme scroll container", () => {
+  it("configures canvas as a scroll container and columns with overflow-x-clip for sticky children", () => {
+    expect(publicMenuTheme.canvas).toContain("h-dvh");
+    expect(publicMenuTheme.canvas).toContain("overflow-y-auto");
+    expect(publicMenuTheme.canvas).toContain("overscroll-y-contain");
+    // Sticky descendants must not be clamped to the viewport height by flex stretch
+    expect(publicMenuTheme.canvas).toContain("items-start");
+    expect(publicMenuTheme.canvas).not.toContain("min-h-dvh");
+
+    expect(publicMenuTheme.deviceColumn).toContain("overflow-x-clip");
+    expect(publicMenuTheme.deviceColumn).not.toContain("overflow-x-hidden");
+
+    expect(publicMenuTheme.orderColumn).toContain("overflow-x-clip");
+    expect(publicMenuTheme.orderColumn).not.toContain("overflow-x-hidden");
   });
 });
