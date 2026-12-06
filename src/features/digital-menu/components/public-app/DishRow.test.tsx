@@ -278,4 +278,54 @@ describe("DishRow", () => {
       cleanup();
     });
   });
+
+  it("renders 'Desde {min}' when modifiers create a price range", () => {
+    const itemWithRange: PublicMenuItem = {
+      ...sampleItem,
+      price: 0,
+      modifier_groups: [
+        {
+          id: "g-size",
+          name: "Tamaño",
+          required: true,
+          minSelect: 1,
+          maxSelect: 1,
+          sortOrder: 0,
+          options: [
+            {
+              id: "o-peq",
+              groupId: "g-size",
+              name: "Pequeño",
+              extraPrice: 120,
+              maxQuantity: 1,
+              available: true,
+              sortOrder: 0,
+            },
+            {
+              id: "o-gde",
+              groupId: "g-size",
+              name: "Grande",
+              extraPrice: 200,
+              maxQuantity: 1,
+              available: true,
+              sortOrder: 1,
+            },
+          ],
+        },
+      ],
+    };
+
+    const html = renderToStaticMarkup(
+      <DishRow
+        item={itemWithRange}
+        quantityInCart={0}
+        onAdd={vi.fn()}
+        onUpdateQuantity={vi.fn()}
+        currency="DOP"
+        currencyFormatter={formatCurrency}
+      />
+    );
+
+    expect(html).toContain("Desde DOP $120");
+  });
 });
