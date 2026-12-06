@@ -53,15 +53,15 @@ export const publicMenuTheme = {
 
   // Screen and canvas wrapper
   canvas:
-    "min-h-dvh w-full bg-[#0a0a0a] text-[#fafafa] antialiased flex justify-center [font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe_UI',sans-serif]",
+    "h-dvh overflow-y-auto overscroll-y-contain w-full bg-[#0a0a0a] text-[#fafafa] antialiased flex items-start justify-center [font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe_UI',sans-serif]",
 
   // Single phone-style device column (max 480px)
   deviceColumn:
-    "relative w-full max-w-[480px] min-h-dvh bg-[#0e0e0e] sm:border-x sm:border-[#262626] shadow-2xl flex flex-col overflow-x-hidden [font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe_UI',sans-serif]",
+    "relative w-full max-w-[480px] min-h-dvh bg-[#0e0e0e] sm:border-x sm:border-[#262626] shadow-2xl flex flex-col overflow-x-clip [font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe_UI',sans-serif]",
 
   // Same column on phones; from lg it fills the space next to the docked cart instead of staying 480px wide.
   orderColumn:
-    "relative w-full max-w-[480px] min-h-dvh bg-[#0e0e0e] sm:border-x sm:border-[#262626] shadow-2xl flex flex-col overflow-x-hidden lg:max-w-none lg:flex-1 lg:min-w-0 lg:border-x-0 lg:shadow-none [font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe_UI',sans-serif]",
+    "relative w-full max-w-[480px] min-h-dvh bg-[#0e0e0e] sm:border-x sm:border-[#262626] shadow-2xl flex flex-col overflow-x-clip lg:max-w-none lg:flex-1 lg:min-w-0 lg:border-x-0 lg:shadow-none [font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe_UI',sans-serif]",
 
   // Scroll padding for bottom tab bar and floating cart summary bar with safe area
   scrollPaddingCart: "pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))]",

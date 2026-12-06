@@ -30,6 +30,8 @@ import type {
   LinkMenuPayload,
 } from "./lib/types";
 
+const LINK_MENU_VIEWPORT = "h-dvh overflow-y-auto overscroll-y-contain";
+
 const formatCurrency = (value: number, code: string = "DOP") =>
   new Intl.NumberFormat("es-DO", {
     style: "currency",
@@ -380,7 +382,7 @@ export function LinkDigitalMenu() {
   // 1. Loading state
   if ((loading && isOpen === null) && !menu && !networkError) {
     return (
-      <div className="min-h-screen bg-[#15100c] text-[#fff7ed] grid place-items-center p-6 text-center">
+      <div className={`${LINK_MENU_VIEWPORT} bg-[#15100c] text-[#fff7ed] grid place-items-center p-6 text-center`}>
         <div className="space-y-4">
           <div className="size-10 border-4 border-orange-400 border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-sm font-semibold text-orange-100/70">Cargando menú...</p>
@@ -404,7 +406,7 @@ export function LinkDigitalMenu() {
   // 2. Network error state
   if (networkError) {
     return (
-      <div className="min-h-screen bg-[#15100c] text-[#fff7ed] grid place-items-center p-6 text-center">
+      <div className={`${LINK_MENU_VIEWPORT} bg-[#15100c] text-[#fff7ed] grid place-items-center p-6 text-center`}>
         <div className="max-w-md w-full rounded-[28px] border border-white/10 bg-white/5 p-8 shadow-2xl">
           <p className="text-4xl mb-4">📡</p>
           <h1 className="text-2xl font-black mb-3">Sin conexión</h1>
@@ -427,7 +429,7 @@ export function LinkDigitalMenu() {
   if (!menu || !menu.available) {
     const restaurantTitle = menu?.restaurant?.title || "Menú";
     return (
-      <div className="min-h-screen bg-[#15100c] text-[#fff7ed] grid place-items-center p-6 text-center">
+      <div className={`${LINK_MENU_VIEWPORT} bg-[#15100c] text-[#fff7ed] grid place-items-center p-6 text-center`}>
         <div className="max-w-md w-full rounded-[28px] border border-white/10 bg-white/5 p-8 shadow-2xl">
           {menu?.restaurant?.logo_url && (
             <img
@@ -451,7 +453,7 @@ export function LinkDigitalMenu() {
   // 4. Success screen
   if (successOrder) {
     return (
-      <div className="min-h-screen bg-[#15100c] text-[#fff7ed] grid place-items-center p-6 text-center">
+      <div className={`${LINK_MENU_VIEWPORT} bg-[#15100c] text-[#fff7ed] grid place-items-center p-6 text-center`}>
         <div className="max-w-md w-full rounded-[32px] border border-emerald-400/20 bg-emerald-950/20 p-8 shadow-2xl backdrop-blur">
           <div className="size-16 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-3xl mx-auto mb-4">
             ✓
@@ -486,7 +488,7 @@ export function LinkDigitalMenu() {
 
   // Render main menu & cart
   return (
-    <div className="min-h-screen bg-[#15100c] text-[#fff7ed]">
+    <div className={`${LINK_MENU_VIEWPORT} bg-[#15100c] text-[#fff7ed]`}>
       {/* Header */}
       <header className="relative overflow-hidden px-4 py-8 sm:px-8">
         <div
