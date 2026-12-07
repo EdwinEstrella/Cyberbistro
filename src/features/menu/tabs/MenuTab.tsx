@@ -83,6 +83,7 @@ export interface MenuTabProps {
   publicMenuUrl?: string;
   modifierCatalog?: ModifierCatalog;
   modifierSaving?: boolean;
+  modifierError?: string;
   onLinkGroup?: (platoId: number, groupId: string) => Promise<boolean>;
   onUnlinkGroup?: (linkId: string) => Promise<boolean>;
   onReorderGroup?: (
@@ -133,6 +134,7 @@ export function MenuTab({
   publicMenuUrl = "",
   modifierCatalog = EMPTY_MODIFIER_CATALOG,
   modifierSaving = false,
+  modifierError = "",
   onLinkGroup,
   onUnlinkGroup,
   onReorderGroup,
@@ -408,6 +410,7 @@ export function MenuTab({
               canUseModifiers={canUseModifiers}
               modifierCatalog={modifierCatalog}
               modifierSaving={modifierSaving}
+              modifierError={modifierError}
               onLinkGroup={onLinkGroup}
               onUnlinkGroup={onUnlinkGroup}
               onReorderGroup={onReorderGroup}

@@ -14,6 +14,8 @@ export interface DishOptionsPanelProps {
   canUseModifiers: boolean;
   modifierCatalog: ModifierCatalog;
   saving?: boolean;
+  /** Last failed link/unlink/reorder, shown here so a failed click is never silent. */
+  errorMessage?: string;
   initialPickerOpen?: boolean;
   onLinkGroup?: (platoId: number, groupId: string) => Promise<boolean>;
   onUnlinkGroup?: (linkId: string) => Promise<boolean>;
@@ -32,6 +34,7 @@ export function DishOptionsPanel({
   canUseModifiers,
   modifierCatalog,
   saving = false,
+  errorMessage = "",
   initialPickerOpen = false,
   onLinkGroup,
   onUnlinkGroup,
@@ -74,6 +77,14 @@ export function DishOptionsPanel({
 
   return (
     <div className="flex flex-col gap-3">
+      {errorMessage && (
+        <div
+          role="alert"
+          className="rounded-[10px] border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+        >
+          {errorMessage}
+        </div>
+      )}
       {linkedEntries.length === 0 ? (
         <div className="rounded-[12px] border border-dashed border-border bg-background/40 p-5 text-center text-xs text-muted-foreground">
           Este plato aún no tiene grupos de opciones vinculados.
