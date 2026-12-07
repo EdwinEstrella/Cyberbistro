@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { getUpdateModalContent } from "./updateModalContent";
+import { getMandatoryNoticeText, getUpdateModalContent } from "./updateModalContent";
 
 const base = { remoteVersion: "12.1.60", downloadPercent: null, errorDetail: "" };
 
 describe("getUpdateModalContent", () => {
+  it("mandatory ready: install is the only way forward", () => {
+    const c = getUpdateModalContent({ ...base, phase: "ready", updateKind: "desktop", mandatory: true });
+    expect(c).toMatchObject({
+      title: "Actualización obligatoria",
+      version: "v12.1.60",
+      primaryLabel: "Actualizar ahora",
+      primaryAction: "install",
+      secondaryLabel: null,
+    });
+    expect(c?.message.length).toBeLessThanOrEqual(80);
+  });
+
   it("desktop ready: one big install action, short copy", () => {
     const c = getUpdateModalContent({ ...base, phase: "ready", updateKind: "desktop" });
     expect(c).toMatchObject({
@@ -47,5 +59,21 @@ describe("getUpdateModalContent", () => {
 
   it.each(["idle", "unsupported", "checking"] as const)("renders nothing on %s", (phase) => {
     expect(getUpdateModalContent({ ...base, phase, updateKind: "desktop" })).toBeNull();
+  });
+});
+
+describe("getMandatoryNoticeText", () => {
+  it("shows the download progress while the required update downloads", () => {
+    expect(getMandatoryNoticeText({ phase: "downloading", downloadPercent: 44.6 })).toBe(
+      "Actualización obligatoria: descargando… 45%. Puedes seguir trabajando."
+    );
+  });
+
+  it("says it will download as soon as there is internet otherwise", () => {
+    for (const phase of ["idle", "checking", "available", "error"] as const) {
+      expect(getMandatoryNoticeText({ phase, downloadPercent: null })).toBe(
+        "Actualización obligatoria pendiente. Se descarga sola cuando haya internet."
+      );
+    }
   });
 });

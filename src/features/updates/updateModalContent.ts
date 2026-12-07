@@ -11,7 +11,8 @@ export type UpdateModalContent = {
   primaryLabel: string;
   /** null = primary button disabled (download in progress). */
   primaryAction: UpdateModalAction | null;
-  secondaryLabel: string;
+  /** null = no dismiss button (mandatory update). */
+  secondaryLabel: string | null;
   /** 0-100 while downloading, otherwise null. */
   progress: number | null;
 };
@@ -22,11 +23,24 @@ export function getUpdateModalContent(input: {
   remoteVersion: string | null;
   downloadPercent: number | null;
   errorDetail: string;
+  /** Below the cloud minimum version: installing is the only way forward. */
+  mandatory?: boolean;
 }): UpdateModalContent | null {
   const version = input.remoteVersion ? `v${input.remoteVersion}` : "";
 
   switch (input.phase) {
     case "ready":
+      if (input.mandatory) {
+        return {
+          title: "Actualización obligatoria",
+          version,
+          message: "Esta versión ya no es compatible. La app se reinicia sola en menos de un minuto.",
+          primaryLabel: "Actualizar ahora",
+          primaryAction: "install",
+          secondaryLabel: null,
+          progress: null,
+        };
+      }
       return {
         title: "¡Nueva versión lista!",
         version,
@@ -76,4 +90,13 @@ export function getUpdateModalContent(input: {
     default:
       return null;
   }
+}
+
+/** One line for the fixed notice shown while a mandatory update has not downloaded yet. */
+export function getMandatoryNoticeText(input: { phase: AppUpdatePhase; downloadPercent: number | null }): string {
+  if (input.phase === "downloading") {
+    const progress = Math.round(Math.max(0, Math.min(100, Number(input.downloadPercent) || 0)));
+    return `Actualización obligatoria: descargando… ${progress}%. Puedes seguir trabajando.`;
+  }
+  return "Actualización obligatoria pendiente. Se descarga sola cuando haya internet.";
 }

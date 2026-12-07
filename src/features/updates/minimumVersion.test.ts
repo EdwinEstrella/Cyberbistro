@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { compareVersions, isBelowMinimum, resolveMandatoryUpdate } from "./minimumVersion";
+import {
+  MANDATORY_RECHECK_MS,
+  compareVersions,
+  isBelowMinimum,
+  mandatoryRecheckDelay,
+  resolveMandatoryUpdate,
+  shouldRequestMandatoryCheck,
+} from "./minimumVersion";
 
 describe("compareVersions", () => {
   it("compares numerically, not as text", () => {
@@ -51,5 +58,24 @@ describe("resolveMandatoryUpdate", () => {
 
   it("is none where the app cannot self-update (web, dev)", () => {
     expect(resolveMandatoryUpdate({ belowMinimum: true, phase: "unsupported" })).toBe("none");
+  });
+});
+
+describe("mandatory update checks", () => {
+  it("asks the updater to check only while pending and the updater is idle or failed", () => {
+    expect(shouldRequestMandatoryCheck({ mandatoryUpdate: "pending", phase: "idle" })).toBe(true);
+    expect(shouldRequestMandatoryCheck({ mandatoryUpdate: "pending", phase: "error" })).toBe(true);
+    for (const phase of ["checking", "available", "downloading", "ready"] as const) {
+      expect(shouldRequestMandatoryCheck({ mandatoryUpdate: "pending", phase })).toBe(false);
+    }
+    expect(shouldRequestMandatoryCheck({ mandatoryUpdate: "none", phase: "idle" })).toBe(false);
+    expect(shouldRequestMandatoryCheck({ mandatoryUpdate: "blocking", phase: "ready" })).toBe(false);
+  });
+
+  it("checks at once the first time, then at most every recheck interval", () => {
+    const now = 1_000_000_000;
+    expect(mandatoryRecheckDelay(0, now)).toBe(0);
+    expect(mandatoryRecheckDelay(now - 60_000, now)).toBe(MANDATORY_RECHECK_MS - 60_000);
+    expect(mandatoryRecheckDelay(now - MANDATORY_RECHECK_MS - 1, now)).toBe(0);
   });
 });

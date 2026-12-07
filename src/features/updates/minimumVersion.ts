@@ -41,3 +41,19 @@ export function resolveMandatoryUpdate(input: {
   if (!input.belowMinimum || input.phase === "unsupported") return "none";
   return input.phase === "ready" ? "blocking" : "pending";
 }
+
+/** Below the minimum, the app asks the updater to check this often instead of every 2 hours. */
+export const MANDATORY_RECHECK_MS = 10 * 60 * 1000;
+
+/** Ask for a check only when nothing is in flight: idle, or the last attempt failed. */
+export function shouldRequestMandatoryCheck(input: {
+  mandatoryUpdate: MandatoryUpdateState;
+  phase: AppUpdatePhase;
+}): boolean {
+  return input.mandatoryUpdate === "pending" && (input.phase === "idle" || input.phase === "error");
+}
+
+/** Milliseconds until the next allowed check; 0 = check now. */
+export function mandatoryRecheckDelay(lastCheckAt: number, now: number): number {
+  return Math.max(0, lastCheckAt + MANDATORY_RECHECK_MS - now);
+}
