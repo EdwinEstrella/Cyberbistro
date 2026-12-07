@@ -47,6 +47,23 @@ function figmaAssetResolver() {
   }
 }
 
+// Unique per build: the web app compares it with the deployed version.json to detect a new deploy.
+const APP_BUILD_ID = `${pkg.version}-${Date.now().toString(36)}`
+
+function emitVersionManifest() {
+  return {
+    name: 'emit-version-manifest',
+    apply: 'build' as const,
+    generateBundle(this: { emitFile: (file: { type: 'asset'; fileName: string; source: string }) => void }) {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({ version: pkg.version, buildId: APP_BUILD_ID }),
+      })
+    },
+  }
+}
+
 function copyPreload() {
   const src = path.resolve(__dirname, 'electron/preload.cjs')
   const dest = path.resolve(__dirname, 'dist-electron/preload.cjs')
@@ -80,6 +97,7 @@ export default defineConfig(async ({ mode }) => {
   plugins: [
     figmaAssetResolver(),
     copyPreload(),
+    emitVersionManifest(),
     react(),
     tailwindcss(),
     ...(await electron({
@@ -129,6 +147,7 @@ export default defineConfig(async ({ mode }) => {
   },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_BUILD_ID__: JSON.stringify(APP_BUILD_ID),
     'process.env.SUPABASE_URL': JSON.stringify(supabaseUrl),
     'process.env.SUPABASE_PUBLISHABLE_KEY': JSON.stringify(supabasePublishableKey),
   },

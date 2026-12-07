@@ -1,6 +1,8 @@
 // Script-type file (no import/export) so wildcard module declarations are global
 
 declare const __APP_VERSION__: string;
+/** Unique id of this build; matches `buildId` in the deployed version.json. */
+declare const __APP_BUILD_ID__: string;
 
 interface ImportMetaEnv {
   readonly DEV: boolean;

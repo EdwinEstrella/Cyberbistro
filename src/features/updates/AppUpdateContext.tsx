@@ -11,6 +11,8 @@ import {
 import { toast } from "sonner";
 import type { UpdateInfoPayload, UpdateStatePayload } from "@/shared/types/electron";
 import { decideBellAction } from "./bellAction";
+import { WEB_VERSION_POLL_MS, shouldAutoOpenUpdateModal, snoozeUntil } from "./updateModalPolicy";
+import { watchWebVersion } from "./webVersionWatcher";
 
 export type AppUpdatePhase =
   | "idle"
@@ -21,8 +23,12 @@ export type AppUpdatePhase =
   | "ready"
   | "error";
 
+/** desktop: electron-updater installs a new release. web: a new deploy is applied by reloading. */
+export type AppUpdateKind = "desktop" | "web";
+
 type AppUpdateContextValue = {
   phase: AppUpdatePhase;
+  updateKind: AppUpdateKind;
   remoteVersion: string | null;
   downloadPercent: number | null;
   errorDetail: string;
@@ -49,6 +55,9 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
   const [downloadPercent, setDownloadPercent] = useState<number | null>(null);
   const [errorDetail, setErrorDetail] = useState("");
   const [isUpdateCardVisible, setIsUpdateCardVisible] = useState(false);
+  const [updateKind, setUpdateKind] = useState<AppUpdateKind>("desktop");
+  /** "Más tarde" on a ready update: the popup stays closed until this time, then reopens. */
+  const [snoozedUntil, setSnoozedUntil] = useState<number | null>(null);
   /** True while a check started from the bell is pending, so its result gets a toast. */
   const manualCheckRef = useRef(false);
 
@@ -67,8 +76,12 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
   );
 
   const installUpdate = useCallback(() => {
+    if (updateKind === "web") {
+      window.location.reload();
+      return;
+    }
     window.electronAPI?.installUpdate?.();
-  }, []);
+  }, [updateKind]);
 
   const downloadUpdate = useCallback(() => {
     const api = window.electronAPI;
@@ -115,7 +128,46 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
 
   const closeUpdateCard = useCallback(() => {
     setIsUpdateCardVisible(false);
-  }, []);
+    if (phase === "ready") setSnoozedUntil(snoozeUntil(Date.now()));
+  }, [phase]);
+
+  // Open the popup by itself when an update is ready, and again when a "later" snooze runs out.
+  useEffect(() => {
+    if (phase !== "ready") return;
+    const now = Date.now();
+    if (shouldAutoOpenUpdateModal({ phase, snoozedUntil, now })) {
+      setIsUpdateCardVisible(true);
+      return;
+    }
+    const timer = setTimeout(() => setSnoozedUntil(null), (snoozedUntil ?? now) - now);
+    return () => clearTimeout(timer);
+  }, [phase, snoozedUntil]);
+
+  // Web build: no electron-updater, so watch the deployed version.json for a new deploy.
+  useEffect(() => {
+    if (window.electronAPI?.onUpdateEvents) return;
+    const currentBuildId = typeof __APP_BUILD_ID__ === "string" ? __APP_BUILD_ID__ : "";
+    if (!import.meta.env.PROD || !currentBuildId) return;
+
+    const watcher = watchWebVersion({
+      currentBuildId,
+      baseUrl: document.baseURI,
+      intervalMs: WEB_VERSION_POLL_MS,
+      fetchImpl: (input, init) => fetch(input, init),
+      onNewVersion: (manifest) => {
+        setUpdateKind("web");
+        setPhaseState("ready", { version: manifest.version, percent: 100 });
+      },
+    });
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void watcher.check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      watcher();
+    };
+  }, [setPhaseState]);
 
   const hydrateFromState = useCallback(
     (state: UpdateStatePayload | null | undefined) => {
@@ -187,7 +239,6 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
           version: info?.version ?? remoteVersion,
           percent: 100,
         });
-        setIsUpdateCardVisible(true);
       },
       onUpdateError: (payload) => {
         const detail =
@@ -216,6 +267,7 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       phase,
+      updateKind,
       remoteVersion,
       downloadPercent,
       errorDetail,
@@ -230,6 +282,7 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
     }),
     [
       phase,
+      updateKind,
       remoteVersion,
       downloadPercent,
       errorDetail,
