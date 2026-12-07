@@ -321,6 +321,10 @@ BEGIN
   INSERT INTO public.sucursales (id, tenant_id, cantidad_mesas)
   VALUES (v_sucursal_id, v_tenant_id, 5);
 
+  -- Digital orders are only accepted while an operational cycle is open
+  INSERT INTO public.cierres_operativos (tenant_id, sucursal_id, opened_at, closed_at)
+  VALUES (v_tenant_id, v_sucursal_id, now(), NULL);
+
   INSERT INTO public.digital_menu_settings (tenant_id, sucursal_id, public_slug, enabled)
   VALUES (v_tenant_id, v_sucursal_id, v_slug, true);
 
@@ -450,6 +454,10 @@ BEGIN
 
   INSERT INTO public.sucursales (id, tenant_id, cantidad_mesas)
   VALUES (v_sucursal_id, v_tenant_id, 5);
+
+  -- Digital orders are only accepted while an operational cycle is open
+  INSERT INTO public.cierres_operativos (tenant_id, sucursal_id, opened_at, closed_at)
+  VALUES (v_tenant_id, v_sucursal_id, now(), NULL);
 
   INSERT INTO public.menus (id, tenant_id, sucursal_id, name, schedule_mode)
   VALUES (v_menu_id, v_tenant_id, v_sucursal_id, 'Menu Diario', 'recurring');

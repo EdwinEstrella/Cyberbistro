@@ -116,7 +116,8 @@ test("menu modifier groups: create, link to dish, pick in POS, and clean up", as
     expect(Number.isFinite(basePrice)).toBe(true);
 
     // 3. Open Opciones tab and create group "Elige tu carne" (required, Pollo +0, Res +75)
-    await page.getByRole("tab", { name: "Opciones" }).click();
+    // The dish editor also exposes an "Opciones" tab, so target the workspace tab by id.
+    await page.locator("#menu-tab-opciones").click();
     await page.getByRole("button", { name: "+ Grupo" }).click();
     createdGroup = true;
 
@@ -201,7 +202,7 @@ test("menu modifier groups: create, link to dish, pick in POS, and clean up", as
     if (createdGroup) {
       try {
         await page.getByRole("button", { name: "Menú", exact: true }).click();
-        await page.getByRole("tab", { name: "Opciones" }).click();
+        await page.locator("#menu-tab-opciones").click();
         const groupBtn = page
           .locator('section[aria-label="Grupos"] button', { hasText: GROUP_NAME })
           .first();

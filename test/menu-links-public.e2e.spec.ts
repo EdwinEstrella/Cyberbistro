@@ -188,8 +188,8 @@ test.describe("Public digital menu by link (E2E network-mocked)", () => {
       await modal.getByRole("button", { name: "Agregar al pedido" }).click();
       await expect(modal).not.toBeVisible();
 
-      // Open "Agregar extras" from cart line (accessible label: "Modificar extras para Pollo al Horno")
-      const extrasButton = page.getByRole("button", { name: /Modificar extras para/i });
+      // Open "Agregar extras" from cart line (accessible label: "Modificar opciones para Pollo al Horno")
+      const extrasButton = page.getByRole("button", { name: /Modificar opciones para/i });
       await expect(extrasButton).toHaveText("Agregar extras");
       await extrasButton.click();
       await expect(modal).toBeVisible();
@@ -538,28 +538,30 @@ test.describe("Public digital menu by link (E2E network-mocked)", () => {
 
       await navigateToPublicMenu(page, "bistro-publico-hoy");
 
-      // Verify the title appears on the order type screen
+      // The public menu opens directly on the catalog (no landing screen)
       await expect(page.getByText("Bistro Público Central")).toBeVisible({ timeout: 15_000 });
 
-      // Select "Pido para llevar / afuera" to view the catalog directly
-      await page.getByRole("button", { name: /Pido para llevar/i }).click();
-
       // Verify the calendar items returned by get_public_digital_menu are rendered
-      await expect(page.getByText("Sancocho Especial del Día")).toBeVisible();
-      await expect(page.getByText("Jugo Natural de Chinola")).toBeVisible();
-      await expect(page.getByText("Platos Fuertes")).toBeVisible();
-      await expect(page.getByText("Bebidas")).toBeVisible();
+      const sancochoRow = page.getByTestId("dish-row-301");
+      const juiceRow = page.getByTestId("dish-row-302");
+      await expect(sancochoRow).toContainText("Sancocho Especial del Día");
+      await expect(juiceRow).toContainText("Jugo Natural de Chinola");
+
+      // Verify the categories are listed
+      await expect(page.getByText("Platos Fuertes").first()).toBeVisible();
+      await expect(page.getByText("Bebidas").first()).toBeVisible();
 
       // Verify price formatting
-      await expect(page.getByText(/450/)).toBeVisible();
-      await expect(page.getByText(/120/)).toBeVisible();
+      await expect(sancochoRow).toContainText(/450/);
+      await expect(juiceRow).toContainText(/120/);
 
       // Add calendar item to cart
-      await page.locator("article").filter({ hasText: "Sancocho Especial del Día" }).getByRole("button", { name: "Agregar" }).click();
+      await sancochoRow.getByRole("button", { name: "Agregar Sancocho Especial del Día" }).click();
 
-      // Verify item and total in cart
-      await expect(page.locator("aside").getByText("Sancocho Especial del Día")).toBeVisible();
-      const totalContainer = page.locator("aside").getByText(/Total/i).locator("..");
+      // The cart is docked beside the catalog at desktop width: verify item and total
+      const cartPanel = page.getByTestId("cart-drawer-panel");
+      await expect(cartPanel.getByText("Sancocho Especial del Día")).toBeVisible();
+      const totalContainer = cartPanel.getByText("Total", { exact: true }).locator("..");
       await expect(totalContainer).toContainText("450");
     } finally {
       await closeApp(app, userDataDirectory);
