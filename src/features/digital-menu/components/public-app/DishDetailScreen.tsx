@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Minus, Plus } from "lucide-react";
 import type { OptionSnapshot } from "../../../menu/lib/modifiers";
 import {
@@ -13,6 +13,11 @@ import {
 } from "../../../pos/lib/modifierPickerState";
 import type { PublicMenuItem } from "../../lib/types";
 import { formatDishPriceLabel } from "../../lib/formatDishPriceLabel";
+import {
+  initialOpenGroupId,
+  nextOpenGroupIdAfterPick,
+  toggleOpenGroupId,
+} from "../../lib/modifierAccordion";
 import { DishImage } from "../DishImage";
 import { ModifierGroupSections } from "../ModifierGroupSections";
 import { getCategoryIcon } from "../../lib/categoryIcons";
@@ -60,6 +65,22 @@ export function DishDetailScreen({
     () => deriveModifierPickerState(pickerState),
     [pickerState],
   );
+
+  const [openGroupId, setOpenGroupId] = useState<string | null>(() =>
+    initialOpenGroupId(pickerState.groups, deriveModifierPickerState(pickerState).groupStatuses),
+  );
+  const headerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const pendingScrollGroupIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const targetId = pendingScrollGroupIdRef.current;
+    if (!targetId) return;
+    pendingScrollGroupIdRef.current = null;
+    const el = headerRefs.current[targetId];
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+  }, [openGroupId]);
 
   const backButtonRef = useRef<HTMLButtonElement | null>(null);
   const activeOpen = isOpen && Boolean(item);
@@ -178,14 +199,33 @@ export function DishDetailScreen({
             {hasModifiers && (
               <ModifierGroupSections
                 variant="public"
+                collapsible
+                openGroupId={openGroupId}
+                onToggleGroup={(groupId) =>
+                  setOpenGroupId((prev) => toggleOpenGroupId(prev, groupId))
+                }
+                onHeaderRef={(groupId, el) => {
+                  headerRefs.current[groupId] = el;
+                }}
                 groups={pickerState.groups}
                 selections={pickerState.selections}
                 groupStatuses={derived.groupStatuses}
                 currency={currency}
                 currencyFormatter={currencyFormatter}
-                onSelectSingle={(groupId, optionId) =>
-                  setPickerState((prev) => selectSingleOption(prev, groupId, optionId))
-                }
+                onSelectSingle={(groupId, optionId) => {
+                  const nextState = selectSingleOption(pickerState, groupId, optionId);
+                  setPickerState(nextState);
+                  const nextDerived = deriveModifierPickerState(nextState);
+                  const nextOpen = nextOpenGroupIdAfterPick(
+                    nextState.groups,
+                    nextDerived.groupStatuses,
+                    groupId,
+                  );
+                  if (nextOpen && nextOpen !== openGroupId) {
+                    pendingScrollGroupIdRef.current = nextOpen;
+                  }
+                  setOpenGroupId(nextOpen);
+                }}
                 onIncrementOption={(groupId, optionId) =>
                   setPickerState((prev) => incrementModifierOption(prev, groupId, optionId))
                 }

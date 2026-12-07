@@ -601,5 +601,176 @@ describe("DishDetailScreen", () => {
       );
       expect(onClose).toHaveBeenCalledTimes(1);
     });
+
+    it("accordion: opens first required unmet group, auto-advances on single-select, summarizes collapsed header, collapses all when done, and allows manual toggle", () => {
+      const multiGroupDish: PublicMenuItem = {
+        ...sampleItem,
+        price: 250,
+        modifier_groups: [
+          {
+            id: "g-salsa",
+            name: "Salsa",
+            required: false,
+            minSelect: 0,
+            maxSelect: 1,
+            sortOrder: 0,
+            options: [
+              {
+                id: "o-roja",
+                groupId: "g-salsa",
+                name: "Salsa roja",
+                extraPrice: 0,
+                maxQuantity: 1,
+                available: true,
+                sortOrder: 0,
+              },
+            ],
+          },
+          {
+            id: "g-carne",
+            name: "Elige tu carne",
+            required: true,
+            minSelect: 1,
+            maxSelect: 1,
+            sortOrder: 1,
+            options: [
+              {
+                id: "o-res",
+                groupId: "g-carne",
+                name: "Res encebollada",
+                extraPrice: 50,
+                maxQuantity: 1,
+                available: true,
+                sortOrder: 0,
+              },
+            ],
+          },
+          {
+            id: "g-extras",
+            name: "Extras",
+            required: false,
+            minSelect: 0,
+            maxSelect: 5,
+            sortOrder: 2,
+            options: [
+              {
+                id: "o-aguacate",
+                groupId: "g-extras",
+                name: "Tajada de aguacate",
+                extraPrice: 0,
+                maxQuantity: 3,
+                available: true,
+                sortOrder: 0,
+              },
+            ],
+          },
+        ],
+      };
+
+      flushSync(() => {
+        root.render(
+          <DishDetailScreen
+            isOpen={true}
+            item={multiGroupDish}
+            onClose={vi.fn()}
+            onAddWithDetails={vi.fn()}
+            currency="DOP"
+            currencyFormatter={formatDecimalCurrency}
+          />,
+        );
+      });
+
+      const getRegions = () => {
+        const regions: any[] = [];
+        const walk = (n: any) => {
+          if (!n) return;
+          if (n.nodeType === 1 && n.attributes?.role === "region") regions.push(n);
+          for (const c of n.childNodes ?? []) walk(c);
+        };
+        walk(container);
+        return regions;
+      };
+
+      const getHeaderButtons = () => {
+        const btns: any[] = [];
+        const walk = (n: any) => {
+          if (!n) return;
+          if (
+            n.nodeType === 1 &&
+            n.tagName === "BUTTON" &&
+            n.attributes?.["aria-expanded"] !== undefined
+          ) {
+            btns.push(n);
+          }
+          for (const c of n.childNodes ?? []) walk(c);
+        };
+        walk(container);
+        return btns;
+      };
+
+      // On open: only 1 region rendered, and it is g-carne (first required unmet group)
+      expect(getRegions()).toHaveLength(1);
+      expect(container.textContent).toContain("Res encebollada");
+      expect(container.textContent).not.toContain("Salsa roja");
+      expect(container.textContent).not.toContain("Tajada de aguacate");
+
+      // Spy scrollIntoView on the Extras header button
+      const extrasHeaderBefore = getHeaderButtons()[2];
+      const scrollSpy = vi.fn();
+      extrasHeaderBefore.scrollIntoView = scrollSpy;
+
+      // Pick single-select option in g-carne -> collapses g-carne, auto-opens g-extras
+      const resRadio = findElement(
+        container,
+        (el) => el.attributes.role === "radio" && el.textContent.includes("Res encebollada"),
+      );
+      flushSync(() => {
+        resRadio!.dispatchEvent({ type: "click", bubbles: true });
+      });
+
+      expect(getRegions()).toHaveLength(1);
+      expect(container.textContent).toContain("Tajada de aguacate");
+      expect(scrollSpy).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+
+      // Collapsed g-carne header shows summary and ✓ Listo
+      const carneHeaderAfter = getHeaderButtons()[1];
+      expect(carneHeaderAfter.attributes["aria-expanded"]).toBe("false");
+      expect(carneHeaderAfter.textContent).toContain("Res encebollada · + DOP 50.00");
+      expect(carneHeaderAfter.textContent).toContain("✓ Listo");
+
+      // Multi-select increment does NOT auto-advance/collapse g-extras
+      const plusBtn = findElement(
+        container,
+        (el) =>
+          el.tagName === "BUTTON" &&
+          el.attributes["aria-label"]?.includes("Tajada de aguacate") &&
+          el.attributes["aria-label"]?.includes("Agregar"),
+      );
+      if (plusBtn) {
+        flushSync(() => {
+          plusBtn.dispatchEvent({ type: "click", bubbles: true });
+        });
+        expect(getRegions()).toHaveLength(1);
+        expect(getHeaderButtons()[2].attributes["aria-expanded"]).toBe("true");
+      }
+
+      // Tap collapsed Salsa header -> opens Salsa, collapses Extras
+      const salsaHeader = getHeaderButtons()[0];
+      flushSync(() => {
+        salsaHeader.dispatchEvent({ type: "click", bubbles: true });
+      });
+      expect(getRegions()).toHaveLength(1);
+      expect(container.textContent).toContain("Salsa roja");
+
+      // Pick Salsa roja -> no later unselected groups and no required unmet groups -> all collapse
+      const salsaRadio = findElement(
+        container,
+        (el) => el.attributes.role === "radio" && el.textContent.includes("Salsa roja"),
+      );
+      flushSync(() => {
+        salsaRadio!.dispatchEvent({ type: "click", bubbles: true });
+      });
+      expect(getRegions()).toHaveLength(0);
+    });
   });
 });
