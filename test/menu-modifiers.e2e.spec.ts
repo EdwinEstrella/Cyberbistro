@@ -190,7 +190,13 @@ test("menu modifier groups: create, link to dish, pick in POS, and clean up", as
         }
       });
       console.log("[diag seed probe] " + probe);
-      console.log("[diag renderer console] " + consoleLines.filter((l) => /Catalog|FOREIGN|sync-cloud/i.test(l)).join(" | "));
+      const after = await page.evaluate(async () => {
+        const api = (window as unknown as { electronAPI?: { listCatalog?: () => Promise<{ data?: Record<string, Array<Record<string, unknown>>> }> } }).electronAPI;
+        const res = await api?.listCatalog?.();
+        return JSON.stringify((res?.data?.platos ?? []).map((p) => ({ id: p.id, nombre: p.nombre, tenant_id: p.tenant_id })).slice(0, 5));
+      });
+      console.log("[diag after probe] " + after);
+      console.log("[diag renderer console] " + consoleLines.filter((l) => /^(warning|error)/.test(l)).slice(0, 25).join(" | "));
     }
     await dishEditor.getByRole("button", { name: new RegExp(GROUP_NAME) }).click();
     await expect(
