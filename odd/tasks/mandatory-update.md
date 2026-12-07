@@ -39,10 +39,10 @@ The update popup can be snoozed forever ("Más tarde"). Critical fixes (fiscal e
 - The barcode-scanner rule stays: focus goes to the dialog, never to the install button.
 
 ## Tasks
-- [ ] T1 Migration `app_release_policy` + SQL test (route: inline, 2 files mechanical)
-- [ ] T2 Pure policy `minimumVersion.ts` (compare, isBelowMinimum, resolveMandatoryUpdate, parse) + tests (inline)
-- [ ] T3 Policy fetch + last-known cache `releasePolicy.ts` + tests (inline)
-- [ ] T4 Context + overlay mandatory variant + pending notice + tests (inline)
+- [x] T1 Migration `app_release_policy` + SQL test (route: inline, 2 files mechanical)
+- [x] T2 Pure policy `minimumVersion.ts` (compare, isBelowMinimum, resolveMandatoryUpdate, parse) + tests (inline)
+- [x] T3 Policy fetch + last-known cache `releasePolicy.ts` + tests (inline)
+- [x] T4 Context + overlay mandatory variant + pending notice + tests (inline)
 - [ ] T5 Typecheck, vitest, build; PR; CI green
 - [ ] T6 Apply migration to prod (needs user OK); verify the select as anon
 
@@ -58,3 +58,7 @@ The update popup can be snoozed forever ("Más tarde"). Critical fixes (fiscal e
 
 ## Progress
 - Branch `feat/mandatory-update` created from master 1878e9a8.
+- T1 66a0d073: migration + SQL test (passes on local Postgres 16, wired into scripts/test-sql.sh).
+- T2+T3 500ca948: minimumVersion.ts + releasePolicy.ts, 15 tests RED then GREEN.
+- T4: mandatory modal variant, pending notice, context wiring (policy every 30 min + on focus; below min asks the updater at once, then every 10 min). updates suite 72/72, tsc clean, build OK. Full vitest 3402 pass; the 1 failure is local-sync-protocol (local Docker Compose unavailable; known, passes in CI).
+- Next: T5 PR + CI, then T6 prod apply (needs user OK).
