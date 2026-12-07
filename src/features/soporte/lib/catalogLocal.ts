@@ -5,6 +5,19 @@ function getElectronAPI(): Window["electronAPI"] | undefined {
   return typeof window !== "undefined" ? window.electronAPI : undefined;
 }
 
+/**
+ * Desktop: copies dishes read from the cloud into SQLite so local writes that reference them
+ * (modifier group links) satisfy their foreign keys while the first pull has not filled the
+ * catalog yet. Best effort: callers keep working with the cloud rows if seeding fails.
+ */
+export function seedCloudPlatosIntoSqlite(platos: Array<Record<string, unknown>>): void {
+  const seed = getElectronAPI()?.syncCloudPlatos;
+  if (!seed || platos.length === 0) return;
+  void seed(platos).catch((error: unknown) => {
+    console.warn("[catalogLocal] Could not seed cloud dishes into SQLite:", error);
+  });
+}
+
 function toBool(value: unknown): boolean {
   if (typeof value === "boolean") return value;
   if (typeof value === "number") return value === 1;
@@ -85,10 +98,15 @@ export async function readLocalPlatos(tenantId: string): Promise<Array<Record<st
   if (useMirror) {
     try {
       const mirrorRows = await readLocalMirror<Record<string, unknown>>(tenantId, "platos");
+      const missingFromSqlite: Array<Record<string, unknown>> = [];
       for (const raw of mirrorRows) {
         const row = normalizePlato(raw);
-        if (!byId.has(String(row.id))) byId.set(String(row.id), row);
+        if (byId.has(String(row.id))) continue;
+        byId.set(String(row.id), row);
+        missingFromSqlite.push(raw);
       }
+      // On desktop the platos mirror is a cloud read, so these rows are not in SQLite yet.
+      if (sqliteAvailable) seedCloudPlatosIntoSqlite(missingFromSqlite);
     } catch (error) {
       console.warn("[catalogLocal] IndexedDB mirror read (platos) failed:", error);
     }

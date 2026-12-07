@@ -11,7 +11,8 @@ const cloud = vi.hoisted(() => ({ error: null as null | { message: string } }));
 vi.mock("../../../shared/lib/localFirst", () => ({
   shouldReadLocalFirst: vi.fn(async () => true),
 }));
-vi.mock("../../soporte/lib/catalogLocal", () => ({
+vi.mock("../../soporte/lib/catalogLocal", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../soporte/lib/catalogLocal")>()),
   readLocalPlatos: vi.fn(async () => local.platos),
   readLocalMenuCategories: vi.fn(async () => local.categories),
 }));
