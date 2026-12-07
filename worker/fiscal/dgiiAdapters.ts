@@ -206,8 +206,49 @@ export function getE32RfceThreshold(): number {
   return thresholdEnv ? parseFloat(thresholdEnv) : 250000;
 }
 
+// Field set and order of an RFCE <ImpuestoAdicional> entry (dgii-ecf RFCE mapping; no rate field).
+const RFCE_ADDITIONAL_TAX_FIELDS = [
+  "TipoImpuesto",
+  "MontoImpuestoSelectivoConsumoEspecifico",
+  "MontoImpuestoSelectivoConsumoAdvalorem",
+  "OtrosImpuestosAdicionales",
+] as const;
+
+/**
+ * dgii-ecf maps Totales/ImpuestosAdicionales/ImpuestoAdicional with `.map`, but its XML parser yields a plain
+ * object, not an array, when the table holds a single entry. A lone propina legal (additional tax 001) then
+ * crashes with ".map is not a function"; the library's own tests only cover two or more taxes.
+ * For exactly one entry, convert without the table and insert that entry's RFCE form verbatim between
+ * MontoImpuestoAdicional and MontoTotal. Zero or 2+ entries go to the library untouched. The security code is
+ * taken from SignatureValue, which this never alters.
+ */
 export function convertECF32ToRFCE(ecf32Xml: string): { xml: string; securityCode: string } {
-  return libConvertECF32ToRFCE(ecf32Xml);
+  const totales = /<Totales>[\s\S]*?<\/Totales>/.exec(ecf32Xml)?.[0];
+  const table = totales ? /<ImpuestosAdicionales>([\s\S]*?)<\/ImpuestosAdicionales>/.exec(totales) : null;
+  const entries = table ? [...table[1].matchAll(/<ImpuestoAdicional>([\s\S]*?)<\/ImpuestoAdicional>/g)] : [];
+  if (!totales || !table || entries.length !== 1) {
+    return libConvertECF32ToRFCE(ecf32Xml);
+  }
+
+  const totalesWithoutTable = totales.replace(table[0], () => "");
+  const { xml, securityCode } = libConvertECF32ToRFCE(ecf32Xml.replace(totales, () => totalesWithoutTable));
+
+  const entry = entries[0][1];
+  const rfceEntry = RFCE_ADDITIONAL_TAX_FIELDS.map((field) => {
+    const value = new RegExp(`<${field}>([^<]*)</${field}>`).exec(entry)?.[1];
+    return value ? `<${field}>${value}</${field}>` : "";
+  }).join("");
+
+  const anchor = "</MontoImpuestoAdicional>";
+  if (!xml.includes(anchor)) {
+    throw fiscalWorkerError(
+      "FISCAL_XML_INVALID",
+      "RFCE conversion lost MontoImpuestoAdicional while the e-CF declares an additional tax.",
+      false
+    );
+  }
+  const tableXml = `<ImpuestosAdicionales><ImpuestoAdicional>${rfceEntry}</ImpuestoAdicional></ImpuestosAdicionales>`;
+  return { xml: xml.replace(anchor, () => `${anchor}${tableXml}`), securityCode };
 }
 
 export function normalizeDgiiMessages(mensajes: unknown): Array<{ code: string | null; text: string }> {
