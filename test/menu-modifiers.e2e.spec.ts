@@ -141,6 +141,26 @@ test("menu modifier groups: create, link to dish, pick in POS, and clean up", as
     await expect(optionNameInputs.nth(0)).toBeVisible({ timeout: 10_000 });
     await optionNameInputs.nth(0).fill("Pollo");
     await optionNameInputs.nth(0).press("Enter");
+    // TEMP DIAGNOSTIC (not for merge): why is the price input reported hidden on CI?
+    {
+      const priceProbe = groupEditor.locator('input[aria-label="Precio extra de Pollo"]');
+      await priceProbe.waitFor({ state: "attached", timeout: 10_000 });
+      await page.waitForTimeout(1500);
+      const chain = await priceProbe.evaluate((el) => {
+        const out: string[] = [`window ${window.innerWidth}x${window.innerHeight} dpr=${window.devicePixelRatio}`];
+        let node: Element | null = el;
+        while (node) {
+          const cs = getComputedStyle(node);
+          const r = node.getBoundingClientRect();
+          out.push(`${node.tagName.toLowerCase()}${node.id ? "#" + node.id : ""} [${String(node.getAttribute("class") ?? "").slice(0, 90)}] display=${cs.display} vis=${cs.visibility} cv=${cs.contentVisibility} op=${cs.opacity} box=${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`);
+          node = node.parentElement;
+        }
+        return out.join(" || ");
+      });
+      console.log("[diag price input] " + chain);
+      await test.info().attach("price-input-diag", { body: chain, contentType: "text/plain" });
+      await test.info().attach("screen", { body: await page.screenshot(), contentType: "image/png" });
+    }
     await expect(groupEditor.locator('input[aria-label="Precio extra de Pollo"]')).toBeVisible({
       timeout: 10_000,
     });
