@@ -1,8 +1,18 @@
+import { useEffect, useRef } from "react";
+import { Sparkles } from "lucide-react";
 import { useAppUpdate } from "../AppUpdateContext";
+import { getUpdateModalContent } from "../updateModalContent";
 
+/**
+ * Big centered update popup. Users ignore small notices, so a ready update takes the screen with one
+ * obvious button. It never forces anything: "Más tarde" (or Escape) snoozes it.
+ * Focus goes to the dialog, not to the install button: barcode scanners send Enter and must not
+ * install an update by accident in the middle of a sale.
+ */
 export function AppUpdateOverlay() {
   const {
     phase,
+    updateKind,
     remoteVersion,
     downloadPercent,
     errorDetail,
@@ -12,108 +22,90 @@ export function AppUpdateOverlay() {
     installUpdate,
     closeUpdateCard,
   } = useAppUpdate();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  if (!isUpdateCardVisible) return null;
+  const content = isUpdateCardVisible
+    ? getUpdateModalContent({ phase, updateKind, remoteVersion, downloadPercent, errorDetail })
+    : null;
+  const open = content !== null;
 
-  const v = remoteVersion ? `v${remoteVersion}` : "nueva versión";
+  useEffect(() => {
+    if (!open) return;
+    const id = requestAnimationFrame(() => dialogRef.current?.focus());
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        closeUpdateCard();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      cancelAnimationFrame(id);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [open, closeUpdateCard]);
 
-  let title = "";
-  let meta = "";
-  let primaryLabel = "";
-  let secondaryLabel = "";
-  let primaryDisabled = false;
-  let showProgress = false;
-  let progress = Math.max(0, Math.min(100, Number(downloadPercent) || 0));
-
-  if (phase === "available") {
-    title = `Hay una actualización (${v})`;
-    meta = "Se detectó una nueva versión. Si aceptas, inicia la descarga en segundo plano.";
-    primaryLabel = "Aceptar";
-    secondaryLabel = "Más tarde";
-  } else if (phase === "downloading") {
-    title = `Descargando ${v}`;
-    meta = `Progreso ${Math.round(progress)}%. Puedes seguir usando la app.`;
-    primaryLabel = "Descargando…";
-    secondaryLabel = "Ocultar";
-    primaryDisabled = true;
-    showProgress = true;
-  } else if (phase === "ready") {
-    title = `Listo para actualizar (${v})`;
-    meta = "La actualización ya se descargó. No volverá a descargarse al abrir de nuevo.";
-    primaryLabel = "Actualizar ahora";
-    secondaryLabel = "Después";
-    showProgress = true;
-    progress = 100;
-  } else if (phase === "error") {
-    title = "No se pudo actualizar";
-    const shortDetail = String(errorDetail || "").trim().slice(0, 220);
-    meta = shortDetail
-      ? `Hubo un problema al buscar o descargar la actualización. Detalle: ${shortDetail}`
-      : "Hubo un problema al buscar o descargar la actualización.";
-    primaryLabel = "Reintentar";
-    secondaryLabel = "Cerrar";
-  } else {
-    return null;
-  }
+  if (!content) return null;
 
   const onPrimary = () => {
-    if (phase === "available") {
-      downloadUpdate();
-      return;
-    }
-    if (phase === "ready") {
-      installUpdate();
-      return;
-    }
-    if (phase === "error") {
+    if (content.primaryAction === "install") installUpdate();
+    else if (content.primaryAction === "download") downloadUpdate();
+    else if (content.primaryAction === "retry") {
       closeUpdateCard();
       checkForUpdates();
     }
   };
 
-  const onSecondary = () => {
-    closeUpdateCard();
-  };
-
   return (
-    <aside
-      aria-live="polite"
-      aria-label="Actualizaciones de la aplicación"
-      className="fixed bottom-6 right-6 z-[80] w-[320px] rounded-[24px] border border-black/10 dark:border-white/10 bg-card p-6 shadow-2xl backdrop-blur-[8px] animate-in slide-in-from-right-4 transition-colors duration-300"
-    >
-      <div className="font-['Space_Grotesk'] font-bold text-[16px] text-foreground">
-        {title}
-      </div>
-      <div className="mt-2 font-['Inter'] text-[12px] leading-relaxed text-muted-foreground">
-        {meta}
-      </div>
-
-      {showProgress && (
-        <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/5">
-          <div
-            className="h-full bg-primary transition-[width] duration-300"
-            style={{ width: `${progress}%` }}
-          />
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-6 backdrop-blur-sm animate-in fade-in">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="app-update-title"
+        tabIndex={-1}
+        className="w-full max-w-[440px] rounded-[28px] border border-black/10 dark:border-white/10 bg-card p-8 text-center shadow-2xl outline-none animate-in zoom-in-95"
+      >
+        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-primary/15 text-primary">
+          <Sparkles className="h-10 w-10" aria-hidden="true" />
         </div>
-      )}
 
-      <div className="mt-6 flex items-center justify-end gap-3">
-        <button
-          type="button"
-          onClick={onSecondary}
-          className="rounded-xl px-4 py-2 font-['Inter'] font-bold text-[11px] uppercase tracking-widest text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5 transition-all border-none bg-transparent cursor-pointer"
+        <h2
+          id="app-update-title"
+          className="mt-6 font-['Space_Grotesk'] text-[28px] font-bold leading-tight text-foreground"
         >
-          {secondaryLabel}
-        </button>
+          {content.title}
+        </h2>
+        {content.version && (
+          <div className="mt-2 font-['Inter'] text-[14px] font-semibold text-primary">{content.version}</div>
+        )}
+        <p className="mt-3 font-['Inter'] text-[15px] leading-relaxed text-muted-foreground">{content.message}</p>
+
+        {content.progress !== null && (
+          <div className="mt-6 h-3 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+            <div
+              className="h-full bg-primary transition-[width] duration-300"
+              style={{ width: `${content.progress}%` }}
+            />
+          </div>
+        )}
+
         <button
           type="button"
           onClick={onPrimary}
-          disabled={primaryDisabled}
-          className="rounded-xl bg-primary px-5 py-2 font-['Inter'] font-bold text-[11px] uppercase tracking-widest text-primary-foreground shadow-lg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all border-none cursor-pointer"
+          disabled={content.primaryAction === null}
+          className="mt-8 w-full rounded-2xl bg-primary py-4 font-['Inter'] text-[17px] font-bold text-primary-foreground shadow-lg transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 border-none cursor-pointer"
         >
-          {primaryLabel}
+          {content.primaryLabel}
+        </button>
+        <button
+          type="button"
+          onClick={closeUpdateCard}
+          className="mt-3 w-full rounded-2xl bg-transparent py-3 font-['Inter'] text-[14px] font-semibold text-muted-foreground transition-all hover:bg-black/5 hover:text-foreground dark:hover:bg-white/5 border-none cursor-pointer"
+        >
+          {content.secondaryLabel}
         </button>
       </div>
-    </aside>
+    </div>
   );
 }

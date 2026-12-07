@@ -84,6 +84,14 @@ async function checkForUpdatesWithRetry(send: (channel: string, payload?: unknow
   }
 }
 
+/** Re-check interval: a POS left open all day must still learn about new releases. */
+export const PERIODIC_UPDATE_CHECK_MS = 2 * 60 * 60 * 1000
+
+/** Skip the background re-check while busy or when an update is already downloaded and waiting. */
+export function shouldRunPeriodicUpdateCheck(phase: UpdatePhase) {
+  return phase === 'idle' || phase === 'error' || phase === 'available'
+}
+
 const RELEASES_OWNER = 'EdwinEstrella'
 const RELEASES_REPO = 'Cyberbistro'
 
@@ -237,4 +245,12 @@ export function setupAutoUpdater(getMainWindow: () => BrowserWindow | null) {
         log.warn('checkForUpdates failed', err)
       })
   }, 3000)
+
+  setInterval(() => {
+    if (!shouldRunPeriodicUpdateCheck(updateState.phase)) return
+    void checkForUpdatesWithRetry(send)
+      .catch((err) => {
+        log.warn('periodic checkForUpdates failed', err)
+      })
+  }, PERIODIC_UPDATE_CHECK_MS)
 }
