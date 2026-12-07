@@ -79,6 +79,8 @@ test("menu modifier groups: create, link to dish, pick in POS, and clean up", as
 
   const { app, page, userDataDirectory } = await launchApp();
   page.on("dialog", (dialog) => void dialog.dismiss().catch(() => undefined));
+  const consoleLines: string[] = [];
+  page.on("console", (msg) => consoleLines.push(`${msg.type()}: ${msg.text()}`));
 
   let createdGroup = false;
 
@@ -178,6 +180,17 @@ test("menu modifier groups: create, link to dish, pick in POS, and clean up", as
         });
       }, dishName);
       console.log("[diag sqlite before link] " + snapshot);
+      const probe = await page.evaluate(async () => {
+        const api = (window as unknown as { electronAPI?: { syncCloudPlatos?: (rows: unknown[]) => Promise<unknown> } }).electronAPI;
+        if (!api?.syncCloudPlatos) return "syncCloudPlatos missing from preload";
+        try {
+          return JSON.stringify(await api.syncCloudPlatos([{ id: 990001, nombre: "diag probe", precio: 1, categoria: "x", disponible: true, va_a_cocina: false }]));
+        } catch (error) {
+          return "rejected: " + String(error instanceof Error ? error.message : error);
+        }
+      });
+      console.log("[diag seed probe] " + probe);
+      console.log("[diag renderer console] " + consoleLines.filter((l) => /Catalog|FOREIGN|sync-cloud/i.test(l)).join(" | "));
     }
     await dishEditor.getByRole("button", { name: new RegExp(GROUP_NAME) }).click();
     await expect(
