@@ -136,8 +136,16 @@ export async function loadCartaData(
     );
   }
 
+  const cloudPlatos = (platosRes.data ?? []) as CatalogPlato[];
+  // Desktop: the local mirror was empty (first pull still running), so these dishes exist only in
+  // the cloud. Seed them into SQLite so local writes that reference them (modifier group links)
+  // do not fail their foreign keys. Best effort: the screen works with the cloud rows either way.
+  if (useLocalRead && cloudPlatos.length > 0 && typeof window !== "undefined") {
+    void window.electronAPI?.syncCloudPlatos?.(cloudPlatos)?.catch(() => {});
+  }
+
   return {
-    platos: (platosRes.data ?? []) as CatalogPlato[],
+    platos: cloudPlatos,
     categories: (categoriesRes.data ?? []) as MenuCategoryRow[],
   };
 }

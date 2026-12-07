@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { initializeTenantSchema } from "./schema";
 import { backfillUnpushedFiscalRows } from "./fiscalBackfill";
 import { purgeExpiredComandasOlderThan, purgeComandasForCierre } from "./comandasCleanup";
-import { applyCloudExpenseCategoryRows, applyCloudExpenseRows, applyCloudCustomerRows, mergeLocalTenantSettings } from "./cloudApply";
+import { applyCloudExpenseCategoryRows, applyCloudExpenseRows, applyCloudCustomerRows, applyCloudPlatoRows, mergeLocalTenantSettings } from "./cloudApply";
 import { TenantSQLiteImporter, type LegacyImportChunk, type LegacyImportManifest } from "./importer";
 import { PayrollSyncOrchestrator } from "./payrollSyncOrchestrator";
 import { isBlockingCycleOutboxError } from "./ghostCycleReconcile";
@@ -2243,6 +2243,22 @@ export class TenantStore implements DesktopRepositoryStore, SalesFiscalRepositor
       platoModifierGroups,
       modifierOptionRecipes,
     };
+  }
+
+  /**
+   * Seeds dishes the renderer read from the cloud while the local mirror was still empty, so
+   * local writes that reference them (modifier group links) satisfy their foreign keys.
+   * Rows with a pending local write are skipped by applyCloudPlatoRows.
+   */
+  syncCloudPlatos(platos: Array<Record<string, unknown>>): void {
+    this.beginImmediateTransaction();
+    try {
+      applyCloudPlatoRows(this.database, this.tenantId, platos);
+      this.commitTransaction();
+    } catch (e) {
+      this.rollbackTransaction();
+      throw e;
+    }
   }
 
   syncCloudCustomers(customers: Array<Record<string, unknown>>): void {

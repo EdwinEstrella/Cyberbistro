@@ -26,6 +26,7 @@ export const TENANT_STORE_ACTIVATE_CHANNEL = "tenant-store:activate";
 export const DESKTOP_REPOSITORY_EXECUTE_CHANNEL = "desktop-repository:execute";
 export const CATALOG_REPOSITORY_EXECUTE_CHANNEL = "catalog-repository:execute";
 export const CATALOG_LIST_CHANNEL = "catalog:list";
+export const CATALOG_SYNC_CLOUD_PLATOS_CHANNEL = "catalog:sync-cloud-platos";
 export const TENANT_SETTINGS_MERGE_CHANNEL = "tenant-settings:merge";
 export const ORDERS_REPOSITORY_EXECUTE_CHANNEL = "orders-repository:execute";
 export const CIERRES_LIST_CHANNEL = "cierres:list";
@@ -629,7 +630,17 @@ export function registerCatalogRepositoryIpc(input: {
     modifierOptionRecipes?: Array<Record<string, unknown>>;
   };
   mergeTenantSettings?: (tenantId: string, patch: Record<string, unknown>) => boolean;
+  syncCloudPlatos?: (platos: Array<Record<string, unknown>>) => void;
 }): void {
+  input.ipcMain.removeHandler(CATALOG_SYNC_CLOUD_PLATOS_CHANNEL);
+  input.ipcMain.handle(CATALOG_SYNC_CLOUD_PLATOS_CHANNEL, async (event, payload) => {
+    if (!input.isTrustedSender(event)) throw new Error("Untrusted IPC sender");
+    if (Array.isArray(payload)) {
+      input.syncCloudPlatos?.(payload);
+    }
+    return { ok: true };
+  });
+
   input.ipcMain.removeHandler(CATALOG_REPOSITORY_EXECUTE_CHANNEL);
   input.ipcMain.handle(CATALOG_REPOSITORY_EXECUTE_CHANNEL, async (event, payload) => {
     if (!input.isTrustedSender(event)) throw new Error("Untrusted IPC sender");
