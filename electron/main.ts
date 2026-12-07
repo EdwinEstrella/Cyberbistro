@@ -740,6 +740,9 @@ if (gotTheLock) {
       },
       listCatalog: () => getStore()?.listCatalog() ?? { platos: [], menuCategories: [], sucursales: [], tenant: null, modifierGroups: [], modifierOptions: [], platoModifierGroups: [], modifierOptionRecipes: [] },
       mergeTenantSettings: (tenantId, patch) => getStore()?.mergeLocalTenantSettings(tenantId, patch) ?? false,
+      syncCloudPlatos: (platos) => {
+        getStore()?.syncCloudPlatos(platos)
+      },
     })
     registerOrdersRepositoryIpc({
       ipcMain,

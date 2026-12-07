@@ -45,6 +45,7 @@ export interface DishEditorProps {
   canUseModifiers?: boolean;
   modifierCatalog?: ModifierCatalog;
   modifierSaving?: boolean;
+  modifierError?: string;
   onLinkGroup?: (platoId: number, groupId: string) => Promise<boolean>;
   onUnlinkGroup?: (linkId: string) => Promise<boolean>;
   onReorderGroup?: (
@@ -105,6 +106,7 @@ export function DishEditor({
   canUseModifiers = false,
   modifierCatalog = EMPTY_MODIFIER_CATALOG,
   modifierSaving = false,
+  modifierError = "",
   onLinkGroup,
   onUnlinkGroup,
   onReorderGroup,
@@ -515,6 +517,7 @@ export function DishEditor({
             canUseModifiers={canUseModifiers}
             modifierCatalog={modifierCatalog}
             saving={modifierSaving}
+            errorMessage={modifierError}
             onLinkGroup={onLinkGroup}
             onUnlinkGroup={onUnlinkGroup}
             onReorderGroup={onReorderGroup}

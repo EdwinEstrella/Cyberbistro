@@ -149,6 +149,7 @@ export interface ElectronAPI {
   executeCustomerCommand?: (command: import("../../../electron/persistence/customerRepository").CustomerCommand) => Promise<{ ok: true; data: import("../../../electron/persistence/customerRepository").CustomerRepositoryResult }>;
   listCustomers?: () => Promise<{ ok: true; data: Array<Record<string, unknown>> }>;
   syncCloudCustomers?: (customers: unknown[]) => Promise<{ ok: true }>;
+  syncCloudPlatos?: (platos: unknown[]) => Promise<{ ok: true }>;
   getSyncDiagnosticReport?: (tenantId?: string) => Promise<{ ok: true; data: any }>;
   triggerSync?: () => Promise<{ ok: true }>;
   getLocalRowVersions?: (tenantId: string | undefined, table: string) => Promise<{ ok: true; data: Array<{ id: string; updatedAt: string | null }> }>;

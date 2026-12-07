@@ -241,6 +241,7 @@ export function MenuWorkspacePage() {
             publicMenuUrl={publicMenuUrl}
             modifierCatalog={modifierLibrary.catalog}
             modifierSaving={modifierLibrary.saving}
+            modifierError={modifierLibrary.error}
             onLinkGroup={modifierLibrary.linkGroupToDish}
             onUnlinkGroup={modifierLibrary.unlinkGroupFromDish}
             onReorderGroup={modifierLibrary.reorderDishGroup}

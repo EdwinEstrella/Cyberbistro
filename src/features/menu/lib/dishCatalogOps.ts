@@ -1,7 +1,7 @@
 import { supabase } from "../../../shared/lib/supabase";
 import { shouldReadLocalFirst } from "../../../shared/lib/localFirst";
 import { normalizeCategoryName, suggestCategoryColor } from "../../../shared/lib/menuCategories";
-import { readLocalMenuCategories, readLocalPlatos } from "../../soporte/lib/catalogLocal";
+import { readLocalMenuCategories, readLocalPlatos, seedCloudPlatosIntoSqlite } from "../../soporte/lib/catalogLocal";
 import {
   writeCategoryDelete,
   writeCategoryUpsert,
@@ -136,8 +136,14 @@ export async function loadCartaData(
     );
   }
 
+  const cloudPlatos = (platosRes.data ?? []) as CatalogPlato[];
+  // Desktop: the local mirror was empty (first pull still running), so these dishes exist only in
+  // the cloud. Seed them into SQLite so local writes that reference them (modifier group links)
+  // do not fail their foreign keys. Best effort: the screen works with the cloud rows either way.
+  if (useLocalRead) seedCloudPlatosIntoSqlite(cloudPlatos as unknown as Array<Record<string, unknown>>);
+
   return {
-    platos: (platosRes.data ?? []) as CatalogPlato[],
+    platos: cloudPlatos,
     categories: (categoriesRes.data ?? []) as MenuCategoryRow[],
   };
 }
