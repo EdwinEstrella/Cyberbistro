@@ -134,10 +134,14 @@ export function createUnsignedEcfXml(snapshot: FiscalWorkerSnapshot, now: Date):
   const subtotal = Number(factura.subtotal || 0);
   const itbis = Number(factura.itbis || 0);
   const total = Number(factura.total || 0);
+  // Propina legal (10%) is DGII additional-tax code 001: it is part of MontoTotal and is reported
+  // in the Totales ImpuestosAdicionales table, never folded into subtotal or itbis.
+  const propina = Number(factura.propina || 0);
   assertValidMoney("subtotal", subtotal);
   assertValidMoney("itbis", itbis);
+  assertValidMoney("propina", propina);
   assertValidMoney("total", total);
-  assertTotalsBalance({ subtotal, itbis, total });
+  assertTotalsBalance({ subtotal, itbis, propina, total });
   const itbisRate = subtotal > 0 ? (itbis / subtotal) : DEFAULT_ITBIS_RATE;
 
   // Tenants with ITBIS-included pricing store menu prices on the lines while the header holds the
@@ -270,6 +274,24 @@ export function createUnsignedEcfXml(snapshot: FiscalWorkerSnapshot, now: Date):
         ? {
             MontoExento: subtotal.toFixed(2),
             TotalITBIS: "0.00",
+          }
+        : {}),
+      // Propina legal is DGII additional-tax code 001 (10%). MontoImpuestoAdicional is the sum of
+      // additional taxes; the ImpuestosAdicionales table carries each code's detail, and for codes
+      // 001-005 the amount lives in OtrosImpuestosAdicionales. MontoTotal already includes it:
+      // MontoGravadoTotal + MontoExento + TotalITBIS + MontoImpuestoAdicional (DGII e-CF v1.0 field 110).
+      ...(propina > 0
+        ? {
+            MontoImpuestoAdicional: propina.toFixed(2),
+            ImpuestosAdicionales: {
+              ImpuestoAdicional: [
+                {
+                  TipoImpuesto: "001",
+                  TasaImpuestoAdicional: 10,
+                  OtrosImpuestosAdicionales: propina.toFixed(2),
+                },
+              ],
+            },
           }
         : {}),
       MontoTotal: total.toFixed(2),
@@ -477,14 +499,17 @@ function assertValidMoney(fieldName: string, value: number): void {
   }
 }
 
-function assertTotalsBalance(input: { subtotal: number; itbis: number; total: number }): void {
-  const expectedTotal = roundCurrency(input.subtotal + input.itbis);
+function assertTotalsBalance(input: { subtotal: number; itbis: number; propina: number; total: number }): void {
+  // DGII MontoTotal = MontoGravadoTotal + MontoExento + TotalITBIS + MontoImpuestoAdicional.
+  // subtotal covers gravado/exento, itbis covers TotalITBIS, and propina is the legal-tip additional
+  // tax (code 001). Including propina keeps tipped invoices from failing this balance check.
+  const expectedTotal = roundCurrency(input.subtotal + input.itbis + input.propina);
   const actualTotal = roundCurrency(input.total);
 
   if (Math.abs(expectedTotal - actualTotal) > 0.01) {
     throw fiscalWorkerError(
       "FISCAL_XML_INVALID",
-      `Factura e-CF total mismatch: subtotal + itbis must equal total (${expectedTotal} != ${actualTotal}).`,
+      `Factura e-CF total mismatch: subtotal + itbis + propina must equal total (${expectedTotal} != ${actualTotal}).`,
       false
     );
   }
