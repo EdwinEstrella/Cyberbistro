@@ -11,7 +11,7 @@ import { CategoryChips } from "./public-app/CategoryChips";
 import { DishRow } from "./public-app/DishRow";
 import { BottomTabBar } from "./public-app/BottomTabBar";
 import { CartDrawer } from "./public-app/CartDrawer";
-import { DishDetailSheet } from "./public-app/DishDetailSheet";
+import { DishDetailScreen } from "./public-app/DishDetailScreen";
 import { ServicesTab } from "./public-app/ServicesTab";
 import { FloatingCartBar } from "./public-app/FloatingCartBar";
 import { RecentlyOrderedSection } from "./public-app/RecentlyOrderedSection";
@@ -375,8 +375,8 @@ export function PublicMenuOrderScreen({
           onDeliveryChange={onDeliveryChange}
         />
 
-        {/* Dish Detail Bottom Sheet */}
-        <DishDetailSheet
+        {/* Dish Detail Full-Screen */}
+        <DishDetailScreen
           key={selectedDishForDetail ? selectedDishForDetail.plato_id : "none"}
           isOpen={Boolean(selectedDishForDetail)}
           item={selectedDishForDetail}

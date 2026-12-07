@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus, Minus } from "lucide-react";
-import { priceRangeForDish } from "../../../menu/lib/modifiers";
+import { formatDishPriceLabel } from "../../lib/formatDishPriceLabel";
 import type { PublicMenuItem } from "../../lib/types";
 import { DishImage } from "../DishImage";
 import { getCategoryIcon } from "../../lib/categoryIcons";
@@ -27,8 +27,12 @@ export function DishRow({
   const [feedback, setFeedback] = useState<string | null>(null);
   const groups = item.modifier_groups ?? [];
   const hasModifiers = groups.length > 0;
-  const priceRange = hasModifiers ? priceRangeForDish(item.price, groups) : null;
-  const displayPrice = priceRange ? priceRange.min : item.price;
+  const priceLabel = formatDishPriceLabel({
+    price: item.price,
+    groups,
+    currency,
+    currencyFormatter,
+  });
 
   const handleAdd = () => {
     if (hasModifiers && onSelect) {
@@ -101,9 +105,7 @@ export function DishRow({
           )}
           <div className="mt-1.5 flex items-center gap-2">
             <span className="text-[14px] font-bold text-[#ff906d] tabular-nums">
-              {priceRange && priceRange.max > priceRange.min
-                ? `Desde ${currencyFormatter(displayPrice, currency)}`
-                : currencyFormatter(displayPrice, currency)}
+              {priceLabel}
             </span>
             {hasModifiers && (
               <span className="text-[10px] font-semibold text-[#adaaaa] bg-[#1a1a1a] border border-[#262626] px-2 py-0.5 rounded-full">

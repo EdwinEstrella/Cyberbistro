@@ -503,12 +503,12 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
     );
   });
 
-  it("does not render DishDetailSheet initially when no dish is selected", () => {
+  it("does not render DishDetailScreen initially when no dish is selected", () => {
     const html = renderScreen({});
-    expect(html).not.toContain('data-testid="dish-detail-panel"');
+    expect(html).not.toContain('aria-labelledby="dish-detail-title"');
   });
 
-  it("opens DishDetailSheet when tapping dish row, but tapping '+' quick-adds without opening sheet", () => {
+  it("opens DishDetailScreen when tapping dish row, but tapping '+' quick-adds without opening screen", () => {
     const { root, findElement, cleanup } = setupFakeDom();
 
     try {
@@ -545,9 +545,9 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
         );
       });
 
-      // 1. Initially DishDetailSheet is closed
+      // 1. Initially DishDetailScreen is closed
       expect(
-        findElement((el) => el.attributes["data-testid"] === "dish-detail-panel")
+        findElement((el) => el.attributes["aria-labelledby"] === "dish-detail-title")
       ).toBeNull();
 
       // 2. Click '+' button -> triggers onAddItem, does NOT open sheet
@@ -566,12 +566,12 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
 
       expect(onAddItem).toHaveBeenCalledTimes(1);
       expect(onAddItem).toHaveBeenCalledWith(sampleItems[0]);
-      // Sheet must still be closed!
+      // Screen must still be closed!
       expect(
-        findElement((el) => el.attributes["data-testid"] === "dish-detail-panel")
+        findElement((el) => el.attributes["aria-labelledby"] === "dish-detail-title")
       ).toBeNull();
 
-      // 3. Click the dish row body button -> opens DishDetailSheet
+      // 3. Click the dish row body button -> opens DishDetailScreen
       const rowBtn = findElement(
         (el) => el.tagName === "BUTTON" && el.attributes["aria-haspopup"] === "dialog"
       );
@@ -584,11 +584,11 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
         });
       });
 
-      // Sheet is now open!
-      const sheetPanel = findElement(
-        (el) => el.attributes["data-testid"] === "dish-detail-panel"
+      // Screen is now open!
+      const detailDialog = findElement(
+        (el) => el.attributes["aria-labelledby"] === "dish-detail-title"
       );
-      expect(sheetPanel).not.toBeNull();
+      expect(detailDialog).not.toBeNull();
     } finally {
       cleanup();
     }
