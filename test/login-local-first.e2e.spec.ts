@@ -36,6 +36,8 @@ test("exposes the local-first login controls through semantic selectors", async 
     await expect(page.getByRole("button", { name: "Iniciar Sesión" })).toBeEnabled();
 
     const rememberMe = page.getByRole("checkbox", { name: /recordar/i });
+    // Disabled until the main process reports secure storage; a key press before that is ignored.
+    await expect(rememberMe).toBeEnabled({ timeout: 15_000 });
     await rememberMe.focus();
     await page.keyboard.press("Space");
     await expect(rememberMe).toBeChecked();
