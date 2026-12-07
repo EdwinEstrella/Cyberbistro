@@ -26,7 +26,9 @@ const PASSWORD = process.env.CYBERBISTRO_E2E_PASSWORD;
 const PRODUCT = process.env.CYBERBISTRO_E2E_PRODUCT;
 const hasJourneyConfig = Boolean(EMAIL && PASSWORD);
 
-const GROUP_NAME = "Elige tu carne";
+// Unique per run: a run that fails before cleanup leaves its group in the shared E2E account,
+// and a fixed name would then match several groups in the next run.
+const GROUP_NAME = `Elige tu carne ${Date.now().toString(36)}`;
 
 async function launchApp(): Promise<{
   app: ElectronApplication;
@@ -249,6 +251,10 @@ test("menu modifier groups: create, link to dish, pick in POS, and clean up", as
             await deleteBtn.click();
             await page.getByRole("button", { name: "Confirmar", exact: true }).click();
             await expect(deleteBtn).toBeHidden({ timeout: 10_000 }).catch(() => {});
+            // Push the delete before closing, or the group stays in the cloud account.
+            await page
+              .evaluate(() => (window as unknown as { electronAPI?: { triggerSync?: () => Promise<unknown> } }).electronAPI?.triggerSync?.())
+              .catch(() => undefined);
           }
         }
       } catch {
