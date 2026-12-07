@@ -148,7 +148,7 @@ function OptionRowInline({
             }
           }}
           aria-label={`Nombre de opción ${option.nombre}`}
-          className="w-full h-8 rounded-[8px] border border-transparent hover:border-border focus:border-primary bg-transparent focus:bg-background px-2 text-[13px] font-semibold text-foreground outline-none transition-colors"
+          className="w-full min-w-[120px] h-8 rounded-[8px] border border-transparent hover:border-border focus:border-primary bg-transparent focus:bg-background px-2 text-[13px] font-semibold text-foreground outline-none transition-colors"
         />
       </td>
 
@@ -175,7 +175,7 @@ function OptionRowInline({
               }
             }}
             aria-label={`Precio extra de ${option.nombre}`}
-            className={`w-full bg-transparent border-0 outline-none text-[13px] tabular-nums ${
+            className={`w-full min-w-[72px] bg-transparent border-0 outline-none text-[13px] tabular-nums ${
               option.precio_extra > 0
                 ? "text-primary font-bold"
                 : "text-foreground font-medium"
