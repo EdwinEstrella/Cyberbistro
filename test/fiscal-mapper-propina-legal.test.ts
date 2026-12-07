@@ -80,6 +80,40 @@ describe("DGII e-CF propina legal (additional tax 001)", () => {
     expect((xml.match(/<FechaHoraFirma>/g) || []).length).toBe(1);
   });
 
+  it("tags every billed line with additional tax 001 so the detail matches the header (DGII 11094)", () => {
+    const snapshot = e31Snapshot({ subtotal: 675, itbis: 121.5, propina: 67.5, total: 864 });
+    const payload = (snapshot as unknown as { invoicePayload: { items: unknown[] } }).invoicePayload;
+    payload.items = [
+      { plato_id: 1, nombre: "CHURRASCO", cantidad: 1, precio_unitario: 475, subtotal: 475, itbis: 85.5 },
+      { plato_id: 2, nombre: "JUGO", cantidad: 2, precio_unitario: 100, subtotal: 200, itbis: 36 },
+      { plato_id: 3, nombre: "ARROZ (acompañante)", cantidad: 1, precio_unitario: 0, subtotal: 0, itbis: 0 },
+    ];
+
+    const xml = createUnsignedEcfXml(snapshot, NOW);
+    const items = xml.match(/<Item>[\s\S]*?<\/Item>/g) || [];
+    expect(items).toHaveLength(3);
+
+    for (const item of items.slice(0, 2)) {
+      // The serializer pretty-prints, so compare structure with inter-tag whitespace removed.
+      expect(item.replace(/>\s+</g, "><")).toContain(
+        "<TablaImpuestoAdicional><ImpuestoAdicional><TipoImpuesto>001</TipoImpuesto></ImpuestoAdicional></TablaImpuestoAdicional><MontoItem>",
+      );
+      // XSD order: TablaImpuestoAdicional comes right before MontoItem.
+      expect(item.indexOf("<TablaImpuestoAdicional>")).toBeLessThan(item.indexOf("<MontoItem>"));
+      expect(item.indexOf("<PrecioUnitarioItem>")).toBeLessThan(item.indexOf("<TablaImpuestoAdicional>"));
+    }
+    // A zero-amount line contributes nothing to the tip, so it is not tagged.
+    expect(items[2]).not.toContain("<TablaImpuestoAdicional>");
+
+    // DGII recomputes the header amount from tagged lines: sum(MontoItem) * 10% must equal it.
+    const taggedSum = items
+      .filter((item) => item.includes("<TipoImpuesto>001</TipoImpuesto>"))
+      .map((item) => Number(/<MontoItem>([^<]+)<\/MontoItem>/.exec(item)?.[1] ?? 0))
+      .reduce((acc, value) => acc + value, 0);
+    expect((taggedSum * 0.1).toFixed(2)).toBe("67.50");
+    expect(xml).toContain("<OtrosImpuestosAdicionales>67.50</OtrosImpuestosAdicionales>");
+  });
+
   it("emits no additional-tax block when there is no propina (unchanged for tip-free invoices)", () => {
     const xml = createUnsignedEcfXml(
       e31Snapshot({ subtotal: 100, itbis: 18, propina: 0, total: 118 }),
@@ -88,6 +122,7 @@ describe("DGII e-CF propina legal (additional tax 001)", () => {
 
     expect(xml).not.toContain("<MontoImpuestoAdicional>");
     expect(xml).not.toContain("<ImpuestosAdicionales>");
+    expect(xml).not.toContain("<TablaImpuestoAdicional>");
     expect(xml).not.toContain("<TipoImpuesto>");
     expect(xml).toContain("<MontoTotal>118.00</MontoTotal>");
   });

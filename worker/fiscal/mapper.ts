@@ -344,6 +344,14 @@ export function createUnsignedEcfXml(snapshot: FiscalWorkerSnapshot, now: Date):
         ...(unidadMedida ? { UnidadMedida: unidadMedida } : {}),
         PrecioUnitarioItem: unitPrice.toFixed(2),
         ...(itemDiscount > 0 ? { DescuentoMonto: itemDiscount.toFixed(2) } : {}),
+        // The legal tip is charged on the whole consumption, so every billed line carries additional-tax
+        // code 001. DGII recomputes Totales/OtrosImpuestosAdicionales as sum(MontoItem of 001 lines) * 10%;
+        // without this tag it rejects the header amount as not matching the detail (code 11094).
+        // XSD order: ... DescuentoMonto -> TablaSubDescuento -> RecargoMonto -> TablaSubRecargo ->
+        // TablaImpuestoAdicional -> OtraMonedaDetalle -> MontoItem.
+        ...(propina > 0 && itemTotal > 0
+          ? { TablaImpuestoAdicional: { ImpuestoAdicional: [{ TipoImpuesto: "001" }] } }
+          : {}),
         MontoItem: itemTotal.toFixed(2),
       };
     }),
