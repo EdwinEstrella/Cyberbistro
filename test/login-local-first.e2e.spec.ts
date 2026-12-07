@@ -38,8 +38,15 @@ test("exposes the local-first login controls through semantic selectors", async 
     const rememberMe = page.getByRole("checkbox", { name: /recordar/i });
     // Disabled until the main process reports secure storage; a key press before that is ignored.
     await expect(rememberMe).toBeEnabled({ timeout: 15_000 });
-    await rememberMe.focus();
-    await page.keyboard.press("Space");
+    // An unfocused window (usual on CI runners) makes useElectronInputFocusRecovery ask the main
+    // process to refocus it whenever an input gains focus; that async blur/refocus can drop the key.
+    // Focus the window first, then focus-and-press in one action.
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.isVisible());
+      win?.focus();
+    });
+    await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
+    await rememberMe.press("Space");
     await expect(rememberMe).toBeChecked();
 
     await page.getByRole("button", { name: "Registrar Nueva Unidad" }).click();
