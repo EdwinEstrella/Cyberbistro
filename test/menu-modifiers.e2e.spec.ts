@@ -162,6 +162,23 @@ test("menu modifier groups: create, link to dish, pick in POS, and clean up", as
     await dishListSection.locator("button", { hasText: dishName }).first().click();
     await dishEditor.getByRole("tab", { name: "Opciones" }).click();
     await dishEditor.getByRole("button", { name: "Usar grupo existente" }).click();
+    // TEMP DIAGNOSTIC (not for merge): what does local SQLite hold right before linking?
+    {
+      const snapshot = await page.evaluate(async (name) => {
+        const api = (window as unknown as { electronAPI?: { listCatalog?: () => Promise<{ data?: Record<string, Array<Record<string, unknown>>> }> } }).electronAPI;
+        const res = await api?.listCatalog?.();
+        const data = res?.data ?? {};
+        const platos = (data.platos ?? []).filter((p) => String(p.nombre ?? "").includes(name));
+        return JSON.stringify({
+          platoCount: (data.platos ?? []).length,
+          matchingPlatos: platos.map((p) => ({ id: p.id, nombre: p.nombre, tenant_id: p.tenant_id, deleted_at: p.deleted_at })),
+          groups: (data.modifierGroups ?? []).map((g) => ({ id: g.id, nombre: g.nombre, tenant_id: g.tenant_id })),
+          links: data.platoModifierGroups ?? [],
+          tenant: data.tenant ? { id: (data.tenant as Record<string, unknown>).id } : null,
+        });
+      }, dishName);
+      console.log("[diag sqlite before link] " + snapshot);
+    }
     await dishEditor.getByRole("button", { name: new RegExp(GROUP_NAME) }).click();
     await expect(
       dishEditor.getByRole("button", { name: `Desvincular grupo ${GROUP_NAME}` }),
