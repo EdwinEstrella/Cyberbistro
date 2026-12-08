@@ -11,6 +11,7 @@ import { isPlanAtLeast } from "../../shared/lib/planFeatures";
 import {
   canAccessCocinaRoute,
   normalizeTenantRol,
+  hasSalesAccess,
   showAjustesInSidebar,
   showSoporteInSidebar,
 } from "../../shared/lib/roleNav";
@@ -137,7 +138,10 @@ function prefetchRoute(path: string) {
   void routePrefetchers[path]?.();
 }
 
-function filterMainNavForRol(rol: string | null): readonly SidebarSection[] {
+const SALES_NAV_PATHS = ["/dashboard", "/billing", "/clientes", "/tables", "/gastos", "/nomina", "/cierre", "/cuentas-pagar", "/cuentas-cobrar", "/pedidos", "/historial"];
+const ACCOUNTING_NAV_PATHS = ["/billing", "/inventario", "/gastos", "/nomina", "/compras", "/cuentas-pagar", "/cuentas-cobrar", "/historial"];
+
+function filterMainNavForRol(rol: string | null, salesAccessGranted = false): readonly SidebarSection[] {
   const normalized = normalizeTenantRol(rol);
 
   const filterItem = (item: SidebarItem, allowedPaths: readonly string[]): SidebarItem | null => {
@@ -166,13 +170,14 @@ function filterMainNavForRol(rol: string | null): readonly SidebarSection[] {
   } else if (normalized === "cocina") {
     filtered = sidebarSections.map((s) => filterSectionItems(s, ["/cocina"]));
   } else if (normalized === "cajera") {
-    const allow = ["/dashboard", "/billing", "/clientes", "/tables", "/gastos", "/nomina", "/cierre", "/cuentas-pagar", "/cuentas-cobrar", "/pedidos", "/historial"];
-    filtered = sidebarSections.map((s) => filterSectionItems(s, allow));
+    filtered = sidebarSections.map((s) => filterSectionItems(s, SALES_NAV_PATHS));
   } else if (normalized === "mesero") {
     const allow = ["/camarera", "/entregas"];
     filtered = sidebarSections.map((s) => filterSectionItems(s, allow));
   } else if (normalized === "contabilidad") {
-    const allow = ["/billing", "/inventario", "/gastos", "/nomina", "/compras", "/cuentas-pagar", "/cuentas-cobrar", "/historial"];
+    const allow = hasSalesAccess(rol, salesAccessGranted)
+      ? [...new Set([...ACCOUNTING_NAV_PATHS, ...SALES_NAV_PATHS])]
+      : ACCOUNTING_NAV_PATHS;
     filtered = sidebarSections.map((s) => filterSectionItems(s, allow));
   } else {
     filtered = sidebarSections.map((s) => filterSectionItems(s, ["/dashboard"]));
@@ -395,7 +400,7 @@ export function AppLayout() {
 function AppLayoutContent() {
   const navigate = useNavigate();
   const routerLocation = useLocation();
-  const { rol, signOut, tenantId, plan, loading, tenantAccessValidated } = useAuth();
+  const { rol, salesAccessGranted, signOut, tenantId, plan, loading, tenantAccessValidated } = useAuth();
   useWaiterPresencePublisher(tenantId, rol, tenantAccessValidated);
   const currentTenantIdRef = useRef(tenantId);
   currentTenantIdRef.current = tenantId;
@@ -768,8 +773,8 @@ function AppLayoutContent() {
   }, [routerLocation.pathname]);
 
   const sideNavSections = useMemo(() => {
-    return filterMainNavForRol(rol);
-  }, [rol]);
+    return filterMainNavForRol(rol, salesAccessGranted);
+  }, [rol, salesAccessGranted]);
 
   const sideNavItems = useMemo(() => {
     return sideNavSections.flatMap((section) => section.items.flatMap((item) => item.children ?? [item]));

@@ -8,6 +8,7 @@ export interface TenantSessionRow {
   plan?: string | null;
   allowed_branch_ids?: string[];
   default_branch_id?: string | null;
+  sales_access_granted?: boolean | null;
 }
 
 export interface TenantSessionCache extends TenantSessionRow {
@@ -58,6 +59,7 @@ export function readTenantSessionCache(): TenantSessionCache | null {
       plan: o.plan ?? 'basico',
       allowed_branch_ids: Array.isArray(o.allowed_branch_ids) ? o.allowed_branch_ids.filter((id): id is string => typeof id === "string") : [],
       default_branch_id: typeof o.default_branch_id === "string" ? o.default_branch_id : null,
+      sales_access_granted: o.sales_access_granted === true,
     };
   } catch {
     return null;
@@ -75,6 +77,7 @@ export function writeTenantSessionCache(authUserId: string, row: TenantSessionRo
       plan: row.plan ?? 'basico',
       allowed_branch_ids: row.allowed_branch_ids ?? [],
       default_branch_id: row.default_branch_id ?? null,
+      sales_access_granted: row.sales_access_granted === true,
     };
     localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
   } catch {

@@ -3,8 +3,56 @@ import {
   canDeleteInvoices,
   canEditInvoiceHeader,
   canViewBillingSummaries,
+  hasSalesAccess,
   isAppRouteAllowed,
 } from "./roleNav";
+
+describe("sales access granted to an accounting user", () => {
+  it("hasSalesAccess is true for sales roles and for a granted contador only", () => {
+    for (const rol of ["cajera", "ventas", "vendedor", "vender", "cajero"]) {
+      expect(hasSalesAccess(rol)).toBe(true);
+    }
+    expect(hasSalesAccess("contabilidad", true)).toBe(true);
+    expect(hasSalesAccess("contabilidad", false)).toBe(false);
+    expect(hasSalesAccess("contabilidad")).toBe(false);
+  });
+
+  it("the grant does nothing for roles other than contabilidad", () => {
+    for (const rol of ["mesero", "cocina", "unknown", null]) {
+      expect(hasSalesAccess(rol, true)).toBe(false);
+      for (const path of ["/dashboard", "/tables", "/cierre", "/billing"]) {
+        expect(isAppRouteAllowed(rol, path, true)).toBe(isAppRouteAllowed(rol, path));
+      }
+      expect(canEditInvoiceHeader(rol, true)).toBe(false);
+    }
+  });
+
+  it("a granted contador gets the sales screens and keeps the accounting ones", () => {
+    for (const path of ["/dashboard", "/tables", "/cierre"]) {
+      expect(isAppRouteAllowed("contabilidad", path, true)).toBe(true);
+    }
+    for (const path of ["/billing", "/inventario", "/compras", "/cuentas-pagar", "/cuentas-cobrar", "/historial"]) {
+      expect(isAppRouteAllowed("contabilidad", path, true)).toBe(true);
+    }
+    expect(isAppRouteAllowed("contabilidad", "/ajustes", true)).toBe(false);
+    expect(isAppRouteAllowed("contabilidad", "/soporte", true)).toBe(false);
+    expect(isAppRouteAllowed("contabilidad", "/cocina", true)).toBe(false);
+  });
+
+  it("a contador without the grant cannot open the sales screens", () => {
+    for (const path of ["/dashboard", "/tables", "/cierre"]) {
+      expect(isAppRouteAllowed("contabilidad", path)).toBe(false);
+      expect(isAppRouteAllowed("contabilidad", path, false)).toBe(false);
+    }
+  });
+
+  it("a granted contador can edit invoice headers but still cannot delete invoices", () => {
+    expect(canEditInvoiceHeader("contabilidad", true)).toBe(true);
+    expect(canEditInvoiceHeader("contabilidad", false)).toBe(false);
+    expect(canDeleteInvoices("contabilidad")).toBe(false);
+    expect(canViewBillingSummaries("contabilidad")).toBe(true);
+  });
+});
 
 describe("invoice permissions by role", () => {
   it("only admin can delete invoices", () => {

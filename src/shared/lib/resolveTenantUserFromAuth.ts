@@ -7,6 +7,37 @@ import { classifyTenantMembershipResolution } from './tenantAccess';
 type TenantUserAccessRow = TenantSessionRow & { activo: boolean | null };
 type TenantActiveRow = { activa: boolean | null };
 
+const TENANT_USER_SELECT = 'tenant_id, email, rol, nombre, tenants(plan)';
+const TENANT_USER_ACCESS_SELECT = 'tenant_id, email, rol, nombre, activo';
+
+/** True when PostgREST rejects the select because sales_access_granted is not migrated yet. */
+export function isMissingSalesAccessColumnError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const value = error as { code?: string; message?: string; details?: string };
+  const text = `${value.code ?? ''} ${value.message ?? ''} ${value.details ?? ''}`.toLowerCase();
+  if (!text.includes('sales_access_granted')) return false;
+  return (
+    value.code === '42703' ||
+    value.code === 'PGRST204' ||
+    text.includes('does not exist') ||
+    text.includes('schema cache')
+  );
+}
+
+/**
+ * Selects with sales_access_granted; retries without it only when the column is missing in the
+ * cloud (migration not applied yet). Any other error is returned untouched so the caller's retry
+ * and cloud-availability handling stays in charge.
+ */
+async function selectWithSalesAccessFallback<T>(
+  build: (columns: string) => PromiseLike<{ data: T | null; error: unknown }>,
+  legacyColumns: string,
+): Promise<{ data: T | null; error: unknown }> {
+  const primary = await build(`${legacyColumns}, sales_access_granted`);
+  if (!isMissingSalesAccessColumnError(primary.error)) return primary;
+  return build(legacyColumns);
+}
+
 export type TenantAccessResolution =
   | { status: 'active'; row: TenantSessionRow }
   | { status: 'blocked'; tenantId?: string }
@@ -43,6 +74,7 @@ function cachedTenantAccessForUser(
       plan: cached.plan,
       allowed_branch_ids: cached.allowed_branch_ids,
       default_branch_id: cached.default_branch_id,
+      sales_access_granted: cached.sales_access_granted === true,
     },
   };
 }
@@ -65,12 +97,16 @@ function preserveCachedAccessDuringCloudFailure(
 }
 
 async function fetchTenantUserByAuthId(authUserId: string) {
-  return supabase
-    .from('tenant_users')
-    .select('tenant_id, email, rol, nombre, tenants(plan)')
-    .eq('auth_user_id', authUserId)
-    .eq('activo', true)
-    .maybeSingle();
+  return selectWithSalesAccessFallback(
+    (columns) =>
+      supabase
+        .from('tenant_users')
+        .select(columns)
+        .eq('auth_user_id', authUserId)
+        .eq('activo', true)
+        .maybeSingle(),
+    TENANT_USER_SELECT,
+  );
 }
 
 /** Misma fila que crea Soporte con signUp + insert: email del usuario Supabase Auth. */
@@ -79,21 +115,29 @@ async function fetchTenantUserBySessionEmail(email: string) {
   if (!normalized) {
     return { data: null as any, error: null as null };
   }
-  return supabase
-    .from('tenant_users')
-    .select('tenant_id, email, rol, nombre, tenants(plan)')
-    .ilike('email', normalized)
-    .is('auth_user_id', null)
-    .eq('activo', true)
-    .maybeSingle();
+  return selectWithSalesAccessFallback(
+    (columns) =>
+      supabase
+        .from('tenant_users')
+        .select(columns)
+        .ilike('email', normalized)
+        .is('auth_user_id', null)
+        .eq('activo', true)
+        .maybeSingle(),
+    TENANT_USER_SELECT,
+  );
 }
 
 async function fetchAnyTenantUserByAuthId(authUserId: string) {
-  return supabase
-    .from('tenant_users')
-    .select('tenant_id, email, rol, nombre, activo')
-    .eq('auth_user_id', authUserId)
-    .maybeSingle();
+  return selectWithSalesAccessFallback(
+    (columns) =>
+      supabase
+        .from('tenant_users')
+        .select(columns)
+        .eq('auth_user_id', authUserId)
+        .maybeSingle(),
+    TENANT_USER_ACCESS_SELECT,
+  );
 }
 
 async function fetchAnyTenantUserBySessionEmail(email: string) {
@@ -101,12 +145,16 @@ async function fetchAnyTenantUserBySessionEmail(email: string) {
   if (!normalized) {
     return { data: null as TenantUserAccessRow | null, error: null as null };
   }
-  return supabase
-    .from('tenant_users')
-    .select('tenant_id, email, rol, nombre, activo')
-    .ilike('email', normalized)
-    .is('auth_user_id', null)
-    .maybeSingle();
+  return selectWithSalesAccessFallback(
+    (columns) =>
+      supabase
+        .from('tenant_users')
+        .select(columns)
+        .ilike('email', normalized)
+        .is('auth_user_id', null)
+        .maybeSingle(),
+    TENANT_USER_ACCESS_SELECT,
+  );
 }
 
 async function fetchTenantActiveState(tenantId: string) {
@@ -146,6 +194,7 @@ async function resolveActiveTenantUserRow(
         rol: rawRow.rol,
         nombre: rawRow.nombre,
         plan: rawRow.tenants?.plan ?? rawRow.plan ?? 'basico',
+        sales_access_granted: rawRow.sales_access_granted === true,
       },
     };
   }
@@ -161,6 +210,7 @@ async function resolveActiveTenantUserRow(
       rol: rawRow.rol,
       nombre: rawRow.nombre,
       plan: rawRow.tenants?.plan ?? rawRow.plan ?? 'basico',
+      sales_access_granted: rawRow.sales_access_granted === true,
     },
   };
 }
@@ -267,6 +317,7 @@ export async function resolveTenantAccessForSession(user: User): Promise<TenantA
         plan: membership.plan ?? 'basico',
         allowed_branch_ids: Array.isArray(membership.allowed_branch_ids) ? membership.allowed_branch_ids : [],
         default_branch_id: typeof membership.default_branch_id === "string" ? membership.default_branch_id : null,
+        sales_access_granted: membership.sales_access_granted === true,
       },
     };
   }
@@ -355,6 +406,7 @@ export async function resolveTenantAccessForSession(user: User): Promise<TenantA
         plan: inactiveRow.plan ?? 'basico',
         allowed_branch_ids: inactiveRow.allowed_branch_ids,
         default_branch_id: inactiveRow.default_branch_id,
+        sales_access_granted: inactiveRow.sales_access_granted === true,
       },
     };
   }

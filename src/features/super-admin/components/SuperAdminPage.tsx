@@ -199,7 +199,8 @@ export function SuperAdminPage() {
       supabase.from("tenants").select("*"),
       supabase
         .from("tenant_users")
-        .select("id, tenant_id, email, rol, nombre, activo, auth_user_id"),
+        // "*" keeps the page working before and after the sales_access_granted migration.
+        .select("*"),
     ]);
 
     if (tenantRes.error) {
@@ -581,6 +582,34 @@ export function SuperAdminPage() {
     );
   }
 
+  async function setSalesAccess(row: TenantUserRow, granted: boolean) {
+    setRowActionId(row.id);
+    setError("");
+
+    const { error: rpcError } = await supabase.rpc("cloudix_super_admin_set_sales_access", {
+      p_tenant_user_id: row.id,
+      p_granted: granted,
+    });
+
+    setRowActionId(null);
+
+    if (rpcError) {
+      const msg = `No se pudo cambiar el permiso de venta: ${rpcError.message}`;
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setTenantUsers((prev) =>
+      prev.map((user) => (user.id === row.id ? { ...user, sales_access_granted: granted } : user)),
+    );
+    toast.success(
+      granted
+        ? `${row.email} ahora también puede vender.`
+        : `${row.email} ya no puede vender.`,
+    );
+  }
+
   function blockTenant(tenant: TenantRow) {
     showConfirm(
       `Bloquear restaurante "${tenant.nombre_negocio || tenant.id}"?\n\nEsto suspende temporalmente el restaurante sin cambiar el estado individual de sus usuarios ni borrar facturas o historial.`,
@@ -750,6 +779,7 @@ export function SuperAdminPage() {
             <UsersTab
               users={selectedTenantCard.users}
               onDeleteUser={deleteTenantUser}
+              onSetSalesAccess={setSalesAccess}
               rowActionId={rowActionId}
             />
           </TabsContent>

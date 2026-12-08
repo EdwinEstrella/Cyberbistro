@@ -143,6 +143,19 @@ describe("getRoleGuardDecision", () => {
     }
   });
 
+  it("contabilidad with sales access can open the register; without it, is redirected to billing", () => {
+    const base = {
+      loading: false,
+      isAuthenticated: true,
+      userExists: true,
+      tenantId: "tenant-1",
+      rol: "contabilidad",
+      pathname: "/dashboard",
+    };
+    expect(getRoleGuardDecision({ ...base, salesAccessGranted: true })).toEqual({ type: "allow" });
+    expect(getRoleGuardDecision(base)).toEqual({ type: "redirect_role", to: "/billing" });
+  });
+
   it("cajera puede abrir nómina", () => {
     expect(
       getRoleGuardDecision({

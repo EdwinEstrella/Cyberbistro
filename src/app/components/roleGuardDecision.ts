@@ -6,6 +6,7 @@ type DecisionInput = {
   userExists: boolean;
   tenantId: string | null;
   rol: string | null;
+  salesAccessGranted?: boolean;
   pathname: string;
   tenantAccessDeniedReason?: 'blocked' | 'unlinked' | null;
   tenantAccessValidated?: boolean;
@@ -28,7 +29,7 @@ export function getRoleGuardDecision(input: DecisionInput): RoleGuardDecision {
   if (input.userExists && !input.tenantId) {
     return { type: "tenant_access_denied", reason: input.tenantAccessDeniedReason ?? 'unlinked' };
   }
-  if (!isAppRouteAllowed(input.rol, input.pathname)) {
+  if (!isAppRouteAllowed(input.rol, input.pathname, input.salesAccessGranted === true)) {
     return { type: "redirect_role", to: defaultRouteForRol(input.rol) };
   }
   return { type: "allow" };

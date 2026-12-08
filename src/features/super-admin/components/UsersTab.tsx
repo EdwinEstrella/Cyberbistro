@@ -8,10 +8,35 @@ import { formatRoleLabel, type ManagedUserRole } from "../../../shared/lib/tenan
 interface UsersTabProps {
   users: TenantUserRow[];
   onDeleteUser: (user: TenantUserRow) => void;
+  onSetSalesAccess: (user: TenantUserRow, granted: boolean) => void;
   rowActionId: string | null;
 }
 
-export function UsersTab({ users, onDeleteUser, rowActionId }: UsersTabProps) {
+interface SalesAccessToggleProps {
+  user: TenantUserRow;
+  disabled: boolean;
+  onSetSalesAccess: (user: TenantUserRow, granted: boolean) => void;
+}
+
+/** Only accounting users can receive the sales grant; other roles render nothing. */
+export function SalesAccessToggle({ user, disabled, onSetSalesAccess }: SalesAccessToggleProps) {
+  if (user.rol !== "contabilidad") return null;
+  const granted = user.sales_access_granted === true;
+  return (
+    <label className="inline-flex items-center gap-1.5 text-xs text-[#adaaaa] cursor-pointer select-none">
+      <input
+        type="checkbox"
+        className="h-3.5 w-3.5 accent-[#59ee50] cursor-pointer"
+        checked={granted}
+        disabled={disabled}
+        onChange={(event) => onSetSalesAccess(user, event.target.checked)}
+      />
+      También puede vender
+    </label>
+  );
+}
+
+export function UsersTab({ users, onDeleteUser, onSetSalesAccess, rowActionId }: UsersTabProps) {
   if (users.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-[16px] border border-dashed border-[rgba(72,72,71,0.3)] p-12 text-center bg-[#131313]">
@@ -114,16 +139,19 @@ export function UsersTab({ users, onDeleteUser, rowActionId }: UsersTabProps) {
                         Protegido
                       </span>
                     ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={isDeleting}
-                        onClick={() => onDeleteUser(user)}
-                        className="h-8 gap-1 text-xs rounded-[10px] border border-[rgba(255,113,108,0.3)] text-[#ff716c] hover:bg-[rgba(255,113,108,0.1)] hover:text-white cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        {isDeleting ? "Eliminando..." : "Eliminar"}
-                      </Button>
+                      <div className="inline-flex items-center gap-3">
+                        <SalesAccessToggle user={user} disabled={isDeleting} onSetSalesAccess={onSetSalesAccess} />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={isDeleting}
+                          onClick={() => onDeleteUser(user)}
+                          className="h-8 gap-1 text-xs rounded-[10px] border border-[rgba(255,113,108,0.3)] text-[#ff716c] hover:bg-[rgba(255,113,108,0.1)] hover:text-white cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {isDeleting ? "Eliminando..." : "Eliminar"}
+                        </Button>
+                      </div>
                     )}
                   </TableCell>
                 </TableRow>
@@ -180,16 +208,19 @@ export function UsersTab({ users, onDeleteUser, rowActionId }: UsersTabProps) {
                     Protegido
                   </span>
                 ) : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={isDeleting}
-                    onClick={() => onDeleteUser(user)}
-                    className="h-7 px-2 text-xs rounded-[10px] border border-[rgba(255,113,108,0.3)] text-[#ff716c] hover:bg-[rgba(255,113,108,0.1)] hover:text-white cursor-pointer"
-                  >
-                    <Trash2 className="h-3 w-3 mr-1" />
-                    {isDeleting ? "..." : "Eliminar"}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <SalesAccessToggle user={user} disabled={isDeleting} onSetSalesAccess={onSetSalesAccess} />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={isDeleting}
+                      onClick={() => onDeleteUser(user)}
+                      className="h-7 px-2 text-xs rounded-[10px] border border-[rgba(255,113,108,0.3)] text-[#ff716c] hover:bg-[rgba(255,113,108,0.1)] hover:text-white cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3 mr-1" />
+                      {isDeleting ? "..." : "Eliminar"}
+                    </Button>
+                  </div>
                 )}
               </div>
             </div>

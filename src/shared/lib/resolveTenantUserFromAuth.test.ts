@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => {
   const from = vi.fn(() => ({ select }));
   const rpc = vi.fn();
   const state = { tenantCache: null as any, isSuperAdmin: false as boolean };
-  return { maybeSingle, eq, ilike, is, from, rpc, state };
+  return { maybeSingle, eq, ilike, is, select, from, rpc, state };
 });
 
 vi.mock("./superAdmin", async (importOriginal) => {
@@ -42,6 +42,7 @@ describe("resolveTenantUserForSession", () => {
     mocks.ilike.mockClear();
     mocks.is.mockClear();
     mocks.from.mockClear();
+    mocks.select.mockClear();
     mocks.rpc.mockReset();
     mocks.state.tenantCache = null;
     mocks.state.isSuperAdmin = false;
@@ -150,6 +151,7 @@ describe("resolveTenantUserForSession", () => {
         rol: "admin",
         nombre: "Offline",
         plan: "profesional",
+        sales_access_granted: false,
       },
     });
   });
@@ -177,8 +179,79 @@ describe("resolveTenantUserForSession", () => {
         rol: "cajera",
         nombre: "Caja",
         plan: "basico",
+        sales_access_granted: false,
       },
     });
+  });
+
+  it("carries the sales grant from the membership RPC", async () => {
+    mocks.rpc.mockResolvedValueOnce({
+      data: [{ tenant_id: "t5", email: "k@x.com", rol: "contabilidad", nombre: "K", plan: "basico", sales_access_granted: true }],
+      error: null,
+    });
+
+    const result = await resolveTenantAccessForSession({ id: "auth-k", email: "k@x.com" } as any);
+
+    expect(result).toMatchObject({ status: "active", row: { rol: "contabilidad", sales_access_granted: true } });
+  });
+
+  it("defaults the sales grant to false when the membership RPC does not return it", async () => {
+    mocks.rpc.mockResolvedValueOnce({
+      data: [{ tenant_id: "t6", email: "k2@x.com", rol: "contabilidad", nombre: "K2", plan: "basico" }],
+      error: null,
+    });
+
+    const result = await resolveTenantAccessForSession({ id: "auth-k2", email: "k2@x.com" } as any);
+
+    expect(result).toMatchObject({ status: "active", row: { sales_access_granted: false } });
+  });
+
+  it("keeps a cached sales grant through a cloud outage", async () => {
+    mocks.state.tenantCache = {
+      authUserId: "auth-k3",
+      tenant_id: "tenant-k3",
+      email: "k3@x.com",
+      rol: "contabilidad",
+      nombre: "K3",
+      plan: "basico",
+      sales_access_granted: true,
+    };
+    const dnsError = new TypeError("Failed to fetch");
+    mocks.maybeSingle.mockResolvedValue({ data: null, error: dnsError });
+    mocks.rpc.mockResolvedValue({ data: null, error: dnsError });
+
+    const result = await resolveTenantAccessForSession({ id: "auth-k3", email: "k3@x.com" } as any);
+
+    expect(result).toMatchObject({ status: "active", row: { sales_access_granted: true } });
+  });
+
+  it("retries the direct select without the grant column only when the column is missing", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: [], error: null });
+    mocks.maybeSingle
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: "42703", message: "column tenant_users.sales_access_granted does not exist" },
+      })
+      .mockResolvedValueOnce({
+        data: { tenant_id: "t7", email: "u7@x.com", rol: "admin", nombre: "U7", tenants: { plan: "basico" } },
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: { activa: true }, error: null });
+
+    const result = await resolveTenantAccessForSession({ id: "auth-7", email: "u7@x.com" } as any);
+
+    expect(result).toMatchObject({ status: "active", row: { tenant_id: "t7", sales_access_granted: false } });
+    expect(mocks.select).toHaveBeenCalledWith("tenant_id, email, rol, nombre, tenants(plan), sales_access_granted");
+    expect(mocks.select).toHaveBeenCalledWith("tenant_id, email, rol, nombre, tenants(plan)");
+  });
+
+  it("does not retry the select on errors unrelated to the grant column", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: [], error: null });
+    mocks.maybeSingle.mockResolvedValue({ data: null, error: { code: "42501", message: "permission denied" } });
+
+    await resolveTenantAccessForSession({ id: "auth-8", email: null } as any);
+
+    expect(mocks.select).not.toHaveBeenCalledWith("tenant_id, email, rol, nombre, tenants(plan)");
   });
 
   it("otorga acceso super admin si fetchIsSuperAdmin retorna true, sin importar el email", async () => {

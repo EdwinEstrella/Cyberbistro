@@ -296,7 +296,7 @@ function ymdToLongLabel(ymd: string): string {
 }
 
 export function Billing() {
-  const { tenantId, loading: authLoading, rol, plan } = useAuth();
+  const { tenantId, loading: authLoading, rol, salesAccessGranted, plan } = useAuth();
   const { activeSucursalId } = useSucursal();
   // theme was declared but never read
   const [view, setView] = useState<BillingView>("facturas");
@@ -870,7 +870,7 @@ export function Billing() {
   }, [cycleSummaries, invoices, expenses]);
 
   const canDeleteInvoices = canDeleteInvoicesForRol(rol);
-  const canEditInvoices = canEditInvoiceHeader(rol);
+  const canEditInvoices = canEditInvoiceHeader(rol, salesAccessGranted);
   const showSummaries = canViewBillingSummaries(rol);
 
   const emptyInvoicesMessage = searchActive

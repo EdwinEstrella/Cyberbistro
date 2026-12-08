@@ -59,27 +59,53 @@ export function canAccessCocinaRoute(rol: string | null): boolean {
   return normalized === "admin" || normalized === "cocina";
 }
 
+const SALES_PATHS: readonly string[] = [
+  ...VENTA_PATHS,
+  CIERRE_PATH,
+  GASTOS_PATH,
+  NOMINA_PATH,
+  BILLING_PATH,
+  HISTORIAL_PATH,
+  "/fiscal",
+];
+
+const ACCOUNTING_PATHS: readonly string[] = [
+  BILLING_PATH,
+  "/inventario",
+  GASTOS_PATH,
+  NOMINA_PATH,
+  "/compras",
+  "/cuentas-pagar",
+  "/cuentas-cobrar",
+  "/fiscal",
+  HISTORIAL_PATH,
+];
+
+/**
+ * Sales permissions: the sales role itself, or an accounting user the platform
+ * super admin granted sales access to (tenant_users.sales_access_granted).
+ * The grant only applies to contabilidad; the server enforces the same rule.
+ */
+export function hasSalesAccess(rol: string | null, salesAccessGranted = false): boolean {
+  const normalized = normalizeTenantRol(rol);
+  if (normalized === "cajera") return true;
+  return normalized === "contabilidad" && salesAccessGranted;
+}
+
 /** Rutas bajo AppLayout permitidas para el rol (pathname exacto, hash router). */
-export function isAppRouteAllowed(rol: string | null, pathname: string): boolean {
+export function isAppRouteAllowed(rol: string | null, pathname: string, salesAccessGranted = false): boolean {
   const normalized = normalizeTenantRol(rol);
   if (normalized === SUPER_ADMIN_ROLE) return pathname === SUPER_ADMIN_ROUTE;
   if (normalized === "admin") return true;
   if (pathname === "/ajustes" || pathname === "/soporte") return false;
   if (normalized === "cocina") return pathname === "/cocina";
-  if (normalized === "cajera") {
-    if ((VENTA_PATHS as readonly string[]).includes(pathname)) return true;
-    if (pathname === CIERRE_PATH) return true;
-    if (pathname === GASTOS_PATH) return true;
-    if (pathname === NOMINA_PATH) return true;
-    if (pathname === BILLING_PATH) return true;
-    if (pathname === HISTORIAL_PATH || pathname === "/fiscal") return true;
-    return false;
-  }
+  if (normalized === "cajera") return SALES_PATHS.includes(pathname);
   if (normalized === "mesero") {
     return pathname === "/camarera" || pathname === "/entregas";
   }
   if (normalized === "contabilidad") {
-    return ["/billing", "/inventario", "/gastos", NOMINA_PATH, "/compras", "/cuentas-pagar", "/cuentas-cobrar", "/fiscal", HISTORIAL_PATH].includes(pathname);
+    if (ACCOUNTING_PATHS.includes(pathname)) return true;
+    return hasSalesAccess(normalized, salesAccessGranted) && SALES_PATHS.includes(pathname);
   }
   return pathname === "/dashboard";
 }
@@ -89,10 +115,9 @@ export function canDeleteInvoices(rol: string | null): boolean {
   return normalizeTenantRol(rol) === "admin";
 }
 
-/** Admin and sales (cajera) may correct an invoice header (NCF, client, notes). */
-export function canEditInvoiceHeader(rol: string | null): boolean {
-  const normalized = normalizeTenantRol(rol);
-  return normalized === "admin" || normalized === "cajera";
+/** Admin and sales may correct an invoice header (NCF, client, notes). */
+export function canEditInvoiceHeader(rol: string | null, salesAccessGranted = false): boolean {
+  return normalizeTenantRol(rol) === "admin" || hasSalesAccess(rol, salesAccessGranted);
 }
 
 /**

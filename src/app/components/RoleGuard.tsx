@@ -60,7 +60,7 @@ function TenantAccessDenied({
 }
 
 export function RoleGuard({ children }: { children: ReactNode }) {
-  const { loading, isAuthenticated, rol, tenantId, user, signOut, refreshSession, tenantAccessDeniedReason, tenantAccessValidated } = useAuth();
+  const { loading, isAuthenticated, rol, salesAccessGranted, tenantId, user, signOut, refreshSession, tenantAccessDeniedReason, tenantAccessValidated } = useAuth();
   const location = useLocation();
   const decision = getRoleGuardDecision({
     loading,
@@ -68,6 +68,7 @@ export function RoleGuard({ children }: { children: ReactNode }) {
     userExists: Boolean(user),
     tenantId,
     rol,
+    salesAccessGranted,
     pathname: location.pathname,
     tenantAccessDeniedReason,
     tenantAccessValidated,

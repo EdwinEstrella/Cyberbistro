@@ -92,7 +92,7 @@ import {
 import { CartLineOptionsSummary } from "../../pos/components/CartLineOptionsSummary";
 import { groupConsumosForFactura } from "../../billing/lib/groupConsumosForFactura";
 import { cacheLogoFromUrl } from "../../../shared/lib/logoCache";
-import { normalizeTenantRol } from "../../../shared/lib/roleNav";
+import { hasSalesAccess, normalizeTenantRol } from "../../../shared/lib/roleNav";
 import { isDesktopCloudUnavailable, isDesktopRuntime } from "../../../shared/lib/cloudAvailability";
 import { CustomerSelect } from "../../clientes/components/CustomerSelect";
 import type { Customer } from "../../clientes/lib/customers";
@@ -157,24 +157,23 @@ interface Consumo {
 }
 
 const ITBIS = 0.18;
-const CONSUMO_DELETE_STAFF_ROLES = new Set(["cajera", "mesero"]);
-
-function canDeleteOpenConsumo(rol: string | null | undefined, userId: string | null | undefined, consumo: Consumo) {
+function canDeleteOpenConsumo(
+  rol: string | null | undefined,
+  salesAccessGranted: boolean,
+  userId: string | null | undefined,
+  consumo: Consumo,
+) {
   const normalizedRole = normalizeTenantRol(rol ?? null);
   const isOpenUnbilled = consumo.factura_id == null && consumo.estado !== "pagado";
   if (!isOpenUnbilled) return false;
   if (normalizedRole === "admin") return true;
-  return Boolean(
-    userId &&
-    normalizedRole &&
-    CONSUMO_DELETE_STAFF_ROLES.has(normalizedRole) &&
-    consumo.created_by_auth_user_id === userId
-  );
+  const isDeletingStaff = normalizedRole === "mesero" || hasSalesAccess(rol ?? null, salesAccessGranted);
+  return Boolean(userId && isDeletingStaff && consumo.created_by_auth_user_id === userId);
 }
 
 export function Dashboard() {
   const { query: cartSearchQuery } = useVentaCartSearch();
-  const { tenantId, user, rol, plan, loading: authLoading } = useAuth();
+  const { tenantId, user, rol, salesAccessGranted, plan, loading: authLoading } = useAuth();
   const { activeSucursalId, loading: sucursalLoading } = useSucursal();
   const location = useLocation();
   const { theme } = useTheme();
@@ -762,7 +761,7 @@ export function Dashboard() {
     const consumo = mesaConsumos.find((c) => c.id === consumoId);
     if (!consumo) return;
 
-    if (!canDeleteOpenConsumo(rol, user?.id, consumo)) {
+    if (!canDeleteOpenConsumo(rol, salesAccessGranted, user?.id, consumo)) {
       setDeleteConfirm({
         open: true,
         title: "Sin Permiso",
@@ -1777,7 +1776,7 @@ export function Dashboard() {
                         <span className="font-['Space_Grotesk',sans-serif] font-bold text-[#ff906d] text-[13px] tabular-nums">
                           {formatMoney(Number(c.subtotal))}
                         </span>
-                        {canDeleteOpenConsumo(rol, user?.id, c) && (
+                        {canDeleteOpenConsumo(rol, salesAccessGranted, user?.id, c) && (
                           <button
                             onClick={() => void deleteConsumo(c.id)}
                             disabled={deletingConsumoId === c.id}

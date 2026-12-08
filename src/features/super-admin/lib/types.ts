@@ -20,6 +20,8 @@ export interface TenantUserRow {
   nombre: string | null;
   activo: boolean | null;
   auth_user_id: string | null;
+  /** Super-admin-only grant of sales permissions to a contabilidad user. Absent before the migration. */
+  sales_access_granted?: boolean | null;
 }
 
 export interface TenantRow {

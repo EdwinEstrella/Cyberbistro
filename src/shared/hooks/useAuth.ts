@@ -24,6 +24,7 @@ interface TenantUser {
   plan: string;
   allowedBranchIds: string[];
   defaultBranchId: string | null;
+  salesAccessGranted: boolean;
 }
 
 interface SharedAuthState {
@@ -43,6 +44,7 @@ function rowToTenantUser(data: TenantSessionRow): TenantUser {
     plan: data.plan ?? 'basico',
     allowedBranchIds: data.allowed_branch_ids ?? [],
     defaultBranchId: data.default_branch_id ?? null,
+    salesAccessGranted: data.sales_access_granted === true,
   };
 }
 
@@ -858,6 +860,7 @@ export function useAuth() {
     tenantId: tenantUserEffective?.tenant_id ?? null,
     rol: tenantUserEffective?.rol ?? null,
     plan: tenantUserEffective?.plan ?? null,
+    salesAccessGranted: tenantUserEffective?.salesAccessGranted ?? false,
     loading,
     signOut,
     isAuthenticated: !!user,
