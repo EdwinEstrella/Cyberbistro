@@ -17,6 +17,15 @@ export interface UseDishModifiersResult {
   groupsForDish: (platoId: number) => ModifierGroup[];
 }
 
+export interface UseDishModifiersOptions {
+  /**
+   * Tenant switch `pos_modifier_picker_enabled`. When explicitly `false`, the
+   * point of sale treats every dish as having no modifier groups. A missing
+   * value means enabled (current behavior).
+   */
+  pickerEnabled?: boolean;
+}
+
 /**
  * Pure helper to resolve modifier groups for a dish given feature gating and catalog.
  */
@@ -24,20 +33,23 @@ export function resolveDishModifierGroups(
   platoId: number,
   catalog: ModifierCatalog | null,
   enabled: boolean,
+  pickerEnabled?: boolean,
 ): ModifierGroup[] {
-  if (!enabled || !catalog) return [];
+  if (!enabled || pickerEnabled === false || !catalog) return [];
   return buildDishModifierGroups(platoId, catalog);
 }
 
 /**
  * Loads the tenant's modifier catalog once per tenant when `menu_modifiers` is
- * enabled on the tenant's plan. When disabled, returns `[]` for every dish.
+ * enabled on the tenant's plan and the POS picker switch is on. When disabled,
+ * returns `[]` for every dish.
  */
 export function useDishModifiers(
   tenantId: string | null | undefined,
   plan: string | null | undefined,
+  options?: UseDishModifiersOptions,
 ): UseDishModifiersResult {
-  const enabled = canUseFeature(plan, "menu_modifiers");
+  const enabled = canUseFeature(plan, "menu_modifiers") && options?.pickerEnabled !== false;
   const [catalog, setCatalog] = useState<ModifierCatalog | null>(null);
   const [loading, setLoading] = useState(false);
 

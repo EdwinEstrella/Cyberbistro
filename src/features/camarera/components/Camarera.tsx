@@ -16,6 +16,7 @@ import { ConfirmModal } from "../../../shared/components/ConfirmModal";
 import { useSucursal } from "../../../app/context/SucursalContext";
 import { buildOrderWrites, splitCartByDestination } from "../../pos/lib/orderWrites";
 import { useKitchenEnabled } from "../../../shared/lib/tenantKitchenSettings";
+import { loadTenantBillingSettings } from "../../../shared/lib/tenantBillingSettings";
 import { printDispatchSlip } from "../../../shared/lib/dispatchSlip";
 import {
   optionsFingerprint,
@@ -181,7 +182,8 @@ export function Camarera() {
   const { activeSucursalId } = useSucursal();
   const kitchenEnabled = useKitchenEnabled(tenantId);
   const { formatMoney } = useTenantCurrency();
-  const { groupsForDish } = useDishModifiers(tenantId, plan);
+  const [posModifierPickerEnabled, setPosModifierPickerEnabled] = useState(true);
+  const { groupsForDish } = useDishModifiers(tenantId, plan, { pickerEnabled: posModifierPickerEnabled });
   const [platos, setPlatos] = useState<Plato[]>([]);
   const [mesas, setMesas] = useState<MesaOption[]>([]);
   const [selectedMesaNumero, setSelectedMesaNumero] = useState<number | null>(null);
@@ -204,6 +206,18 @@ export function Camarera() {
 
   const [confirmState, setConfirmState] = useState<{ open: boolean; message: string; onConfirm: () => void, title?: string, variant?: "danger" | "primary" }>({ open: false, message: "", onConfirm: () => {} });
   const showConfirm = (message: string, onConfirm: () => void, title = "Confirmar", variant: "danger" | "primary" = "danger") => setConfirmState({ open: true, message, onConfirm, title, variant });
+
+  useEffect(() => {
+    if (!tenantId) return;
+    let cancelled = false;
+    void loadTenantBillingSettings(tenantId).then((settings) => {
+      if (cancelled || !settings) return;
+      setPosModifierPickerEnabled(settings.posModifierPickerEnabled);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [tenantId]);
 
   useEffect(() => {
     if (authLoading) return;

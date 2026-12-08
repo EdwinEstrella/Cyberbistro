@@ -48,6 +48,15 @@ describe("normalizeTenantBillingSettings", () => {
     expect(normalizeTenantBillingSettings({ itbis_incluido_en_precio: true }).itbisIncluded).toBe(true);
   });
 
+  it("defaults posModifierPickerEnabled to true and only turns it off when explicitly false", () => {
+    expect(normalizeTenantBillingSettings(null).posModifierPickerEnabled).toBe(true);
+    expect(normalizeTenantBillingSettings({}).posModifierPickerEnabled).toBe(true);
+    expect(normalizeTenantBillingSettings({ pos_modifier_picker_enabled: null }).posModifierPickerEnabled).toBe(true);
+    expect(normalizeTenantBillingSettings({ pos_modifier_picker_enabled: undefined }).posModifierPickerEnabled).toBe(true);
+    expect(normalizeTenantBillingSettings({ pos_modifier_picker_enabled: true }).posModifierPickerEnabled).toBe(true);
+    expect(normalizeTenantBillingSettings({ pos_modifier_picker_enabled: false }).posModifierPickerEnabled).toBe(false);
+  });
+
   it("maps ecfAuthorizedTypes when present, returns null when absent, and handles malformed values safely", () => {
     // Present valid ranges
     const present = normalizeTenantBillingSettings({

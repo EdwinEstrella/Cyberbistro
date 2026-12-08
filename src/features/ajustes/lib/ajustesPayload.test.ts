@@ -19,6 +19,7 @@ function createMockConfig(overrides?: Partial<AjustesConfig>): AjustesConfig {
     propina_cobro_por_defecto: true,
     kitchen_enabled: true,
     sin_comprobante_por_defecto: false,
+    pos_modifier_picker_enabled: true,
     ncf_fiscal_activo: false,
     fiscal_mode: "internal_receipt",
     ecf_environment: "certification",
@@ -203,6 +204,17 @@ describe("buildAjustesSavePayload", () => {
     const payloadDefault = buildAjustesSavePayload({ config: createMockConfig({ sin_comprobante_por_defecto: undefined as unknown as boolean }) });
     expect(payloadDefault.sin_comprobante_por_defecto).toBe(false);
   });
+
+  it("handles pos_modifier_picker_enabled in payload (saving true, false, and defaulting to true)", () => {
+    const payloadTrue = buildAjustesSavePayload({ config: createMockConfig({ pos_modifier_picker_enabled: true }) });
+    expect(payloadTrue.pos_modifier_picker_enabled).toBe(true);
+
+    const payloadFalse = buildAjustesSavePayload({ config: createMockConfig({ pos_modifier_picker_enabled: false }) });
+    expect(payloadFalse.pos_modifier_picker_enabled).toBe(false);
+
+    const payloadDefault = buildAjustesSavePayload({ config: createMockConfig({ pos_modifier_picker_enabled: undefined as unknown as boolean }) });
+    expect(payloadDefault.pos_modifier_picker_enabled).toBe(true);
+  });
 });
 
 describe("mapTenantRowToAjustesConfig", () => {
@@ -241,5 +253,12 @@ describe("mapTenantRowToAjustesConfig", () => {
     expect(config.fiscal_mode).toBe("dgii_ecf");
     expect(config.ncf_fiscal_activo).toBe(true);
     expect(config.ncf_tipo_default).toBe("E31");
+  });
+
+  it("defaults pos_modifier_picker_enabled to true and only turns it off when explicitly false", () => {
+    expect(mapTenantRowToAjustesConfig({}).pos_modifier_picker_enabled).toBe(true);
+    expect(mapTenantRowToAjustesConfig({ pos_modifier_picker_enabled: null }).pos_modifier_picker_enabled).toBe(true);
+    expect(mapTenantRowToAjustesConfig({ pos_modifier_picker_enabled: true }).pos_modifier_picker_enabled).toBe(true);
+    expect(mapTenantRowToAjustesConfig({ pos_modifier_picker_enabled: false }).pos_modifier_picker_enabled).toBe(false);
   });
 });

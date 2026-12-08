@@ -13,6 +13,7 @@ export interface TenantBillingSettingsRow {
   propina_cobro_por_defecto?: boolean | null;
   itbis_incluido_en_precio?: boolean | null;
   sin_comprobante_por_defecto?: boolean | null;
+  pos_modifier_picker_enabled?: boolean | null;
   ecf_environment?: string | null;
   rnc?: string | null;
   nombre?: string | null;
@@ -37,6 +38,8 @@ export interface TenantBillingSettings {
   itbisIncluded?: boolean;
   /** "Sin comprobante" checkout switch starts ON for every sale. */
   sinComprobantePorDefecto?: boolean;
+  /** Point of sale opens the dish option picker; false adds the dish directly. Defaults to true. */
+  posModifierPickerEnabled: boolean;
   ecfEnvironment?: string | null;
   rnc?: string | null;
   nombre?: string | null;
@@ -56,6 +59,8 @@ const TENANT_BILLING_SETTINGS_SELECT_LEGACY =
 const TENANT_BILLING_SETTINGS_SELECT_WITH_ITBIS_INCLUDED = `${TENANT_BILLING_SETTINGS_SELECT_LEGACY}, itbis_incluido_en_precio`;
 
 const TENANT_BILLING_SETTINGS_SELECT = `${TENANT_BILLING_SETTINGS_SELECT_WITH_ITBIS_INCLUDED}, sin_comprobante_por_defecto`;
+
+const TENANT_BILLING_SETTINGS_SELECT_WITH_POS_MODIFIER_PICKER = `${TENANT_BILLING_SETTINGS_SELECT}, pos_modifier_picker_enabled`;
 
 function parseAuthorizedEcfTypes(raw: unknown): string[] | null {
   if (raw == null) return null;
@@ -88,6 +93,7 @@ export function normalizeTenantBillingSettings(
     defaultPropinaEnabled: Boolean(row?.propina_cobro_por_defecto),
     itbisIncluded: Boolean(row?.itbis_incluido_en_precio),
     sinComprobantePorDefecto: Boolean(row?.sin_comprobante_por_defecto),
+    posModifierPickerEnabled: row?.pos_modifier_picker_enabled !== false,
     ecfEnvironment: row?.ecf_environment || "certification",
     rnc: row?.rnc,
     nombre: row?.nombre ?? row?.nombre_negocio,
@@ -124,12 +130,21 @@ export async function loadTenantBillingSettings(
   try {
     res = (await supabase
       .from("tenants")
-      .select(TENANT_BILLING_SETTINGS_SELECT)
+      .select(TENANT_BILLING_SETTINGS_SELECT_WITH_POS_MODIFIER_PICKER)
       .eq("id", tenantId)
       .maybeSingle()) as CloudRes;
 
     if (res.error) {
       // The cloud may not have the newest column yet: retry without it, keeping the older columns.
+      res = (await supabase
+        .from("tenants")
+        .select(TENANT_BILLING_SETTINGS_SELECT)
+        .eq("id", tenantId)
+        .maybeSingle()) as CloudRes;
+    }
+
+    if (res.error) {
+      // Older cloud: retry without sin_comprobante_por_defecto too.
       res = (await supabase
         .from("tenants")
         .select(TENANT_BILLING_SETTINGS_SELECT_WITH_ITBIS_INCLUDED)

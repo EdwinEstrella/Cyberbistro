@@ -14,6 +14,7 @@ export interface AjustesConfig {
   propina_cobro_por_defecto: boolean;
   kitchen_enabled: boolean;
   sin_comprobante_por_defecto: boolean;
+  pos_modifier_picker_enabled: boolean;
   ncf_fiscal_activo: boolean;
   fiscal_mode: "internal_receipt" | "dgii_ecf";
   ecf_environment: "test" | "certification" | "production";

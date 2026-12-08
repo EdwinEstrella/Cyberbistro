@@ -158,7 +158,7 @@ export function Ajustes() {
 
   const TENANT_FIELDS_BASE = "nombre_negocio, rnc, logo_url, logo_size_px, logo_offset_x, logo_offset_y, menu_url, direccion, telefono";
   const TENANT_FIELDS_CURRENCY = "moneda";
-  const TENANT_FIELDS_NCF = "itbis_cobro_por_defecto, itbis_incluido_en_precio, propina_cobro_por_defecto, kitchen_enabled, sin_comprobante_por_defecto, ncf_fiscal_activo, fiscal_mode, ecf_environment, ncf_tipo_default, ncf_secuencias_por_tipo, ncf_tipos_activos";
+  const TENANT_FIELDS_NCF = "itbis_cobro_por_defecto, itbis_incluido_en_precio, propina_cobro_por_defecto, kitchen_enabled, sin_comprobante_por_defecto, pos_modifier_picker_enabled, ncf_fiscal_activo, fiscal_mode, ecf_environment, ncf_tipo_default, ncf_secuencias_por_tipo, ncf_tipos_activos";
 
   useEffect(() => {
     if (authLoading || !tenantId) { if (!authLoading) setLoading(false); return; }
@@ -179,7 +179,10 @@ export function Ajustes() {
       } else {
         let res = await supabase.from("tenants").select(`${TENANT_FIELDS_BASE}, ${TENANT_FIELDS_CURRENCY}, ${TENANT_FIELDS_NCF}`).eq("id", tenantId).maybeSingle();
         if (res.error) {
-          res = await supabase.from("tenants").select(`${TENANT_FIELDS_BASE}, ${TENANT_FIELDS_CURRENCY}, ${TENANT_FIELDS_NCF.replace(" kitchen_enabled,", "").replace(" sin_comprobante_por_defecto,", "").replace(" itbis_incluido_en_precio,", "")}`).eq("id", tenantId).maybeSingle();
+          res = await supabase.from("tenants").select(`${TENANT_FIELDS_BASE}, ${TENANT_FIELDS_CURRENCY}, ${TENANT_FIELDS_NCF.replace(" pos_modifier_picker_enabled,", "")}`).eq("id", tenantId).maybeSingle();
+        }
+        if (res.error) {
+          res = await supabase.from("tenants").select(`${TENANT_FIELDS_BASE}, ${TENANT_FIELDS_CURRENCY}, ${TENANT_FIELDS_NCF.replace(" pos_modifier_picker_enabled,", "").replace(" kitchen_enabled,", "").replace(" sin_comprobante_por_defecto,", "").replace(" itbis_incluido_en_precio,", "")}`).eq("id", tenantId).maybeSingle();
         }
         if (res.error) console.error(res.error.message);
         data = res.data;

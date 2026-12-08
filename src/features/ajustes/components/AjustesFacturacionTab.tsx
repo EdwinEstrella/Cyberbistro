@@ -123,6 +123,22 @@ export function AjustesFacturacionTab({
               </span>
             </span>
           </label>
+          <label className="flex items-start gap-3 cursor-pointer group">
+            <input
+              type="checkbox"
+              checked={config.pos_modifier_picker_enabled}
+              onChange={e => setConfig(p => ({ ...p, pos_modifier_picker_enabled: e.target.checked }))}
+              className="mt-0.5 size-4 rounded accent-primary"
+            />
+            <span className="flex flex-col">
+              <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">
+                Pedir opciones del plato en caja
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Al tocar un plato con opciones en el punto de venta, se abre la ventana para elegirlas. Desactívalo para agregar el plato directo; el menú digital sigue mostrando las opciones.
+              </span>
+            </span>
+          </label>
 
           <div className="border-t border-border pt-4">
             <Field label="Modo Fiscal">

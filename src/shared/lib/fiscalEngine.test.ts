@@ -50,6 +50,7 @@ describe("fiscalEngine", () => {
     ncfFiscalActive: false,
     defaultNcfType: "B01" as const,
     defaultItbisEnabled: true,
+    posModifierPickerEnabled: true,
     rnc: "130862346",
     nombre: "Cyberbistro SRL",
     direccion: "Av. Winston Churchill",
@@ -85,6 +86,7 @@ describe("fiscalEngine", () => {
         ncfFiscalActive: true,
         defaultNcfType: "B01" as const,
         defaultItbisEnabled: true,
+        posModifierPickerEnabled: true,
       };
       const result = await resolveActiveFiscalMode("tenant-1", settings, true);
       expect(result).toEqual({ mode: "internal_receipt", certificateId: null });
@@ -523,6 +525,7 @@ describe("fiscalEngine", () => {
         ncfFiscalActive: false,
         defaultNcfType: "B01" as const,
         defaultItbisEnabled: true,
+        posModifierPickerEnabled: true,
         rnc: "130862346",
         nombre: "Cyberbistro SRL",
         direccion: "Av. Winston Churchill",
@@ -563,6 +566,7 @@ describe("fiscalEngine", () => {
         ncfFiscalActive: false,
         defaultNcfType: "B01" as const,
         defaultItbisEnabled: true,
+        posModifierPickerEnabled: true,
         rnc: "", // missing
         nombre: "Cyberbistro SRL",
         direccion: "Av. Winston Churchill",
@@ -628,6 +632,7 @@ describe("fiscalEngine", () => {
         ncfFiscalActive: false,
         defaultNcfType: "B01" as const,
         defaultItbisEnabled: true,
+        posModifierPickerEnabled: true,
         rnc: "130862346",
         nombre: "Cyberbistro SRL",
         direccion: "Av. Winston Churchill",

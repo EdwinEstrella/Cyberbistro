@@ -192,7 +192,8 @@ export function Dashboard() {
     groups: ModifierGroup[];
     line?: CartItem;
   } | null>(null);
-  const { groupsForDish } = useDishModifiers(tenantId, plan);
+  const [posModifierPickerEnabled, setPosModifierPickerEnabled] = useState(true);
+  const { groupsForDish } = useDishModifiers(tenantId, plan, { pickerEnabled: posModifierPickerEnabled });
   const [activeCategory, setActiveCategory] = useState("Todos");
   const [selectedMesa, setSelectedMesa] = useState<MesaBasic | null>(null);
   const [sending, setSending] = useState(false);
@@ -299,6 +300,7 @@ export function Dashboard() {
       setCartItbisEnabled(skipByDefault ? false : (settings?.defaultItbisEnabled ?? false));
       setCartPropinaEnabled(settings?.defaultPropinaEnabled ?? false);
       setItbisIncluded(settings?.itbisIncluded ?? false);
+      setPosModifierPickerEnabled(settings?.posModifierPickerEnabled ?? true);
       const isOnline = navigator.onLine;
       const { mode, certificateId: certId } = await resolveActiveFiscalMode(tenantId, settings, isOnline, rol);
       setFiscalMode(mode);
