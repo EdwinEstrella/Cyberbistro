@@ -92,37 +92,18 @@ export function shouldRunPeriodicUpdateCheck(phase: UpdatePhase) {
   return phase === 'idle' || phase === 'error' || phase === 'available'
 }
 
-const RELEASES_OWNER = 'EdwinEstrella'
-const RELEASES_REPO = 'Cyberbistro'
-
 /**
- * Feed for a private GitHub repo: with a read-only token electron-updater reads
- * releases through the authenticated GitHub API. Without a token (local/dev
- * builds) the packaged public feed from app-update.yml is kept.
+ * The packaged public GitHub feed (from app-update.yml, generated from
+ * package.json `build.publish`) is used on purpose. The private/authenticated
+ * GitHub provider breaks differential downloads: electron-updater fetches the
+ * `.blockmap` through the API asset URL, fails to parse it ("incorrect header
+ * check") and falls back to a full ~120 MB download. Moving the repo to private
+ * requires hosting releases on another provider (e.g. a generic server) first.
  */
-export function buildPrivateReleasesFeed(token: string | undefined | null) {
-  const trimmed = token?.trim()
-  if (!trimmed) return null
-  return {
-    provider: 'github' as const,
-    owner: RELEASES_OWNER,
-    repo: RELEASES_REPO,
-    private: true,
-    token: trimmed,
-    releaseType: 'release' as const,
-    vPrefixedTagName: true,
-  }
-}
-
 export function setupAutoUpdater(getMainWindow: () => BrowserWindow | null) {
   autoUpdater.logger = log
   autoUpdater.logger.transports.file.level = 'info'
   autoUpdater.autoDownload = true
-  const privateFeed = buildPrivateReleasesFeed(process.env.CLOUDIX_UPDATE_TOKEN)
-  if (privateFeed) {
-    autoUpdater.setFeedURL(privateFeed)
-    log.info('autoUpdater: using authenticated GitHub releases feed')
-  }
   if (process.platform === 'win32' && !process.env.CSC_LINK && !process.env.WIN_CSC_LINK) {
     autoUpdater.verifyUpdateCodeSignature = false
   }
