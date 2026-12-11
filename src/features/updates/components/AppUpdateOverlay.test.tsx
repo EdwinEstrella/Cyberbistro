@@ -16,6 +16,7 @@ function setState(overrides: Record<string, unknown>) {
     downloadPercent: null,
     errorDetail: "",
     isUpdateCardVisible: true,
+    mandatoryUpdate: "none",
     checkForUpdates: vi.fn(),
     downloadUpdate: vi.fn(),
     installUpdate: vi.fn(),
@@ -55,5 +56,25 @@ describe("AppUpdateOverlay", () => {
 
     expect(html).toContain("width:30%");
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Descargando… 30%<\/button>/);
+  });
+
+  it("mandatory: forces the dialog open with no way to dismiss it", () => {
+    setState({ mandatoryUpdate: "blocking", isUpdateCardVisible: false });
+    const html = renderToStaticMarkup(<AppUpdateOverlay />);
+
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain("Actualización obligatoria");
+    expect(html).toContain("Actualizar ahora");
+    expect(html).not.toContain("Más tarde");
+  });
+
+  it("pending mandatory: shows a non-dismissable notice and keeps the app usable", () => {
+    setState({ mandatoryUpdate: "pending", phase: "downloading", downloadPercent: 20, isUpdateCardVisible: false });
+    const html = renderToStaticMarkup(<AppUpdateOverlay />);
+
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Actualización obligatoria: descargando… 20%");
+    expect(html).not.toContain('role="dialog"');
+    expect(html).not.toContain("<button");
   });
 });

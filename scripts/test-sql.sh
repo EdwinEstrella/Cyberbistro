@@ -63,6 +63,8 @@ docker cp test/sql/credit_notes.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/public_menu_calendar.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/public_menu_service.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/digital_menu_modifiers.test.sql "$CONTAINER_NAME":/workspace/test/sql/
+docker cp supabase/migrations/20261207120000_app_release_policy.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
+docker cp test/sql/app_release_policy.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 
 echo "Executing corporate menu links test suite..."
 docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -v ON_ERROR_STOP=1 -f test/sql/corporate_menu_links.test.sql
@@ -90,5 +92,9 @@ docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d test_public_m
 echo "Executing digital menu modifiers test suite..."
 docker exec "$CONTAINER_NAME" createdb -U postgres test_digital_menu_modifiers
 docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d test_digital_menu_modifiers -v ON_ERROR_STOP=1 -f test/sql/digital_menu_modifiers.test.sql
+
+echo "Executing app release policy test suite..."
+docker exec "$CONTAINER_NAME" createdb -U postgres test_app_release_policy
+docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d test_app_release_policy -v ON_ERROR_STOP=1 -f test/sql/app_release_policy.test.sql
 
 echo "SQL test suite completed successfully."

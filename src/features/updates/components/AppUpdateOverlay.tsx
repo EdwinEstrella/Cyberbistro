@@ -1,11 +1,12 @@
 import { useEffect, useRef } from "react";
 import { Sparkles } from "lucide-react";
 import { useAppUpdate } from "../AppUpdateContext";
-import { getUpdateModalContent } from "../updateModalContent";
+import { getMandatoryNoticeText, getUpdateModalContent } from "../updateModalContent";
 
 /**
  * Big centered update popup. Users ignore small notices, so a ready update takes the screen with one
- * obvious button. It never forces anything: "Más tarde" (or Escape) snoozes it.
+ * obvious button. "Más tarde" (or Escape) snoozes it, except below the cloud minimum version: then a
+ * downloaded update must be installed, and until it downloads a fixed notice keeps the app usable.
  * Focus goes to the dialog, not to the install button: barcode scanners send Enter and must not
  * install an update by accident in the middle of a sale.
  */
@@ -17,6 +18,7 @@ export function AppUpdateOverlay() {
     downloadPercent,
     errorDetail,
     isUpdateCardVisible,
+    mandatoryUpdate,
     checkForUpdates,
     downloadUpdate,
     installUpdate,
@@ -24,9 +26,11 @@ export function AppUpdateOverlay() {
   } = useAppUpdate();
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  const content = isUpdateCardVisible
-    ? getUpdateModalContent({ phase, updateKind, remoteVersion, downloadPercent, errorDetail })
-    : null;
+  const mandatory = mandatoryUpdate === "blocking";
+  const content =
+    isUpdateCardVisible || mandatory
+      ? getUpdateModalContent({ phase, updateKind, remoteVersion, downloadPercent, errorDetail, mandatory })
+      : null;
   const open = content !== null;
 
   useEffect(() => {
@@ -35,7 +39,7 @@ export function AppUpdateOverlay() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        closeUpdateCard();
+        if (!mandatory) closeUpdateCard();
       }
     };
     document.addEventListener("keydown", onKeyDown, true);
@@ -43,9 +47,21 @@ export function AppUpdateOverlay() {
       cancelAnimationFrame(id);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [open, closeUpdateCard]);
+  }, [open, mandatory, closeUpdateCard]);
 
-  if (!content) return null;
+  if (!content) {
+    if (mandatoryUpdate !== "pending") return null;
+    return (
+      <div
+        role="status"
+        className="pointer-events-none fixed inset-x-0 bottom-4 z-[80] flex justify-center px-4"
+      >
+        <div className="max-w-[560px] rounded-full bg-primary px-5 py-2.5 text-center font-['Inter'] text-[13px] font-semibold text-primary-foreground shadow-lg">
+          {getMandatoryNoticeText({ phase, downloadPercent })}
+        </div>
+      </div>
+    );
+  }
 
   const onPrimary = () => {
     if (content.primaryAction === "install") installUpdate();
@@ -98,6 +114,7 @@ export function AppUpdateOverlay() {
         >
           {content.primaryLabel}
         </button>
+        {content.secondaryLabel !== null && (
         <button
           type="button"
           onClick={closeUpdateCard}
@@ -105,6 +122,7 @@ export function AppUpdateOverlay() {
         >
           {content.secondaryLabel}
         </button>
+        )}
       </div>
     </div>
   );

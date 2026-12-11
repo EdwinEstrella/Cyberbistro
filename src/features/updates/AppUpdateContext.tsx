@@ -10,7 +10,16 @@ import {
 } from "react";
 import { toast } from "sonner";
 import type { UpdateInfoPayload, UpdateStatePayload } from "@/shared/types/electron";
+import { supabase } from "@/shared/lib/supabase";
 import { decideBellAction } from "./bellAction";
+import {
+  isBelowMinimum,
+  mandatoryRecheckDelay,
+  resolveMandatoryUpdate,
+  shouldRequestMandatoryCheck,
+  type MandatoryUpdateState,
+} from "./minimumVersion";
+import { RELEASE_POLICY_POLL_MS, loadMinimumDesktopVersion } from "./releasePolicy";
 import { WEB_VERSION_POLL_MS, shouldAutoOpenUpdateModal, snoozeUntil } from "./updateModalPolicy";
 import { watchWebVersion } from "./webVersionWatcher";
 
@@ -33,6 +42,8 @@ type AppUpdateContextValue = {
   downloadPercent: number | null;
   errorDetail: string;
   isUpdateCardVisible: boolean;
+  /** Below the cloud minimum version: pending while it downloads, blocking once it is ready. */
+  mandatoryUpdate: MandatoryUpdateState;
   /** Campanita: hay actualización en curso o lista para instalar */
   hasUpdateBellAlert: boolean;
   checkForUpdates: () => void;
@@ -60,6 +71,15 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
   const [snoozedUntil, setSnoozedUntil] = useState<number | null>(null);
   /** True while a check started from the bell is pending, so its result gets a toast. */
   const manualCheckRef = useRef(false);
+  /** Cloud minimum desktop version (last-known when offline); null = nobody is forced. */
+  const [minimumVersion, setMinimumVersion] = useState<string | null>(null);
+  const lastMandatoryCheckRef = useRef(0);
+
+  const currentVersion = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "";
+  const mandatoryUpdate = resolveMandatoryUpdate({
+    belowMinimum: isBelowMinimum(currentVersion, minimumVersion),
+    phase,
+  });
 
   const hasUpdateBellAlert =
     phase === "available" || phase === "downloading" || phase === "ready" || phase === "error";
@@ -127,9 +147,52 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const closeUpdateCard = useCallback(() => {
+    if (mandatoryUpdate === "blocking") return;
     setIsUpdateCardVisible(false);
     if (phase === "ready") setSnoozedUntil(snoozeUntil(Date.now()));
-  }, [phase]);
+  }, [phase, mandatoryUpdate]);
+
+  // Desktop: read the cloud minimum version at start, periodically, and when the window returns.
+  useEffect(() => {
+    if (!window.electronAPI?.onUpdateEvents) return;
+    let cancelled = false;
+    const refresh = () => {
+      void loadMinimumDesktopVersion({
+        fetchPolicy: async () => {
+          const { data, error } = await supabase
+            .from("app_release_policy")
+            .select("min_desktop_version")
+            .maybeSingle();
+          if (error) throw error;
+          return data;
+        },
+        storage: window.localStorage,
+      }).then((minimum) => {
+        if (!cancelled) setMinimumVersion(minimum);
+      });
+    };
+    refresh();
+    const timer = setInterval(refresh, RELEASE_POLICY_POLL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
+  // Below the minimum: do not wait for the 2h periodic check; ask the updater (it auto-downloads).
+  useEffect(() => {
+    if (!shouldRequestMandatoryCheck({ mandatoryUpdate, phase })) return;
+    const timer = setTimeout(() => {
+      lastMandatoryCheckRef.current = Date.now();
+      window.electronAPI?.checkForUpdates?.();
+    }, mandatoryRecheckDelay(lastMandatoryCheckRef.current, Date.now()));
+    return () => clearTimeout(timer);
+  }, [mandatoryUpdate, phase]);
 
   // Open the popup by itself when an update is ready, and again when a "later" snooze runs out.
   useEffect(() => {
@@ -272,6 +335,7 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
       downloadPercent,
       errorDetail,
       isUpdateCardVisible,
+      mandatoryUpdate,
       hasUpdateBellAlert,
       checkForUpdates,
       downloadUpdate,
@@ -287,6 +351,7 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
       downloadPercent,
       errorDetail,
       isUpdateCardVisible,
+      mandatoryUpdate,
       hasUpdateBellAlert,
       checkForUpdates,
       downloadUpdate,
