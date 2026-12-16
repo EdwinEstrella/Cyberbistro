@@ -3,8 +3,40 @@ import { invalidatePrinterValidation, observePrinterValidation } from "./printer
 import { toast } from "sonner";
 import { describeError } from "./errorMessage";
 
+const CANCELLED_PRINT_TOAST_DURATION_MS = 6000;
+const FAILED_PRINT_TOAST_DURATION_MS = 15000;
+
+// Electron reports a dismissed system print dialog as a failure reason such as
+// "Print job canceled" (US) or "Print job cancelled" (UK).
+const PRINT_CANCELLED_PATTERN = /cancell?ed/i;
+
+/**
+ * A cashier closing the system print dialog is a deliberate action, not a
+ * print failure, so it must not be reported as an error.
+ */
+export function isPrintCancelledByUser(message: string | null | undefined): boolean {
+  if (!message) return false;
+  return PRINT_CANCELLED_PATTERN.test(message);
+}
+
 const queuedPrintIds = new Set<string>();
 let thermalPrintQueue = Promise.resolve();
+
+function notifyPrintFailure(label: string, id: string, errorMessage: string | null | undefined): void {
+  if (isPrintCancelledByUser(errorMessage)) {
+    toast.info("Impresión cancelada.", {
+      description: `Podés reimprimir ${label} con el ID ${id}.`,
+      duration: CANCELLED_PRINT_TOAST_DURATION_MS,
+    });
+    return;
+  }
+
+  toast.error(`${label} fue guardado, pero no se pudo imprimir.`, {
+    description: `${errorMessage || "Error de impresión"} Reimprimí usando el ID ${id}.`,
+    duration: FAILED_PRINT_TOAST_DURATION_MS,
+    closeButton: true,
+  });
+}
 
 export function enqueueThermalPrint(args: {
   id: string;
@@ -17,16 +49,10 @@ export function enqueueThermalPrint(args: {
     try {
       const result = await args.print();
       if (!result.ok) {
-        toast.error(`${args.label} fue guardado, pero no se pudo imprimir.`, {
-          description: `${result.error || "Error de impresión"} Reimprimí usando el ID ${args.id}.`,
-          duration: Infinity,
-        });
+        notifyPrintFailure(args.label, args.id, result.error);
       }
     } catch (error) {
-      toast.error(`${args.label} fue guardado, pero no se pudo imprimir.`, {
-        description: `${describeError(error, "Error de impresión.")} Reimprimí usando el ID ${args.id}.`,
-        duration: Infinity,
-      });
+      notifyPrintFailure(args.label, args.id, describeError(error, "Error de impresión."));
     } finally {
       queuedPrintIds.delete(args.id);
     }
