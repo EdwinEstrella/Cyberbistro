@@ -21,10 +21,19 @@ describe("resolveRpcBranchId", () => {
 });
 
 describe("issueCreditNote", () => {
-  it("calls cloudix_issue_credit_note with the RPC argument names", async () => {
-    const result = { credit_note_factura_id: "n1", encf: "E340000000001", ecf_document_id: "d1", gasto_id: "g1" };
+  it("calls cloudix_issue_credit_note with the RPC argument names and returns the cancelled original state", async () => {
+    const result = {
+      credit_note_factura_id: "n1",
+      encf: "E340000000001",
+      ecf_document_id: "d1",
+      numero_factura: 6361,
+      original_estado: "cancelada" as const,
+    };
     rpc.mockResolvedValueOnce({ data: result, error: null });
-    await expect(issueCreditNote(input)).resolves.toEqual(result);
+    const issued = await issueCreditNote(input);
+    expect(issued).toEqual(result);
+    expect(issued.original_estado).toBe("cancelada");
+    expect("gasto_id" in issued).toBe(false);
     expect(rpc).toHaveBeenCalledWith("cloudix_issue_credit_note", {
       p_tenant_id: "t1",
       p_factura_id: "f1",
@@ -33,8 +42,8 @@ describe("issueCreditNote", () => {
     });
   });
   it("throws the mapped Spanish message for RPC errors", async () => {
-    rpc.mockResolvedValueOnce({ data: null, error: { message: "CREDIT_NOTE_NO_OPEN_CYCLE" } });
-    await expect(issueCreditNote(input)).rejects.toThrow(/caja/);
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "CREDIT_NOTE_ORIGINAL_CANCELLED" } });
+    await expect(issueCreditNote(input)).rejects.toThrow(/cancelada/);
   });
   it("maps thrown network failures", async () => {
     rpc.mockRejectedValueOnce(new TypeError("Failed to fetch (cloud is offline)"));

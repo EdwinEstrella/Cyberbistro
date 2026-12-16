@@ -20,7 +20,8 @@ export interface IssueCreditNoteResult {
   credit_note_factura_id: string;
   encf: string;
   ecf_document_id: string;
-  gasto_id: string | null;
+  numero_factura: number;
+  original_estado: "cancelada";
 }
 
 /** Branch id sent to the RPC: only real uuids (the desktop default branch sentinel means tenant-wide/null). */

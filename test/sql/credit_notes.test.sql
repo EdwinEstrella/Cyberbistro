@@ -195,6 +195,7 @@ $$;
 \i supabase/migrations/20260917213000_add-invoice-number-reservation-v2.sql
 \i supabase/migrations/20261024130000_ecf_credit_notes.sql
 \i supabase/migrations/20261106100000_credit_note_tenant_invoice_number.sql
+\i supabase/migrations/20261216120000_credit_note_cancels_original.sql
 
 -- 6. Assertion helper
 CREATE OR REPLACE FUNCTION test_assert(p_cond boolean, p_msg text)
@@ -221,6 +222,7 @@ DECLARE
   v_note_row public.facturas%ROWTYPE;
   v_counter_row public.invoice_number_counters%ROWTYPE;
   v_next_res record;
+  v_orig_estado text;
 BEGIN
   -- 1. Setup tenant & branch
   INSERT INTO public.tenants (id, nombre_negocio, activa)
@@ -285,5 +287,85 @@ BEGIN
   PERFORM test_assert(v_next_res.first_number = 6362, 'Following reservation must continue at 6362');
   PERFORM test_assert(v_next_res.last_number = 6362, 'Following reservation last_number must be 6362');
 
+  -- Assertion 5: the original invoice is cancelled (kept, not deleted)
+  SELECT estado INTO v_orig_estado FROM public.facturas WHERE id = v_orig_factura_id;
+  PERFORM test_assert(v_orig_estado = 'cancelada', 'Original invoice estado must be cancelada');
+
+  -- Assertion 6: the credit note no longer books a refund expense
+  PERFORM test_assert(
+    (SELECT count(*) FROM public.gastos WHERE tenant_id = v_tenant) = 0,
+    'No gastos row must be created by a credit note'
+  );
+
   RAISE NOTICE 'Credit note tenant invoice number test passed successfully!';
+END $$;
+
+-- 8. Cancellation behaviour: no open cycle required, original cancelled, no expense
+DO $$
+DECLARE
+  v_tenant uuid := gen_random_uuid();
+  v_sucursal uuid := gen_random_uuid();
+  v_admin_auth_user uuid := gen_random_uuid();
+  v_orig_factura_id uuid := gen_random_uuid();
+  v_res jsonb;
+  v_orig_estado text;
+  v_gastos bigint;
+BEGIN
+  INSERT INTO public.tenants (id, nombre_negocio, activa)
+  VALUES (v_tenant, 'Restaurante Sin Caja', true);
+
+  INSERT INTO public.sucursales (id, tenant_id)
+  VALUES (v_sucursal, v_tenant);
+
+  INSERT INTO public.tenant_users (tenant_id, auth_user_id, email, rol, activo)
+  VALUES (v_tenant, v_admin_auth_user, 'admin@cancelacion.test', 'admin', true);
+
+  PERFORM set_config('test.user_id', v_admin_auth_user::text, true);
+
+  -- No cierres_operativos row on purpose: the credit note must not need an open cycle anymore.
+  INSERT INTO public.facturas (
+    id, tenant_id, sucursal_id, numero_factura, metodo_pago, estado, subtotal, itbis, total,
+    fiscal_mode, ncf, ncf_tipo, created_at, pagada_at
+  ) VALUES (
+    v_orig_factura_id, v_tenant, v_sucursal, 7000, 'efectivo', 'pagada', 1000.00, 180.00, 1180.00,
+    'dgii_ecf', 'E310000000050', 'E31 - Factura de Credito Fiscal Electronica', now(), now()
+  );
+
+  INSERT INTO public.ecf_documents (tenant_id, factura_id, ecf_type, status)
+  VALUES (v_tenant, v_orig_factura_id, '31', 'accepted');
+
+  -- Case 1: issuing without an open cash cycle succeeds
+  v_res := public.cloudix_issue_credit_note(
+    v_tenant,
+    v_orig_factura_id,
+    'Anulacion sin caja abierta',
+    v_sucursal
+  );
+
+  PERFORM test_assert(v_res->>'original_estado' = 'cancelada', 'Returned original_estado must be cancelada');
+  PERFORM test_assert(NOT (v_res ? 'gasto_id'), 'Returned jsonb must not contain gasto_id');
+
+  SELECT estado INTO v_orig_estado FROM public.facturas WHERE id = v_orig_factura_id;
+  PERFORM test_assert(v_orig_estado = 'cancelada', 'Original invoice must become cancelada');
+
+  SELECT count(*) INTO v_gastos FROM public.gastos WHERE tenant_id = v_tenant;
+  PERFORM test_assert(v_gastos = 0, 'No gastos row must be created without an open cycle');
+
+  -- Case 2: an already cancelled original is rejected with CREDIT_NOTE_ORIGINAL_CANCELLED
+  BEGIN
+    PERFORM public.cloudix_issue_credit_note(
+      v_tenant,
+      v_orig_factura_id,
+      'Segundo intento sobre factura cancelada',
+      v_sucursal
+    );
+    PERFORM test_assert(false, 'Issuing on a cancelled original must raise CREDIT_NOTE_ORIGINAL_CANCELLED');
+  EXCEPTION WHEN raise_exception THEN
+    PERFORM test_assert(
+      SQLERRM = 'CREDIT_NOTE_ORIGINAL_CANCELLED',
+      'Expected CREDIT_NOTE_ORIGINAL_CANCELLED, got: ' || SQLERRM
+    );
+  END;
+
+  RAISE NOTICE 'Credit note cancels original test passed successfully!';
 END $$;

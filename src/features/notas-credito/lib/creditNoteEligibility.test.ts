@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CREDIT_NOTE_WINDOW_DAYS,
+  INELIGIBLE_REASON_LABELS,
   buildCreditNoteRows,
   canManageCreditNotes,
   filterCreditNoteRows,
@@ -54,6 +55,10 @@ describe("getIneligibleReason", () => {
   it("rejects credit notes themselves", () => {
     expect(getIneligibleReason(invoice({ estado: "nota_credito" }), ctx)).toBe("is_credit_note");
     expect(getIneligibleReason(invoice({ credit_note_of: "f0" }), ctx)).toBe("is_credit_note");
+  });
+  it("rejects a cancelled invoice", () => {
+    expect(getIneligibleReason(invoice({ estado: "cancelada" }), ctx)).toBe("cancelled");
+    expect(INELIGIBLE_REASON_LABELS.cancelled).toBe("La factura ya está cancelada");
   });
   it("rejects when the DGII has not accepted it", () => {
     expect(getIneligibleReason(invoice(), { ...ctx, ecfStatus: "submitted" })).toBe("not_accepted");

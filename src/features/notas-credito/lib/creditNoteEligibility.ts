@@ -22,6 +22,7 @@ export interface CreditNoteInvoice {
 
 export type IneligibleReason =
   | "is_credit_note"
+  | "cancelled"
   | "type"
   | "not_accepted"
   | "already_credited"
@@ -30,6 +31,7 @@ export type IneligibleReason =
 
 export const INELIGIBLE_REASON_LABELS: Record<IneligibleReason, string> = {
   is_credit_note: "Ya es una nota de crédito",
+  cancelled: "La factura ya está cancelada",
   type: "Solo se acreditan facturas E31 y E32",
   not_accepted: "La DGII aún no aceptó esta factura",
   already_credited: "Ya tiene una nota de crédito",
@@ -64,6 +66,7 @@ export interface EligibilityContext {
 /** First rule an invoice breaks, or null when a credit note can be issued for it. */
 export function getIneligibleReason(invoice: CreditNoteInvoice, ctx: EligibilityContext): IneligibleReason | null {
   if (isCreditNoteInvoice(invoice)) return "is_credit_note";
+  if (invoice.estado === "cancelada") return "cancelled";
   if (!isEligibleEcfType(invoice.ncf)) return "type";
   if (ctx.ecfStatus !== "accepted") return "not_accepted";
   if (ctx.creditedInvoiceIds.has(invoice.id)) return "already_credited";

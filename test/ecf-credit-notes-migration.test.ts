@@ -109,3 +109,47 @@ describe("e-CF credit notes migration", () => {
     }
   });
 });
+
+const cancelsOriginalSql = readFileSync(
+  join(process.cwd(), "supabase", "migrations", "20261216120000_credit_note_cancels_original.sql"),
+  "utf8",
+);
+
+describe("credit note cancels original invoice migration", () => {
+  it("cancels the original invoice instead of booking a refund expense", () => {
+    expect(cancelsOriginalSql).toContain("UPDATE public.facturas");
+    expect(cancelsOriginalSql).toContain("SET estado = 'cancelada', updated_at = now()");
+    expect(cancelsOriginalSql).toContain("WHERE id = v_orig.id AND tenant_id = p_tenant_id;");
+    expect(cancelsOriginalSql).not.toContain("INSERT INTO public.gastos");
+  });
+
+  it("no longer requires an open cash cycle", () => {
+    expect(cancelsOriginalSql).not.toContain("CREDIT_NOTE_NO_OPEN_CYCLE");
+    expect(cancelsOriginalSql).not.toContain("cierres_operativos");
+  });
+
+  it("rejects an already cancelled original", () => {
+    expect(cancelsOriginalSql).toContain("IF v_orig.estado = 'cancelada' THEN");
+    expect(cancelsOriginalSql).toContain("MESSAGE = 'CREDIT_NOTE_ORIGINAL_CANCELLED'");
+  });
+
+  it("keeps the SECURITY DEFINER function and its grants", () => {
+    expect(cancelsOriginalSql).toContain("CREATE OR REPLACE FUNCTION public.cloudix_issue_credit_note(");
+    expect(cancelsOriginalSql).toContain("SECURITY DEFINER");
+    expect(cancelsOriginalSql).toContain("SET search_path TO 'pg_catalog', 'public', 'pg_temp'");
+    expect(cancelsOriginalSql).toContain(
+      "REVOKE EXECUTE ON FUNCTION public.cloudix_issue_credit_note(uuid, uuid, text, uuid) FROM PUBLIC, anon",
+    );
+    expect(cancelsOriginalSql).toContain(
+      "GRANT EXECUTE ON FUNCTION public.cloudix_issue_credit_note(uuid, uuid, text, uuid) TO authenticated",
+    );
+  });
+
+  it("returns the cancelled original state and drops the gasto id", () => {
+    for (const key of ["credit_note_factura_id", "encf", "ecf_document_id", "numero_factura"]) {
+      expect(cancelsOriginalSql).toContain(`'${key}'`);
+    }
+    expect(cancelsOriginalSql).toContain("'original_estado', 'cancelada'");
+    expect(cancelsOriginalSql).not.toContain("gasto_id");
+  });
+});

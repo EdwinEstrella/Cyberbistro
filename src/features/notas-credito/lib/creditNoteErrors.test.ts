@@ -19,12 +19,12 @@ describe("mapCreditNoteError", () => {
     ["CREDIT_NOTE_REASON_REQUIRED", /motivo/],
     ["CREDIT_NOTE_ORIGINAL_NOT_FOUND", /no existe/],
     ["CREDIT_NOTE_ORIGINAL_IS_CREDIT_NOTE", /nota de crédito/],
+    ["CREDIT_NOTE_ORIGINAL_CANCELLED", /cancelada/],
     ["CREDIT_NOTE_TYPE_NOT_ALLOWED", /E31.*E32/],
     ["CREDIT_NOTE_ORIGINAL_NOT_ACCEPTED", /DGII/],
     ["CREDIT_NOTE_ALREADY_EXISTS", /ya tiene/],
     ["CREDIT_NOTE_CREDIT_SALE_UNSUPPORTED", /a crédito/i],
     ["CREDIT_NOTE_WINDOW_EXPIRED", /30 días/],
-    ["CREDIT_NOTE_NO_OPEN_CYCLE", /caja/],
     ["ECF_RANGE_NOT_CONFIGURED", /E34/],
     ["ECF_RANGE_EXHAUSTED", /E34/],
     ["NCF fiscal no esta activo para el tenant", /fiscal/i],
@@ -32,6 +32,9 @@ describe("mapCreditNoteError", () => {
   ];
   it.each(cases)("maps %s", (message, pattern) => {
     expect(mapCreditNoteError({ message })).toMatch(pattern);
+  });
+  it("maps a cancelled original to the exact Spanish message", () => {
+    expect(mapCreditNoteError({ message: "CREDIT_NOTE_ORIGINAL_CANCELLED" })).toBe("Esta factura ya está cancelada.");
   });
   it("finds the code inside a wrapped message and in Error instances", () => {
     expect(mapCreditNoteError(new Error("rpc failed: CREDIT_NOTE_WINDOW_EXPIRED (P0001)"))).toMatch(/30 días/);

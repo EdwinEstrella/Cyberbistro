@@ -56,6 +56,8 @@ export function NotasCredito() {
   const [target, setTarget] = useState<CreditNoteRow | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [issueError, setIssueError] = useState<string | null>(null);
+  // Originals cancelled in this session: reflected immediately, even before the local mirror pulls the change.
+  const [cancelledOriginals, setCancelledOriginals] = useState<ReadonlySet<string>>(() => new Set());
 
   const isAdmin = canManageCreditNotes(rol);
 
@@ -96,10 +98,15 @@ export function NotasCredito() {
     };
   }, [isAdmin, tenantId, reload]);
 
-  const { eligible, ineligible } = useMemo(
-    () => buildCreditNoteRows(data.invoices, data.ecfByInvoiceId, new Date()),
-    [data],
-  );
+  const { eligible, ineligible } = useMemo(() => {
+    const invoices =
+      cancelledOriginals.size === 0
+        ? data.invoices
+        : data.invoices.map((invoice) =>
+            cancelledOriginals.has(invoice.id) ? { ...invoice, estado: "cancelada" } : invoice,
+          );
+    return buildCreditNoteRows(invoices, data.ecfByInvoiceId, new Date());
+  }, [data, cancelledOriginals]);
   const visibleRows = useMemo(
     () => filterCreditNoteRows(showIneligible ? [...eligible, ...ineligible] : eligible, query),
     [eligible, ineligible, showIneligible, query],
@@ -118,9 +125,16 @@ export function NotasCredito() {
         setIssueError("Sin conexión con la nube. Las notas de crédito solo se emiten con internet.");
         return;
       }
-      const result = await issueCreditNote({ tenantId, facturaId: target.invoice.id, reason, sucursalId: activeSucursalId });
+      const originalId = target.invoice.id;
+      const result = await issueCreditNote({ tenantId, facturaId: originalId, reason, sucursalId: activeSucursalId });
       toast.success(`Nota de crédito ${result.encf} emitida`);
       setTarget(null);
+      setCancelledOriginals((prev) => {
+        if (prev.has(originalId)) return prev;
+        const next = new Set(prev);
+        next.add(originalId);
+        return next;
+      });
       // e-CF credit notes wait for DGII security code confirmation before printing
       void gateFiscalPrint({
         tenantId,

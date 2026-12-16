@@ -34,10 +34,10 @@ export function IssueCreditNoteDialog({ open, ncf, total, submitting, error, onC
         <dl className="grid grid-cols-2 gap-2 rounded-xl bg-muted/50 p-3 text-sm">
           <dt className="text-muted-foreground">Factura original</dt>
           <dd className="text-right font-semibold">{ncf}</dd>
-          <dt className="text-muted-foreground">Total a devolver</dt>
+          <dt className="text-muted-foreground">Total de la nota</dt>
           <dd className="text-right font-semibold tabular-nums">{formatRd(total)}</dd>
         </dl>
-        <p className="text-sm text-muted-foreground">El dinero sale de la caja del turno actual.</p>
+        <p className="text-sm text-muted-foreground">La factura original quedará cancelada.</p>
         <div className="flex flex-col gap-1">
           <label htmlFor="credit-note-reason" className="text-sm font-semibold">Motivo</label>
           <Textarea
