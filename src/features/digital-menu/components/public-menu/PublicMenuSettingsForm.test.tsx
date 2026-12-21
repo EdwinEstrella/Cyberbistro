@@ -121,6 +121,27 @@ describe("PublicMenuSettingsForm", () => {
     expect(html).toContain("Correo electrónico inválido.");
   });
 
+  it("renders the delivery surcharges section with per-category inputs and errors", () => {
+    const html = renderToStaticMarkup(
+      <PublicMenuSettingsForm
+        {...baseProps}
+        deliverySurchargeCategories={["Bebidas", "Platos Fuertes"]}
+        deliverySurcharges={{ "Platos Fuertes": "25" }}
+        onDeliverySurchargeChange={vi.fn()}
+        deliverySurchargeErrors={{ Bebidas: "Ingresa un monto válido mayor o igual a 0." }}
+      />
+    );
+
+    expect(html).toContain("Precios para entrega a domicilio");
+    expect(html).toContain("Recargo (RD$)");
+    expect(html).toContain("Bebidas");
+    expect(html).toContain("Platos Fuertes");
+    expect(html).toContain('aria-label="Recargo (RD$) para Bebidas"');
+    expect(html).toContain('aria-label="Recargo (RD$) para Platos Fuertes"');
+    expect(html).toContain('value="25"');
+    expect(html).toContain("Ingresa un monto válido mayor o igual a 0.");
+  });
+
   it("reflects saving state in the submit button", () => {
     const normalHtml = renderToStaticMarkup(<PublicMenuSettingsForm {...baseProps} />);
     expect(normalHtml).toContain("Guardar Configuración");

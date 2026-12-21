@@ -157,9 +157,10 @@ export function PublicMenuOrderScreen({
     return map;
   }, [cart]);
 
-  const total = getCartTotal(cart);
-  const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const isTableMode = mode.kind === "table";
+  const isHomeDelivery = !isTableMode && delivery?.mode === "delivery";
+  const total = getCartTotal(cart, { isHomeDelivery });
+  const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const handleQuickAdd = (item: PublicMenuItem) => {
     if ((item.modifier_groups?.length ?? 0) > 0) {

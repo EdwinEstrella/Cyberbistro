@@ -35,6 +35,57 @@ function build(mode: PublicMenuMode, deliveryDraft?: DeliveryDraft | null, custo
   });
 }
 
+describe("asMenuPayload delivery_surcharge", () => {
+  it("maps delivery_surcharge to deliverySurcharge and normalizes invalid values to 0", () => {
+    const parsed = asMenuPayload({
+      settings: null,
+      items: [
+        {
+          id: "m1",
+          plato_id: 10,
+          name: "Pollo guisado",
+          description: null,
+          image_url: null,
+          price: 300,
+          category: "Platos Fuertes",
+          sort_order: 1,
+          delivery_surcharge: 25,
+        },
+        {
+          id: "m2",
+          plato_id: 11,
+          name: "Agua",
+          description: null,
+          image_url: null,
+          price: 50,
+          category: "Bebidas",
+          sort_order: 2,
+          delivery_surcharge: -5,
+        },
+        {
+          id: "m3",
+          plato_id: 12,
+          name: "Sopa",
+          description: null,
+          image_url: null,
+          price: 40,
+          category: "Sopas",
+          sort_order: 3,
+        },
+      ],
+      cantidad_mesas: 0,
+      contact: {},
+    });
+
+    expect(parsed.items[0].deliverySurcharge).toBe(25);
+    expect(parsed.items[1].deliverySurcharge).toBe(0);
+    expect(parsed.items[2].deliverySurcharge).toBe(0);
+    expect(
+      "delivery_surcharge" in (parsed.items[0] as unknown as Record<string, unknown>)
+    ).toBe(false);
+  });
+});
+
 describe("asMenuPayload modifier_groups", () => {
   it("normalizes snake_case RPC modifier_groups into ModifierGroup[]", () => {
     const parsed = asMenuPayload({

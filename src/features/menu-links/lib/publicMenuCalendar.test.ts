@@ -333,6 +333,42 @@ describe("publicMenuCalendar helpers", () => {
       const settingsCall = vi.mocked(localFirst.enqueueLocalWrite).mock.calls[0][0];
       expect((settingsCall.payload as Record<string, unknown>).public_contact).toEqual({});
     });
+
+    it("persists sanitized deliverySurcharges and preserves existing ones when omitted", async () => {
+      const result = await savePublicMenuSettings({
+        tenantId: "tenant-1",
+        enabled: true,
+        publicSlug: "cyber-bistro",
+        deliverySurcharges: {
+          "Platos Fuertes": 25,
+          Bebidas: 0,
+          Invalid: -3,
+        },
+      });
+
+      const settingsCall = vi.mocked(localFirst.enqueueLocalWrite).mock.calls[0][0];
+      expect(
+        (settingsCall.payload as Record<string, unknown>).delivery_surcharges
+      ).toEqual({ "Platos Fuertes": 25 });
+      expect(result.delivery_surcharges).toEqual({ "Platos Fuertes": 25 });
+
+      vi.mocked(localFirst.enqueueLocalWrite).mockClear();
+      const currentSettings: DigitalMenuSettings = {
+        ...sampleSettings,
+        delivery_surcharges: { Bebidas: 5 },
+      };
+      await savePublicMenuSettings({
+        tenantId: "tenant-1",
+        existingSettings: currentSettings,
+        enabled: true,
+        publicSlug: "cyber-bistro",
+      });
+
+      const fallbackCall = vi.mocked(localFirst.enqueueLocalWrite).mock.calls[0][0];
+      expect(
+        (fallbackCall.payload as Record<string, unknown>).delivery_surcharges
+      ).toEqual({ Bebidas: 5 });
+    });
   });
 
   describe("pickPublicMenuSettings", () => {

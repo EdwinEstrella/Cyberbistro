@@ -7,6 +7,7 @@ import { useTenantCurrency } from "../../shared/hooks/useTenantCurrency";
 import { canUseFeature, isPlanAtLeast, type Feature } from "../../shared/lib/planFeatures";
 import { usePublicMenuAdminData } from "../digital-menu/hooks/usePublicMenuAdminData";
 import { usePublicMenuSettings } from "../digital-menu/hooks/usePublicMenuSettings";
+import { collectDeliverySurchargeCategories } from "../digital-menu/lib/deliverySurcharges";
 import { usePublicMenuCalendar } from "../digital-menu/hooks/usePublicMenuCalendar";
 import { usePublicMenuDishes } from "../digital-menu/hooks/usePublicMenuDishes";
 import { usePublicMenuShare } from "../digital-menu/hooks/usePublicMenuShare";
@@ -299,6 +300,8 @@ export function MenuWorkspacePage() {
             form={settingsHook.form}
             onUpdateField={settingsHook.updateField}
             contactErrors={settingsHook.contactErrors}
+            deliverySurchargeErrors={settingsHook.deliverySurchargeErrors}
+            categories={collectDeliverySurchargeCategories(catalog.platos)}
             savingSettings={settingsHook.savingSettings}
             onSubmit={settingsHook.handleSaveSettings}
           />

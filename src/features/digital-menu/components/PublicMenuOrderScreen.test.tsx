@@ -473,6 +473,32 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
     expect(htmlEmptyCart).not.toContain('data-testid="floating-cart-bar"');
   });
 
+  it("adds the delivery surcharge to line totals and floating total only when home delivery is selected", () => {
+    const cartLine: CartLine = {
+      ...sampleItems[0],
+      lineId: "101::::",
+      quantity: 2,
+      deliverySurcharge: 25,
+    };
+
+    const deliveryHtml = renderScreen({
+      cart: [cartLine],
+      delivery: { mode: "delivery", lat: null, lng: null, reference: "Casa azul" },
+      onDeliveryChange: vi.fn(),
+    });
+
+    // 2 * (350 + 25) = 750
+    expect(deliveryHtml).toContain("DOP $750.00");
+    expect(deliveryHtml).toContain("Incluye recargo por entrega a domicilio");
+
+    const pickupHtml = renderScreen({ cart: [cartLine] });
+
+    // 2 * 350 = 700
+    expect(pickupHtml).toContain("DOP $700.00");
+    expect(pickupHtml).not.toContain("DOP $750.00");
+    expect(pickupHtml).not.toContain("Incluye recargo por entrega a domicilio");
+  });
+
   it("renders restaurant name at 16px and open/closed status in header", () => {
     const htmlOpen = renderScreen({ isOpen: true });
 

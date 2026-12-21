@@ -42,6 +42,7 @@ describe("usePublicMenuSettings helpers", () => {
       google_review_url: "",
       maps_url: "",
       suggestion_email: "",
+      deliverySurcharges: {},
     });
   });
 
@@ -65,6 +66,34 @@ describe("usePublicMenuSettings helpers", () => {
       google_review_url: "",
       maps_url: "",
       suggestion_email: "",
+      deliverySurcharges: {},
+    });
+  });
+
+  it("maps saved delivery_surcharges into raw form inputs", () => {
+    const existing: DigitalMenuSettings = {
+      id: "settings-1",
+      tenant_id: "tenant-12345678",
+      sucursal_id: null,
+      enabled: true,
+      public_slug: "cyber-bistro",
+      title: null,
+      description: null,
+      logo_url: null,
+      banner_url: null,
+      delivery_surcharges: {
+        "Platos Fuertes": 25,
+        Bebidas: 5.5,
+        Invalid: -2,
+      },
+      menu_id: null,
+      updated_at: "2026-11-01T00:00:00Z",
+    };
+
+    const form = createSettingsFormState(existing, "tenant-12345678");
+    expect(form.deliverySurcharges).toEqual({
+      "Platos Fuertes": "25",
+      Bebidas: "5.5",
     });
   });
 
@@ -155,6 +184,33 @@ describe("usePublicMenuSettings helpers", () => {
       });
       expect(res.contactErrors).toEqual({});
       expect(res.firstError).toBeUndefined();
+      expect(res.surcharges).toEqual({});
+      expect(res.deliverySurchargeErrors).toEqual({});
+    });
+
+    it("builds positive surcharges and rejects invalid surcharge values", () => {
+      const baseForm = createSettingsFormState(null, "t-1");
+      baseForm.slug = "mi-bistro-2026";
+      baseForm.deliverySurcharges = {
+        "Platos Fuertes": "25",
+        Bebidas: "",
+        Postres: "0",
+      };
+
+      const validRes = validatePublicMenuSettingsForm(baseForm);
+      expect(validRes.valid).toBe(true);
+      expect(validRes.surcharges).toEqual({ "Platos Fuertes": 25 });
+
+      baseForm.deliverySurcharges = { Bebidas: "-5", Postres: "abc" };
+      const invalidRes = validatePublicMenuSettingsForm(baseForm);
+      expect(invalidRes.valid).toBe(false);
+      expect(invalidRes.deliverySurchargeErrors).toEqual({
+        Bebidas: "Ingresa un monto válido mayor o igual a 0.",
+        Postres: "Ingresa un monto válido mayor o igual a 0.",
+      });
+      expect(invalidRes.firstError).toBe(
+        "Ingresa un monto válido mayor o igual a 0."
+      );
     });
   });
 });
