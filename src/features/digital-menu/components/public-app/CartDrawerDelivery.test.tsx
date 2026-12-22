@@ -90,4 +90,29 @@ describe("CartDrawer layout and delivery", () => {
   it("stays pickup-only when the delivery props are not provided", () => {
     expect(render({})).not.toContain("Entrega a domicilio");
   });
+
+  it("includes the delivery surcharge in unit price, subtotal and total only in delivery mode", () => {
+    const surchargedCart = [{ ...baseProps.cart[0], deliverySurcharge: 25 }];
+    const deliveryHtml = render({
+      cart: surchargedCart,
+      total: 1090,
+      delivery: { ...EMPTY_DELIVERY_DRAFT, mode: "delivery" },
+      onDeliveryChange: vi.fn(),
+    });
+
+    expect(deliveryHtml).toContain("Incluye recargo por entrega a domicilio");
+    expect(deliveryHtml).toContain("DOP 1090");
+    expect(deliveryHtml).toContain("DOP 545 c/u");
+
+    const pickupHtml = render({
+      cart: surchargedCart,
+      total: 1040,
+      delivery: EMPTY_DELIVERY_DRAFT,
+      onDeliveryChange: vi.fn(),
+    });
+
+    expect(pickupHtml).not.toContain("Incluye recargo por entrega a domicilio");
+    expect(pickupHtml).toContain("DOP 1040");
+    expect(pickupHtml).not.toContain("DOP 545 c/u");
+  });
 });

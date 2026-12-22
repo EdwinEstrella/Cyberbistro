@@ -35,6 +35,11 @@ export interface PublicMenuSettingsFormProps {
   suggestionEmail: string;
   onSuggestionEmailChange: (val: string) => void;
   contactErrors?: Partial<Record<keyof PublicContact, string>>;
+  // Home-delivery surcharges per dish category
+  deliverySurchargeCategories?: string[];
+  deliverySurcharges?: Record<string, string>;
+  onDeliverySurchargeChange?: (category: string, value: string) => void;
+  deliverySurchargeErrors?: Record<string, string>;
   savingSettings: boolean;
   onSubmit: (e: FormEvent) => void;
 }
@@ -170,6 +175,10 @@ export function PublicMenuSettingsForm(props: PublicMenuSettingsFormProps) {
     bannerUrl,
     onBannerUrlChange,
     contactErrors = {},
+    deliverySurchargeCategories = [],
+    deliverySurcharges = {},
+    onDeliverySurchargeChange,
+    deliverySurchargeErrors = {},
     savingSettings,
     onSubmit,
   } = props;
@@ -302,6 +311,66 @@ export function PublicMenuSettingsForm(props: PublicMenuSettingsFormProps) {
               />
             );
           })}
+        </div>
+
+        {/* Section: Precios para entrega a domicilio */}
+        <div className="pt-3 border-t border-border/50 flex flex-col gap-3">
+          <div>
+            <h4 className="font-['Space_Grotesk'] text-xs font-bold text-foreground">
+              Precios para entrega a domicilio
+            </h4>
+            <p className="text-[11px] text-muted-foreground">
+              Recargo adicional por unidad que se aplica solo a pedidos con entrega a
+              domicilio. Los pedidos para recoger o en mesa mantienen el precio base.
+            </p>
+          </div>
+
+          {deliverySurchargeCategories.length === 0 ? (
+            <p className="text-[11px] text-muted-foreground">
+              Agrega platos con categoría en el menú para configurar recargos por categoría.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {deliverySurchargeCategories.map((category, index) => {
+                const inputId = `delivery-surcharge-${index}`;
+                const error = deliverySurchargeErrors[category];
+                return (
+                  <div key={category} className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-3">
+                      <label
+                        htmlFor={inputId}
+                        className="text-xs font-semibold text-foreground"
+                      >
+                        {category}
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                          Recargo (RD$)
+                        </span>
+                        <input
+                          id={inputId}
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          inputMode="decimal"
+                          value={deliverySurcharges[category] ?? ""}
+                          onChange={(e) =>
+                            onDeliverySurchargeChange?.(category, e.target.value)
+                          }
+                          placeholder="0"
+                          aria-label={`Recargo (RD$) para ${category}`}
+                          className="w-24 px-2 py-1.5 rounded-lg bg-muted/50 border border-border text-foreground text-xs text-right focus:outline-none focus:border-primary"
+                        />
+                      </div>
+                    </div>
+                    {error && (
+                      <p className="text-[11px] text-destructive text-right">{error}</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Submit */}

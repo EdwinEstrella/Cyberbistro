@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addToCartWithNote,
+  getCartDeliverySurchargeTotal,
   getCartLineKey,
   getCartLineSubtotal,
   getCartLineUnitPrice,
@@ -225,5 +226,26 @@ describe("addToCartWithNote pure function", () => {
     expect(getCartLineSubtotal(cart[1])).toBe(0.2);
     expect(getCartTotal(cart)).toBe(42.8);
     expect(getCartTotal([])).toBe(0);
+  });
+
+  it("adds the category delivery surcharge once per unit only for home delivery", () => {
+    const itemWithSurcharge: PublicMenuItem = { ...itemA, price: 100, deliverySurcharge: 25 };
+    const option: OptionSnapshot = { ...optPollo, extra_price: 30, quantity: 2 };
+    const cart = addToCartWithNote([], itemWithSurcharge, 2, null, [option]);
+
+    // Base 100 + option extras 30 * 2 = 160; surcharge is added once per unit.
+    expect(getCartLineUnitPrice(cart[0])).toBe(160);
+    expect(getCartLineUnitPrice(cart[0], { isHomeDelivery: true })).toBe(185);
+    expect(getCartLineSubtotal(cart[0], { isHomeDelivery: true })).toBe(370);
+    expect(getCartTotal(cart, { isHomeDelivery: true })).toBe(370);
+    expect(getCartTotal(cart)).toBe(320);
+    expect(getCartDeliverySurchargeTotal(cart)).toBe(50);
+  });
+
+  it("keeps base prices when an item has no surcharge or delivery is not selected", () => {
+    const cart = addToCartWithNote([], itemA, 2);
+    expect(getCartTotal(cart, { isHomeDelivery: true })).toBe(900);
+    expect(getCartTotal(cart, { isHomeDelivery: false })).toBe(900);
+    expect(getCartDeliverySurchargeTotal(cart)).toBe(0);
   });
 });

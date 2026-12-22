@@ -24,6 +24,8 @@ export interface PublicMenuItem {
   category: string;
   sort_order: number;
   modifier_groups?: ModifierGroup[];
+  /** Extra per-unit amount charged only on home-delivery orders. */
+  deliverySurcharge?: number;
 }
 
 export type CartLine = PublicMenuItem & {

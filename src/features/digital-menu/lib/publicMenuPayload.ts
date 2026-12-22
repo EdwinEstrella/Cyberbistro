@@ -2,6 +2,7 @@ import type { PublicContact } from "../../menu-links/lib/publicMenuCalendar";
 import type { CartLine, PublicMenuItem, PublicMenuPayload, PublicMenuSettings } from "./types";
 import type { PublicMenuMode } from "./publicMenuMode";
 import { toDeliveryRpcArgs, type DeliveryDraft } from "./deliveryOrder";
+import { normalizeDeliverySurcharge } from "./deliveryPricing";
 import { toOrderItemOptions, withParsedModifierGroups } from "./modifierMapper";
 
 export type { PublicMenuPayload, PublicMenuSettings, PublicMenuItem, CartLine };
@@ -15,7 +16,16 @@ export const formatCurrency = (value: number, code: string) =>
 export function asMenuPayload(value: unknown): PublicMenuPayload {
   const payload = value as Partial<PublicMenuPayload> | null;
   const rawItems = Array.isArray(payload?.items) ? payload.items : [];
-  const items = withParsedModifierGroups<PublicMenuItem>(rawItems);
+  const items = withParsedModifierGroups<PublicMenuItem>(rawItems).map((item) => {
+    const { delivery_surcharge: rawSurcharge, ...rest } = item as unknown as Record<
+      string,
+      unknown
+    >;
+    return {
+      ...(rest as unknown as PublicMenuItem),
+      deliverySurcharge: normalizeDeliverySurcharge(rawSurcharge),
+    };
+  });
 
   return {
     settings: payload?.settings ?? null,
