@@ -2440,11 +2440,20 @@ function getOneFromStore<T>(db: IDBDatabase, storeName: string, key: IDBValidKey
   });
 }
 
+const CLOUD_READ_PAGE = 1000;
+
+/**
+ * `cloudFilter` narrows the read when it goes to the server, so looking up one row does not
+ * download the whole table. A local copy still returns every row: callers must keep filtering.
+ */
 export async function readLocalMirror<T = Record<string, unknown>>(
   tenantId: string,
-  tableName: LocalFirstMirrorTable
+  tableName: LocalFirstMirrorTable,
+  cloudFilter: Record<string, string> = {}
 ): Promise<T[]> {
-  if (shouldUseIndexedDb()) {
+  // Server-first runtimes (web, Desktop in online mode) never write IndexedDB, so
+  // anything still stored there is a stale leftover from an older version.
+  if (shouldUseIndexedDb() && isLocalFirstEnabled()) {
     try {
       const db = await openLocalFirstDbForSync(tenantId);
       try {
@@ -2475,12 +2484,26 @@ export async function readLocalMirror<T = Record<string, unknown>>(
   }
   try {
     const tenantReadFilter = getTenantReadFilter(tableName, tenantId);
-    let query = supabase.from(tableName).select("*");
-    if (tenantReadFilter) {
-      query = query.eq(tenantReadFilter.column, tenantReadFilter.value);
+    const buildQuery = () => {
+      let query = supabase.from(tableName).select("*");
+      if (tenantReadFilter) {
+        query = query.eq(tenantReadFilter.column, tenantReadFilter.value);
+      }
+      for (const [column, value] of Object.entries(cloudFilter)) query = query.eq(column, value);
+      return query;
+    };
+    const { data, error } = await buildQuery();
+    if (error || !Array.isArray(data)) return [];
+    if (data.length < CLOUD_READ_PAGE) return data as T[];
+
+    // The server cuts every answer at 1000 rows: read the table again in stable pages.
+    const rows: T[] = [];
+    for (;;) {
+      const page = await buildQuery().order("id").range(rows.length, rows.length + CLOUD_READ_PAGE - 1);
+      if (page.error || !Array.isArray(page.data)) return data as T[];
+      rows.push(...(page.data as T[]));
+      if (page.data.length < CLOUD_READ_PAGE) return rows;
     }
-    const { data, error } = await query;
-    if (!error && Array.isArray(data)) return data as T[];
   } catch {}
   return [];
 }
@@ -2614,7 +2637,7 @@ export async function readLocalMirrorRow<T = Record<string, unknown>>(
   tableName: LocalFirstMirrorTable,
   rowId: string
 ): Promise<T | null> {
-  if (shouldUseIndexedDb()) {
+  if (shouldUseIndexedDb() && isLocalFirstEnabled()) {
     try {
       const db = await openLocalFirstDbForSync(tenantId);
       try {
@@ -3094,6 +3117,10 @@ export async function getLocalFirstStatusSnapshot(tenantId: string): Promise<{
 }> {
   if (!shouldUseIndexedDb()) {
     return { status: "history_complete", completedHistoryTables: 0, totalHistoryTables: 0 };
+  }
+  // Server-first: there is no local copy to trust, even if an older version left one behind.
+  if (!isLocalFirstEnabled()) {
+    return { status: "idle", completedHistoryTables: 0, totalHistoryTables: 0 };
   }
   try {
     const db = await openLocalFirstDb(tenantId);

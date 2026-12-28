@@ -115,9 +115,15 @@ export function Cocina() {
     if (!tenantId) return;
     setToggling(true);
     const newActiva = !cocinaActiva;
-    await saveLocalCocinaEstado(tenantId, activeSucursalId || "main-process-default", newActiva);
-    setCocinaActiva(newActiva);
-    setToggling(false);
+    try {
+      await saveLocalCocinaEstado(tenantId, activeSucursalId || "main-process-default", newActiva);
+      setCocinaActiva(newActiva);
+    } catch (error) {
+      console.error("No se pudo cambiar el estado de la cocina:", error);
+      alert("No se pudo cambiar el estado de la cocina. Revisa la conexión e inténtalo de nuevo.");
+    } finally {
+      setToggling(false);
+    }
   }
 
   async function advanceComanda(id: string, nextEstado: Comanda["estado"]) {

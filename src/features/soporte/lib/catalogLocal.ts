@@ -1,4 +1,4 @@
-import { readLocalMirror, shouldReadLocalFirst } from "../../../shared/lib/localFirst";
+import { readLocalMirror } from "../../../shared/lib/localFirst";
 
 /** Safe accessor for the desktop bridge (undefined in web / test node env). */
 function getElectronAPI(): Window["electronAPI"] | undefined {
@@ -92,24 +92,20 @@ export async function readLocalPlatos(tenantId: string): Promise<Array<Record<st
     }
   }
 
-  const useMirror = sqliteAvailable
-    ? true
-    : await shouldReadLocalFirst(tenantId, ["platos"]).catch(() => false);
-  if (useMirror) {
-    try {
-      const mirrorRows = await readLocalMirror<Record<string, unknown>>(tenantId, "platos");
-      const missingFromSqlite: Array<Record<string, unknown>> = [];
-      for (const raw of mirrorRows) {
-        const row = normalizePlato(raw);
-        if (byId.has(String(row.id))) continue;
-        byId.set(String(row.id), row);
-        missingFromSqlite.push(raw);
-      }
-      // On desktop the platos mirror is a cloud read, so these rows are not in SQLite yet.
-      if (sqliteAvailable) seedCloudPlatosIntoSqlite(missingFromSqlite);
-    } catch (error) {
-      console.warn("[catalogLocal] IndexedDB mirror read (platos) failed:", error);
+  // Without SQLite (web and Desktop in online mode) this reads the server.
+  try {
+    const mirrorRows = await readLocalMirror<Record<string, unknown>>(tenantId, "platos");
+    const missingFromSqlite: Array<Record<string, unknown>> = [];
+    for (const raw of mirrorRows) {
+      const row = normalizePlato(raw);
+      if (byId.has(String(row.id))) continue;
+      byId.set(String(row.id), row);
+      missingFromSqlite.push(raw);
     }
+    // On desktop the platos mirror is a cloud read, so these rows are not in SQLite yet.
+    if (sqliteAvailable) seedCloudPlatosIntoSqlite(missingFromSqlite);
+  } catch (error) {
+    console.warn("[catalogLocal] IndexedDB mirror read (platos) failed:", error);
   }
 
   return Array.from(byId.values());
@@ -123,13 +119,11 @@ export async function readLocalPlatos(tenantId: string): Promise<Array<Record<st
 export async function readLocalMenuCategories(tenantId: string): Promise<Array<Record<string, unknown>>> {
   const byId = new Map<string, Record<string, unknown>>();
 
-  let sqliteAvailable = false;
   const api = getElectronAPI();
   if (api?.listCatalog) {
     try {
       const res = await api.listCatalog();
       if (res?.ok && Array.isArray(res.data?.menuCategories)) {
-        sqliteAvailable = true;
         for (const raw of res.data.menuCategories) {
           const row = normalizeMenuCategory(raw as Record<string, unknown>);
           byId.set(String(row.id), row);
@@ -140,19 +134,15 @@ export async function readLocalMenuCategories(tenantId: string): Promise<Array<R
     }
   }
 
-  const useMirror = sqliteAvailable
-    ? true
-    : await shouldReadLocalFirst(tenantId, ["menu_categories"]).catch(() => false);
-  if (useMirror) {
-    try {
-      const mirrorRows = await readLocalMirror<Record<string, unknown>>(tenantId, "menu_categories");
-      for (const raw of mirrorRows) {
-        const row = normalizeMenuCategory(raw);
-        if (!byId.has(String(row.id))) byId.set(String(row.id), row);
-      }
-    } catch (error) {
-      console.warn("[catalogLocal] IndexedDB mirror read (menu_categories) failed:", error);
+  // Without SQLite (web and Desktop in online mode) this reads the server.
+  try {
+    const mirrorRows = await readLocalMirror<Record<string, unknown>>(tenantId, "menu_categories");
+    for (const raw of mirrorRows) {
+      const row = normalizeMenuCategory(raw);
+      if (!byId.has(String(row.id))) byId.set(String(row.id), row);
     }
+  } catch (error) {
+    console.warn("[catalogLocal] IndexedDB mirror read (menu_categories) failed:", error);
   }
 
   return Array.from(byId.values());

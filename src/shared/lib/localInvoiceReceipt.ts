@@ -59,7 +59,7 @@ export async function loadReceiptTenantForPrint(tenantId: string): Promise<Recei
 }
 
 async function loadLocalEcfDocument(tenantId: string, facturaId: string): Promise<Record<string, unknown> | null> {
-  const localDocuments = await readLocalMirror<Record<string, unknown>>(tenantId, "ecf_documents").catch(() => []);
+  const localDocuments = await readLocalMirror<Record<string, unknown>>(tenantId, "ecf_documents", { factura_id: facturaId }).catch(() => []);
   return localDocuments.find((document) => document.factura_id === facturaId) ?? null;
 }
 
