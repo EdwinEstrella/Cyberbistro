@@ -11,7 +11,7 @@ import {
 } from '../lib/tenantSessionCache';
 import { resolveTenantAccessForSession } from '../lib/resolveTenantUserFromAuth';
 import { getLocalDeviceSession, setLastTenantId, saveLocalDeviceSession, saveLicenseCache, loadLicenseCache, isLicenseValidOffline, isLocalFirstEnabled } from '../lib/localFirst';
-import { isDesktopCloudUnavailable } from '../lib/cloudAvailability';
+import { isDesktopCloudUnavailable, isDesktopRuntime } from '../lib/cloudAvailability';
 import { AuthRefreshCoordinator, type AuthRefreshTrigger } from '../lib/authRefreshCoordinator';
 import { TenantAccessRealtimeOwner } from '../lib/tenantAccessRealtimeOwner';
 import { advanceTenantAccessGeneration, shouldKeepValidatedAccess } from '../lib/tenantAccessLifecycle';
@@ -356,7 +356,7 @@ export function syncAuthClientAfterLogin(data: unknown): void {
   syncSdkSession(data);
 }
 
-async function loadUserDataShared(opts?: { silent?: boolean; force?: boolean }): Promise<void> {
+async function loadUserDataShared(opts?: { silent?: boolean; force?: boolean; refreshedUser?: User | null }): Promise<void> {
   if (loadUserDataInFlight) {
     await loadUserDataInFlight;
     return;
@@ -428,7 +428,11 @@ async function loadUserDataShared(opts?: { silent?: boolean; force?: boolean }):
         await hydrateLocalFallback();
       }
 
-      if (storedToken && canReachCloud) {
+      if (opts?.refreshedUser && canReachCloud) {
+        // The caller has just rotated the token: rotating it again only adds a round trip.
+        u = opts.refreshedUser;
+        validatedOnlineSession = true;
+      } else if (storedToken && canReachCloud) {
         logAuth('bootstrap refresh:start', { tokenLength: storedToken.length });
         const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession({
           refresh_token: storedToken,
@@ -581,7 +585,7 @@ async function loadUserDataShared(opts?: { silent?: boolean; force?: boolean }):
           refreshBlockedUntil = Date.now() + REFRESH_BLOCK_MS;
           logAuth('tenant not resolved from backend', { reason: access.status });
 
-          if (access.status === 'truly_unlinked' && Boolean((window as any).electronAPI)) {
+          if (access.status === 'truly_unlinked' && isDesktopRuntime()) {
             try {
               const m = await import('../lib/localFirst');
               await m.invalidateLocalSessionContext(await m.getLastTenantId());
@@ -664,6 +668,7 @@ async function doRefreshShared(source: AuthRefreshTrigger = 'manual'): Promise<v
     return;
   }
 
+  let justRefreshedUser: User | null = null;
   refreshInFlight = (async (): Promise<'ok' | 'unauthorized' | 'error'> => {
     const storedToken = readRefreshToken();
     if (!storedToken) {
@@ -704,29 +709,39 @@ async function doRefreshShared(source: AuthRefreshTrigger = 'manual'): Promise<v
 
     const refreshedUser = extractUserFromAuthPayload(data);
     if (refreshedUser) {
+      justRefreshedUser = refreshedUser;
       patchSharedState({ user: refreshedUser });
       logAuth('refreshSession:ok -> user updated from payload', { userId: refreshedUser.id });
     }
 
     refreshBlockedUntil = 0;
+    lastSessionRefreshAt = Date.now();
     return 'ok';
   })();
 
   const result = await refreshInFlight;
   refreshInFlight = null;
   if (result === 'ok') {
-    await loadUserDataShared({ silent: true, force: source === 'manual' });
+    await loadUserDataShared({ silent: true, force: source === 'manual', refreshedUser: justRefreshedUser });
   }
 }
 
 /** Intervalo de rotación: el cliente PostgREST no pasa por el `request()` del SDK, así que renovamos antes de que venza el access. */
 const SESSION_ROTATE_MS = 9 * 60 * 1000;
+/** Switching windows back and forth must not re-run the whole session check each time. */
+const FOCUS_REFRESH_MIN_MS = 60 * 1000;
+let lastSessionRefreshAt = 0;
+
+function refreshOnReturn(source: 'focus' | 'visibility'): void {
+  if (Date.now() - lastSessionRefreshAt < FOCUS_REFRESH_MIN_MS) return;
+  void doRefreshShared(source);
+}
 
 function ensureGlobalListeners(): void {
   if (cleanupGlobalListeners) return;
-  const onFocus = () => void doRefreshShared('focus');
+  const onFocus = () => refreshOnReturn('focus');
   const onVisibility = () => {
-    if (document.visibilityState === 'visible') void doRefreshShared('visibility');
+    if (document.visibilityState === 'visible') refreshOnReturn('visibility');
   };
   window.addEventListener('focus', onFocus);
   document.addEventListener('visibilitychange', onVisibility);

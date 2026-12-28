@@ -21,7 +21,7 @@ import { resolveActiveFiscalMode, runFiscalEngine, buildEcfDocumentWrites } from
 import { resolveInitialSkipFiscal, resolveTogglesAfterSkipChange, shouldRunCheckoutFiscal } from "../../../shared/lib/checkoutFiscalSkip";
 import { getDeviceId, getLocalFirstStatusSnapshot, LOCAL_NCF_RESERVED_PAYLOAD_FLAG, readLocalMirror, type LocalFirstWrite } from "../../../shared/lib/localFirst";
 import { getNextFacturaNumber, getNextFacturaNumbers } from "../../../shared/lib/invoiceNumber";
-import { commitCheckout } from "../../../shared/lib/checkoutCommit";
+import { CheckoutError, commitCheckout } from "../../../shared/lib/checkoutCommit";
 import { readLocalConsumos } from "../../../shared/lib/ordersLocal";
 import { isDesktopCloudUnavailable, isDesktopRuntime } from "../../../shared/lib/cloudAvailability";
 import { useSucursal } from "../../../app/context/SucursalContext";
@@ -432,6 +432,25 @@ export function MesaCloseAccountModal({
    * Emite una factura por grupo de persona. Cada factura obtiene su propio NCF (secuencia +1 por factura).
    * `mode === "all"`: todas las personas con ítems. `mode === n`: solo persona n.
    */
+  /** Reports a rejected sale and, when the account changed elsewhere, shows its current items. */
+  async function runCheckout(charge: () => Promise<void>) {
+    try {
+      await charge();
+    } catch (err) {
+      console.error("Error al cobrar la mesa:", err);
+      alert(err instanceof Error ? err.message : "No se pudo completar el cobro.");
+      if (err instanceof CheckoutError && tenantId) {
+        const rows = await loadTableConsumption(tenantId, mesaNumero, activeSucursalId).catch(() => null);
+        if (rows) {
+          setMesaConsumos(rows);
+          void onSettled?.(rows);
+        }
+      }
+    } finally {
+      setCharging(false);
+    }
+  }
+
   async function createSplitInvoices(mode: "all" | number) {
     if (!tenantId) return;
     if (paymentMethod === "fiado" && !selectedCustomer) {
@@ -1568,7 +1587,7 @@ export function MesaCloseAccountModal({
                 {splitMode ? (
                   <button
                     type="button"
-                    onClick={() => void createSplitInvoices("all")}
+                    onClick={() => void runCheckout(() => createSplitInvoices("all"))}
                     disabled={charging || loading || personsWithItems.length === 0 || Boolean(fiscalCustomerIssue)}
                     className="flex-1 bg-[#ff906d] rounded-xl py-3.5 font-['Space_Grotesk',sans-serif] font-bold text-[#0a0a0a] text-[12px] tracking-[0.5px] uppercase cursor-pointer border-none disabled:opacity-50 hover:bg-[#ff8059] transition-all shadow-[0_4px_20px_rgba(255,144,109,0.25)] active:scale-95"
                   >
@@ -1581,7 +1600,7 @@ export function MesaCloseAccountModal({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => void createInvoice()}
+                    onClick={() => void runCheckout(createInvoice)}
                     disabled={charging || loading || mesaConsumos.length === 0 || Boolean(fiscalCustomerIssue)}
                     className="flex-1 bg-[#59ee50] rounded-xl py-3.5 font-['Space_Grotesk',sans-serif] font-bold text-[#0a0a0a] text-[12px] tracking-[0.5px] uppercase cursor-pointer border-none disabled:opacity-50 hover:bg-[#4cd444] transition-all shadow-[0_4px_20px_rgba(89,238,80,0.25)] active:scale-95"
                   >
@@ -1603,7 +1622,7 @@ export function MesaCloseAccountModal({
                         <button
                           key={p}
                           type="button"
-                          onClick={() => void createSplitInvoices(p)}
+                          onClick={() => void runCheckout(() => createSplitInvoices(p))}
                           disabled={charging || loading || n === 0 || Boolean(fiscalCustomerIssue)}
                           className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-200 text-[11px] font-bold font-['Space_Grotesk',sans-serif] rounded-lg border border-zinc-700/40 cursor-pointer transition-all active:scale-90"
                         >

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { isDesktopCloudUnavailable, registerCloudAnonKey, registerCloudBaseUrl } from './cloudAvailability';
+import { measureRequest } from './perfMonitor';
 import {
   isSupabaseRequestTimeoutError,
   resolveSupabaseRequestTimeoutMs,
@@ -58,7 +59,7 @@ export const supabaseFetchWithTimeout: typeof fetch = async (input, init) => {
   }
 
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
+    return await measureRequest(reqUrl, reqMethod, () => fetch(input, { ...init, signal: controller.signal }));
   } catch (fetchError: unknown) {
     if (timeoutError) {
       throw timeoutError;

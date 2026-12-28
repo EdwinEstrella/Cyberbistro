@@ -30,7 +30,22 @@ function isOpenCashDrawerPayload(v) {
   return true
 }
 
-contextBridge.exposeInMainWorld('electronAPI', {
+const onlineMode = process.argv.includes('--cloudix-data-mode=online')
+
+/**
+ * The only bridges the page receives in online mode. It is an allowlist on purpose: a data bridge
+ * that slipped through would show this computer's old local rows instead of the server's.
+ */
+const ONLINE_MODE_BRIDGES = new Set([
+  'minimize', 'maximize', 'close', 'onWindowMaximized', 'ensureInputFocus', 'getVersions', 'getOpenAtLogin', 'setOpenAtLogin',
+  'listSavedAccounts', 'saveSavedAccount', 'getSavedAccountCredential', 'deleteSavedAccount', 'saveDeviceSessionPreference', 'getDeviceSessionPreference',
+  'listPrinters', 'printThermal', 'htmlToPdf', 'openCashDrawer', 'lookupBusinessRnc', 'openCertificationPortal', 'openLogsFolder',
+  'checkForUpdates', 'downloadUpdate', 'installUpdate', 'getUpdateState', 'onUpdateEvents', 'getDataModeStatus', 'setDataMode',
+])
+
+const electronBridges = {
+  getDataModeStatus: () => ipcRenderer.invoke('data-mode:status'),
+  setDataMode: (mode) => ipcRenderer.invoke('data-mode:set', mode),
   minimize: () => {
     console.log('preload: minimize called')
     ipcRenderer.send('window-minimize')
@@ -176,6 +191,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
       if (handlers.onUpdateError) ipcRenderer.removeListener('update-error', onError)
     }
   },
+}
+
+contextBridge.exposeInMainWorld('electronAPI', {
+  onlineMode,
+  ...Object.fromEntries(
+    Object.entries(electronBridges).filter(([name]) => !onlineMode || ONLINE_MODE_BRIDGES.has(name)),
+  ),
 })
 
 window.addEventListener('DOMContentLoaded', () => {

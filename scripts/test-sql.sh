@@ -69,6 +69,13 @@ docker cp test/sql/digital_menu_modifiers.test.sql "$CONTAINER_NAME":/workspace/
 docker cp test/sql/delivery_category_surcharge.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/tenant_user_sales_access.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 
+docker exec "$CONTAINER_NAME" mkdir -p /workspace/test/sql/fixtures
+docker cp supabase/migrations/20261228100000_rls_initplan_performance.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
+docker cp supabase/migrations/20261228110000_atomic_checkout.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
+docker cp test/sql/fixtures/online_db.sql "$CONTAINER_NAME":/workspace/test/sql/fixtures/
+docker cp test/sql/rls_initplan_performance.test.sql "$CONTAINER_NAME":/workspace/test/sql/
+docker cp test/sql/atomic_checkout.test.sql "$CONTAINER_NAME":/workspace/test/sql/
+
 echo "Executing corporate menu links test suite..."
 docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -v ON_ERROR_STOP=1 -f test/sql/corporate_menu_links.test.sql
 
@@ -103,5 +110,11 @@ docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d test_delivery
 echo "Executing tenant user sales access test suite..."
 docker exec "$CONTAINER_NAME" createdb -U postgres test_tenant_user_sales_access
 docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d test_tenant_user_sales_access -v ON_ERROR_STOP=1 -f test/sql/tenant_user_sales_access.test.sql
+
+for suite in rls_initplan_performance atomic_checkout; do
+  echo "Executing $suite test suite..."
+  docker exec "$CONTAINER_NAME" createdb -U postgres "test_$suite"
+  docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d "test_$suite" -v ON_ERROR_STOP=1 -f "test/sql/$suite.test.sql"
+done
 
 echo "SQL test suite completed successfully."

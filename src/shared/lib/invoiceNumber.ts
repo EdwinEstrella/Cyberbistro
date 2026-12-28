@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { isDesktopCloudUnavailable } from "./cloudAvailability";
+import { isDesktopCloudUnavailable, isDesktopRuntime } from "./cloudAvailability";
 
 function toValidInvoiceNumber(value: unknown): number | null {
   const n = typeof value === "number" ? value : Number(value);
@@ -68,7 +68,7 @@ export async function getNextFacturaNumbers(tenantId: string, count = 1): Promis
     throw new Error("La cantidad de números de factura solicitada no es válida.");
   }
 
-  const isDesktop = typeof window !== "undefined" && Boolean(window.electronAPI);
+  const isDesktop = isDesktopRuntime();
   const cloudUnavailable = isDesktop && await isDesktopCloudUnavailable();
   const online = typeof navigator !== "undefined" && navigator.onLine;
 

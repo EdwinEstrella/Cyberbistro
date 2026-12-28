@@ -541,7 +541,7 @@ export const FULL_REFRESH_ON_SYNC_TABLES = [
 
 export function isLocalFirstEnabled(): boolean {
   if (typeof window === "undefined") return false;
-  if (Boolean((window as Window & { electronAPI?: unknown }).electronAPI)) return true;
+  if (isDesktopRuntime()) return true;
   const edgeHosted =
     (window.location.protocol === "http:" || window.location.protocol === "https:") &&
     window.location.port === "47821";

@@ -38,7 +38,22 @@ function isOpenCashDrawerPayload(v: unknown): v is {
   return true
 }
 
-contextBridge.exposeInMainWorld('electronAPI', {
+const onlineMode = process.argv.includes('--cloudix-data-mode=online')
+
+/**
+ * The only bridges the page receives in online mode. It is an allowlist on purpose: a data bridge
+ * that slipped through would show this computer's old local rows instead of the server's.
+ */
+const ONLINE_MODE_BRIDGES = new Set<string>([
+  'minimize', 'maximize', 'close', 'onWindowMaximized', 'ensureInputFocus', 'getVersions', 'getOpenAtLogin', 'setOpenAtLogin',
+  'listSavedAccounts', 'saveSavedAccount', 'getSavedAccountCredential', 'deleteSavedAccount', 'saveDeviceSessionPreference', 'getDeviceSessionPreference',
+  'listPrinters', 'printThermal', 'htmlToPdf', 'openCashDrawer', 'lookupBusinessRnc', 'openCertificationPortal', 'openLogsFolder',
+  'checkForUpdates', 'downloadUpdate', 'installUpdate', 'getUpdateState', 'onUpdateEvents', 'getDataModeStatus', 'setDataMode',
+])
+
+const electronBridges: Record<string, unknown> = {
+  getDataModeStatus: () => ipcRenderer.invoke('data-mode:status'),
+  setDataMode: (mode: unknown) => ipcRenderer.invoke('data-mode:set', mode),
   minimize: () => {
     console.log('preload: minimize called')
     ipcRenderer.send('window-minimize')
@@ -61,7 +76,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   executeCatalogCommand: (command: unknown) => ipcRenderer.invoke('catalog-repository:execute', command),
   listCatalog: () => ipcRenderer.invoke('catalog:list'),
   syncCloudPlatos: (platos: unknown[]) => ipcRenderer.invoke('catalog:sync-cloud-platos', platos),
-  mergeTenantSettings: (tenantId, patch) => ipcRenderer.invoke('tenant-settings:merge', { tenantId, patch }),
+  mergeTenantSettings: (tenantId: unknown, patch: unknown) => ipcRenderer.invoke('tenant-settings:merge', { tenantId, patch }),
   executeOrdersCommand: (command: unknown) => ipcRenderer.invoke('orders-repository:execute', command),
   executeSalesFiscalCommand: (command: unknown) => ipcRenderer.invoke('sales-fiscal-repository:execute', command),
   executeCashPurchaseCommand: (command: unknown) => ipcRenderer.invoke('cash-purchase-repository:execute', command),
@@ -191,6 +206,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
       if (handlers.onUpdateError) ipcRenderer.removeListener('update-error', onError)
     }
   },
+}
+
+contextBridge.exposeInMainWorld('electronAPI', {
+  onlineMode,
+  ...Object.fromEntries(
+    Object.entries(electronBridges).filter(([name]) => !onlineMode || ONLINE_MODE_BRIDGES.has(name)),
+  ),
 })
 
 window.addEventListener('DOMContentLoaded', () => {

@@ -9,6 +9,7 @@ import { readLocalMirror, shouldReadLocalFirst } from "../../../shared/lib/local
 import { readLocalExpenses, readLocalExpenseCategories } from "../../gastos/lib/expensesLocal";
 import { readLocalCxcPagos } from "../../billing/lib/accountsLocal";
 import { readLocalInvoices } from "../../billing/lib/invoicesLocal";
+import { fetchCloudInvoicesForCycle } from "../../billing/lib/invoicesCloud";
 import { readLocalCierres } from "../lib/cierresLocal";
 import { readLocalConsumos } from "../../../shared/lib/ordersLocal";
 import { writeCycleOpen, writeCycleClose, writeCycleDiscard, writeCyclePrinted } from "../lib/cierresWrites";
@@ -135,6 +136,11 @@ function invoiceBelongsToCycle(invoice: FacturaRow, cycle: Pick<CierreOperativoR
     if (invoiceCycleAt > new Date(endIso).getTime()) return false;
   }
   return true;
+}
+
+function rowsOrThrow<T>(result: { data: T[] | null; error: { message: string } | null }): T[] {
+  if (result.error) throw new Error(result.error.message);
+  return result.data ?? [];
 }
 
 export function Cierre() {
@@ -631,17 +637,28 @@ export function Cierre() {
     const useLocalCxc = Boolean(window.electronAPI?.listCxcPagos) || await shouldReadLocalFirst(tenantId, ["cxc_pagos"]);
     const now = new Date().toISOString();
 
-    const [facturasAll, gastosAll, cxcAll] = await Promise.all([
+    const loadCycleRows = () => Promise.all([
       useLocalFacturas
         ? readLocalInvoices(tenantId, { sucursalId: activeSucursalId || undefined }).then(fs => fs as unknown as FacturaRow[])
-        : supabase.from("facturas").select("*").eq("tenant_id", tenantId).or(`sucursal_id.eq.${activeSucursalId},sucursal_id.is.null`).order("created_at", { ascending: false }).then(r => r.data ?? []),
+        : fetchCloudInvoicesForCycle<FacturaRow>(supabase, tenantId, activeSucursalId, getCycleStartIso(currentCycle)),
       useLocalGastos
         ? readLocalExpenses(tenantId, { sucursalId: activeSucursalId || undefined, cycleId: currentCycle.id })
-        : supabase.from("gastos").select("id, category_id, cycle_id, descripcion, proveedor, monto, metodo_pago, fecha_gasto").eq("tenant_id", tenantId).or(`sucursal_id.eq.${activeSucursalId},sucursal_id.is.null`).eq("cycle_id", currentCycle.id).order("fecha_gasto", { ascending: true }).then(r => r.data ?? []),
+        : supabase.from("gastos").select("id, category_id, cycle_id, descripcion, proveedor, monto, metodo_pago, fecha_gasto").eq("tenant_id", tenantId).or(`sucursal_id.eq.${activeSucursalId},sucursal_id.is.null`).eq("cycle_id", currentCycle.id).order("fecha_gasto", { ascending: true }).then(rowsOrThrow),
       useLocalCxc
         ? readLocalCxcPagos(tenantId, { sucursalId: activeSucursalId || undefined }).then(ps => ps.filter(p => p.cycle_id === currentCycle.id))
-        : supabase.from("cxc_pagos").select("*").eq("tenant_id", tenantId).or(`sucursal_id.eq.${activeSucursalId},sucursal_id.is.null`).eq("cycle_id", currentCycle.id).then(r => r.data ?? []),
+        : supabase.from("cxc_pagos").select("*").eq("tenant_id", tenantId).or(`sucursal_id.eq.${activeSucursalId},sucursal_id.is.null`).eq("cycle_id", currentCycle.id).then(rowsOrThrow),
     ]);
+    let cycleRows: Awaited<ReturnType<typeof loadCycleRows>>;
+    try {
+      cycleRows = await loadCycleRows();
+    } catch (err) {
+      // Never close on missing data: an empty result would discard a cycle that did have sales.
+      console.error("Error cargando los datos del ciclo:", err);
+      setPrintMsg("No se cerró el ciclo: no se pudieron cargar todas las ventas. Revisa la conexión e inténtalo de nuevo.");
+      setPrinting(false);
+      return;
+    }
+    const [facturasAll, gastosAll, cxcAll] = cycleRows;
 
     const facturasCiclo = ((facturasAll as FacturaRow[]) ?? []).filter((invoice) => invoiceBelongsToCycle(invoice, currentCycle, now));
     const gastosCiclo = (gastosAll as GastoRow[]) ?? [];

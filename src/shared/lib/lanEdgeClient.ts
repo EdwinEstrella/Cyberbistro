@@ -1,4 +1,5 @@
 import type { SyncOutboxEntry } from './localFirst'
+import { isDesktopRuntime } from './cloudAvailability'
 
 export interface LanEdgeEventEnvelope {
   event_id: string
@@ -37,7 +38,7 @@ export function getLanEdgeBaseUrl(): string | null {
     if (window.location.port === EDGE_DEFAULT_PORT) return window.location.origin
   }
 
-  if (Boolean((window as Window & { electronAPI?: unknown }).electronAPI)) {
+  if (isDesktopRuntime()) {
     return `http://127.0.0.1:${EDGE_DEFAULT_PORT}`
   }
 
