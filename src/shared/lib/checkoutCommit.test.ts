@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ rpc: vi.fn(), enqueueThermalPrint: vi.fn() }))
 vi.mock("./supabase", () => ({ supabase: { rpc: mocks.rpc } }));
 vi.mock("./thermalPrint", () => ({ enqueueThermalPrint: mocks.enqueueThermalPrint }));
 
-import { commitCheckout, isAtomicCheckoutAvailable } from "./checkoutCommit";
+import { commitCheckout } from "./checkoutCommit";
 
 const invoice = { tenantId: "t1", tableName: "facturas", rowId: "f1", op: "insert", payload: { id: "f1", total: 500 }, deviceId: "d1" } as const;
 const print = { id: "f1", label: "Invoice", print: vi.fn() };
@@ -96,13 +96,6 @@ describe("commitCheckout", () => {
     await expect(commitCheckout({ writes: [invoice], prints: [print] })).rejects.toThrow("atomic rollback");
     expect(mocks.rpc).not.toHaveBeenCalled();
     expect(mocks.enqueueThermalPrint).not.toHaveBeenCalled();
-  });
-
-  it("detects whether the server has the checkout function", async () => {
-    mocks.rpc.mockResolvedValueOnce({ error: { message: "CHECKOUT_INVALID", code: "22023" } });
-    expect(await isAtomicCheckoutAvailable("t1")).toBe(true);
-    mocks.rpc.mockResolvedValueOnce({ error: { message: "not found", code: "PGRST202" } });
-    expect(await isAtomicCheckoutAvailable("t1")).toBe(false);
   });
 
   it("charges on the server from a Desktop in online mode", async () => {

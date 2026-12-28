@@ -74,12 +74,6 @@ async function commitOnServer(writes: readonly LocalFirstWrite[]): Promise<void>
   }
 }
 
-/** Asks the server whether the checkout function exists. An empty sale is always refused, so nothing is written. */
-export async function isAtomicCheckoutAvailable(tenantId: string): Promise<boolean> {
-  const { error } = await supabase.rpc("cloudix_commit_checkout", { p_tenant_id: tenantId, p_writes: [] });
-  return Boolean(error?.message?.includes("CHECKOUT_INVALID"));
-}
-
 export async function commitCheckout(args: {
   writes: readonly LocalFirstWrite[];
   prints: ReadonlyArray<{ id: string; label: string; print: () => Promise<PrintThermalResult> }>;

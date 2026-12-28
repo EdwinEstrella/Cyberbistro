@@ -40,12 +40,11 @@ const ONLINE_MODE_BRIDGES = new Set([
   'minimize', 'maximize', 'close', 'onWindowMaximized', 'ensureInputFocus', 'getVersions', 'getOpenAtLogin', 'setOpenAtLogin',
   'listSavedAccounts', 'saveSavedAccount', 'getSavedAccountCredential', 'deleteSavedAccount', 'saveDeviceSessionPreference', 'getDeviceSessionPreference',
   'listPrinters', 'printThermal', 'htmlToPdf', 'openCashDrawer', 'lookupBusinessRnc', 'openCertificationPortal', 'openLogsFolder',
-  'checkForUpdates', 'downloadUpdate', 'installUpdate', 'getUpdateState', 'onUpdateEvents', 'getDataModeStatus', 'setDataMode',
+  'checkForUpdates', 'downloadUpdate', 'installUpdate', 'getUpdateState', 'onUpdateEvents', 'getDataModeStatus',
 ])
 
 const electronBridges = {
   getDataModeStatus: () => ipcRenderer.invoke('data-mode:status'),
-  setDataMode: (mode) => ipcRenderer.invoke('data-mode:set', mode),
   minimize: () => {
     console.log('preload: minimize called')
     ipcRenderer.send('window-minimize')

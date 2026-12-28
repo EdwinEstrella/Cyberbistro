@@ -1,43 +1,50 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import type { PendingUpload } from '../src/shared/lib/dataModeContracts'
+import { TenantStore } from './persistence/tenantStore'
 
 /**
  * Where this computer reads and writes the restaurant's data.
- * - local: SQLite plus background sync.
+ * - local: SQLite plus background sync. Transitional: only kept until everything is uploaded.
  * - online: the server is the only source; Desktop keeps printing, drawer, window and updates.
+ *
+ * The move is automatic and only happens while the app is opening, never in the middle of a sale:
+ * nothing left to upload -> online; something left -> one more local session that uploads it.
  */
 export type DataMode = 'local' | 'online'
 
 export const DATA_MODE_ARGUMENT = '--cloudix-data-mode=online'
 export const DATA_MODE_STATUS_CHANNEL = 'data-mode:status'
-export const DATA_MODE_SET_CHANNEL = 'data-mode:set'
-
-export interface PendingUpload {
-  tenantId: string
-  table: string
-  count: number
-  error: string | null
-}
-
-export type SetDataModeResult =
-  | { ok: true; restarting: boolean }
-  | { ok: false; reason: 'pending' | 'failed'; pending: PendingUpload[] }
 
 const settingsPath = (dataRoot: string) => path.join(dataRoot, 'data-mode.json')
 
-export function readSavedDataMode(dataRoot: string): DataMode {
+interface SavedSettings {
+  /** Support can write {"mode":"local"} by hand to keep one computer local. */
+  mode: DataMode | null
+  /** Rows without an upload entry were already searched for and queued. */
+  reviewed: boolean
+}
+
+function readSettings(dataRoot: string): SavedSettings {
   try {
-    const saved = JSON.parse(fs.readFileSync(settingsPath(dataRoot), 'utf8')) as { mode?: unknown }
-    return saved.mode === 'online' ? 'online' : 'local'
+    const saved = JSON.parse(fs.readFileSync(settingsPath(dataRoot), 'utf8')) as { mode?: unknown; reviewed?: unknown }
+    return {
+      mode: saved.mode === 'online' || saved.mode === 'local' ? saved.mode : null,
+      reviewed: saved.reviewed === true,
+    }
   } catch {
-    return 'local'
+    return { mode: null, reviewed: false }
   }
 }
 
-export function saveDataMode(dataRoot: string, mode: DataMode): void {
+export function readSavedDataMode(dataRoot: string): DataMode | null {
+  return readSettings(dataRoot).mode
+}
+
+function saveSettings(dataRoot: string, settings: SavedSettings): void {
   const target = settingsPath(dataRoot)
-  fs.writeFileSync(`${target}.tmp`, JSON.stringify({ mode }), 'utf8')
+  fs.writeFileSync(`${target}.tmp`, JSON.stringify(settings), 'utf8')
   fs.renameSync(`${target}.tmp`, target)
 }
 
@@ -52,6 +59,15 @@ function describeError(raw: unknown): string | null {
   }
 }
 
+function listStoredTenants(dataRoot: string): string[] {
+  const directory = path.join(dataRoot, 'tenant-stores')
+  if (!fs.existsSync(directory)) return []
+  return fs.readdirSync(directory)
+    .filter((name) => name.endsWith('.sqlite'))
+    .map((name) => name.slice(0, -'.sqlite'.length))
+    .sort()
+}
+
 /**
  * Everything any business on this computer has not uploaded yet. Uploaded rows are deleted from
  * sync_outbox, so whatever remains is unsent. An unreadable database counts as pending: never
@@ -59,13 +75,11 @@ function describeError(raw: unknown): string | null {
  */
 export function listPendingUploads(dataRoot: string): PendingUpload[] {
   const directory = path.join(dataRoot, 'tenant-stores')
-  if (!fs.existsSync(directory)) return []
   const pending: PendingUpload[] = []
-  for (const file of fs.readdirSync(directory).filter((name) => name.endsWith('.sqlite')).sort()) {
-    const tenantId = file.slice(0, -'.sqlite'.length)
+  for (const tenantId of listStoredTenants(dataRoot)) {
     let database: DatabaseSync | null = null
     try {
-      database = new DatabaseSync(path.join(directory, file), { readOnly: true })
+      database = new DatabaseSync(path.join(directory, `${tenantId}.sqlite`), { readOnly: true })
       const rows = database
         .prepare('SELECT table_name, COUNT(*) AS total, MAX(error_json) AS error FROM sync_outbox GROUP BY table_name ORDER BY table_name')
         .all() as Array<{ table_name: string; total: number; error: string | null }>
@@ -81,41 +95,40 @@ export function listPendingUploads(dataRoot: string): PendingUpload[] {
   return pending
 }
 
-/** Online only when it was chosen and nothing is waiting: a leftover sale brings local mode back so it uploads. */
-export function resolveStartupDataMode(dataRoot: string): DataMode {
-  if (readSavedDataMode(dataRoot) !== 'online') return 'local'
-  const pending = listPendingUploads(dataRoot)
-  if (pending.length === 0) return 'online'
-  console.warn('[dataMode] unsent operations found, starting in local mode', pending.length)
-  return 'local'
-}
-
-export interface SwitchToOnlineDeps {
-  dataRoot: string
-  triggerSync: () => Promise<void>
-  closeStore: () => void
-  restart: () => void
-  timeoutMs?: number
-  pollMs?: number
-}
-
-/** Uploads what is pending, verifies that nothing is left, then saves the mode and restarts. */
-export async function switchToOnline(deps: SwitchToOnlineDeps): Promise<SetDataModeResult> {
-  const deadline = Date.now() + (deps.timeoutMs ?? 60_000)
-  let pending = listPendingUploads(deps.dataRoot)
-  while (pending.length > 0 && Date.now() < deadline) {
-    await deps.triggerSync().catch((error) => console.error('[dataMode] upload failed', error))
-    pending = listPendingUploads(deps.dataRoot)
-    if (pending.length > 0) await new Promise((resolve) => setTimeout(resolve, deps.pollMs ?? 1_000))
+/** Queues rows that an older version saved without an upload entry, so they count as pending. */
+function queueForgottenRows(dataRoot: string): void {
+  for (const tenantId of listStoredTenants(dataRoot)) {
+    // Opening also upgrades older databases and queues unsent fiscal rows.
+    const store = TenantStore.open({ dataRoot, tenantId })
+    try {
+      store.ensureComprasOutboxIntegrity()
+    } finally {
+      store.close()
+    }
   }
-  if (pending.length > 0) return { ok: false, reason: 'pending', pending }
+}
+
+/** Decides the mode for this session. Any doubt means local, where nothing is lost. */
+export function resolveStartupDataMode(dataRoot: string, forced = process.env.CLOUDIX_DATA_MODE): DataMode {
+  if (forced === 'local' || forced === 'online') return forced
+  const saved = readSettings(dataRoot)
+  if (saved.mode === 'local') return 'local'
   try {
-    saveDataMode(deps.dataRoot, 'online')
+    // Only once: an uploaded purchase can keep its old "pending" mark, and queueing it again on
+    // every start would keep the computer local forever.
+    if (saved.mode !== 'online' && !saved.reviewed) {
+      queueForgottenRows(dataRoot)
+      saveSettings(dataRoot, { mode: null, reviewed: true })
+    }
+    const pending = listPendingUploads(dataRoot)
+    if (pending.length > 0) {
+      console.warn('[dataMode] datos sin subir, esta sesión sigue en modo local:', pending.map((row) => `${row.table} ${row.count}`).join(', '))
+      return 'local'
+    }
+    if (saved.mode !== 'online') saveSettings(dataRoot, { mode: 'online', reviewed: true })
+    return 'online'
   } catch (error) {
-    console.error('[dataMode] could not save the mode', error)
-    return { ok: false, reason: 'failed', pending: [] }
+    console.error('[dataMode] no se pudo comprobar lo pendiente, sigue en modo local', error)
+    return 'local'
   }
-  deps.closeStore()
-  deps.restart()
-  return { ok: true, restarting: true }
 }
