@@ -8,7 +8,9 @@ let bundle: string;
 test.beforeAll(async () => {
   bundle = (await build({ entryPoints: ["src/shared/lib/localFirst.ts"], bundle: true, write: false,
     format: "iife", globalName: "syncTest", platform: "browser",
-    define: { "import.meta.env": JSON.stringify({ VITE_SUPABASE_URL: "http://sync.test", VITE_SUPABASE_PUBLISHABLE_KEY: "test-key" }) },
+    define: { "import.meta.env": JSON.stringify({ VITE_SUPABASE_URL: "http://sync.test", VITE_SUPABASE_PUBLISHABLE_KEY: "test-key",
+      // These tests cover the browser copy, which is only read when web local-first is on.
+      VITE_ENABLE_WEB_LOCAL_FIRST: "true" }) },
   })).outputFiles[0].text;
   browser = await chromium.launch({ channel: "chrome", headless: true });
 });
