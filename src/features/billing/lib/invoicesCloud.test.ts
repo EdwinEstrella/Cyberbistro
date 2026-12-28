@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   INVOICE_LIST_WINDOW_MS,
+  fetchCloudInvoicesForCycle,
   fetchCloudInvoicesInRange,
   invoiceLoadStartIso,
   localDayBoundsToIso,
@@ -123,5 +124,23 @@ describe("fetchCloudInvoicesInRange", () => {
     const res = await fetchCloudInvoicesInRange(client, "t-1", { fromIso: "2026-01-01T00:00:00.000Z" });
     expect(res.error).toBe(timeout);
     expect(res.data).toHaveLength(1000);
+  });
+});
+
+describe("fetchCloudInvoicesForCycle", () => {
+  const start = "2026-12-28T12:00:00.000Z";
+
+  it("asks for invoices created or paid since the cycle started, across pages", async () => {
+    const page = Array.from({ length: 1000 }, (_, id) => ({ id }));
+    const { client, queries } = makeClient([{ data: page, error: null }, { data: [{ id: "last" }], error: null }]);
+    expect(await fetchCloudInvoicesForCycle(client, "t1", "s1", start)).toHaveLength(1001);
+    expect(queries).toHaveLength(2);
+    expect(queries[0]).toContainEqual({ method: "or", args: [`created_at.gte.${start},pagada_at.gte.${start}`] });
+    expect(queries[1]).toContainEqual({ method: "range", args: [1000, 1999] });
+  });
+
+  it("throws instead of returning a partial list", async () => {
+    const { client } = makeClient([{ data: null, error: { message: "statement timeout" } }]);
+    await expect(fetchCloudInvoicesForCycle(client, "t1", "s1", start)).rejects.toThrow("statement timeout");
   });
 });
