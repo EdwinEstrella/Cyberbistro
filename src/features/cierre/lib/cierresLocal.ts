@@ -1,4 +1,4 @@
-import { readLocalMirror, shouldReadLocalFirst } from "../../../shared/lib/localFirst";
+import { readLocalMirror } from "../../../shared/lib/localFirst";
 
 /** Safe accessor for the desktop bridge (undefined in web / test node env). */
 function getElectronAPI(): Window["electronAPI"] | undefined {
@@ -31,7 +31,8 @@ export function normalizeCierre(raw: Record<string, unknown>): Record<string, un
  * IndexedDB mirror (bridge). SQLite wins on id collisions, so a device whose
  * mirror lagged behind the cloud (e.g. showing cycle 103 while the cloud had 105)
  * now reflects the pulled SQLite truth, and duplicate mirror rows collapse. Falls
- * back to the mirror alone when the desktop SQLite bridge is unavailable (web).
+ * back to readLocalMirror alone when the SQLite bridge is unavailable (web and
+ * Desktop in online mode), which reads the server when there is no local copy.
  */
 export async function readLocalCierres(
   tenantId: string,
@@ -40,7 +41,6 @@ export async function readLocalCierres(
   const { sucursalId, limit } = options;
   const byId = new Map<string, Record<string, unknown>>();
 
-  let sqliteAvailable = false;
   const api = getElectronAPI();
   if (api?.listCierres) {
     try {
@@ -50,7 +50,6 @@ export async function readLocalCierres(
         limit: limit ?? 500,
       });
       if (res?.ok && Array.isArray(res.data)) {
-        sqliteAvailable = true;
         for (const raw of res.data) {
           const row = normalizeCierre(raw as Record<string, unknown>);
           byId.set(String(row.id), row);
@@ -61,19 +60,14 @@ export async function readLocalCierres(
     }
   }
 
-  const useMirror = sqliteAvailable
-    ? true
-    : await shouldReadLocalFirst(tenantId, ["cierres_operativos"]).catch(() => false);
-  if (useMirror) {
-    try {
-      const mirrorRows = await readLocalMirror<Record<string, unknown>>(tenantId, "cierres_operativos");
-      for (const raw of mirrorRows) {
-        const row = normalizeCierre(raw);
-        if (!byId.has(String(row.id))) byId.set(String(row.id), row);
-      }
-    } catch (error) {
-      console.warn("[cierresLocal] IndexedDB mirror read failed:", error);
+  try {
+    const mirrorRows = await readLocalMirror<Record<string, unknown>>(tenantId, "cierres_operativos");
+    for (const raw of mirrorRows) {
+      const row = normalizeCierre(raw);
+      if (!byId.has(String(row.id))) byId.set(String(row.id), row);
     }
+  } catch (error) {
+    console.warn("[cierresLocal] mirror read failed:", error);
   }
 
   let rows = Array.from(byId.values());

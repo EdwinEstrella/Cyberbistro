@@ -137,7 +137,7 @@ export function getFiscalPrintBackgroundQueue(): Map<
 
 export async function defaultCheckLocal(tenantId: string, facturaId: string): Promise<EcfDocumentState | null> {
   try {
-    const docs = await readLocalMirror<EcfDocumentState & { factura_id?: string }>(tenantId, "ecf_documents").catch(() => []);
+    const docs = await readLocalMirror<EcfDocumentState & { factura_id?: string }>(tenantId, "ecf_documents", { factura_id: facturaId }).catch(() => []);
     return docs.find((d) => d.factura_id === facturaId) ?? null;
   } catch {
     return null;

@@ -2,10 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../shared/lib/localFirst", () => ({
   readLocalMirror: vi.fn(async () => []),
-  shouldReadLocalFirst: vi.fn(async () => false),
 }));
 
-import { readLocalMirror, shouldReadLocalFirst } from "../../../shared/lib/localFirst";
+import { readLocalMirror } from "../../../shared/lib/localFirst";
 import { normalizeCierre, readLocalCierres } from "./cierresLocal";
 
 const listCierres = vi.fn();
@@ -111,25 +110,14 @@ describe("readLocalCierres", () => {
     expect(rows.map((r) => r.cycle_number)).toEqual([3, 2]);
   });
 
-  it("falls back to the mirror only when local-first is allowed and the SQLite bridge is absent", async () => {
-    delete (globalThis as any).window;
-    vi.mocked(shouldReadLocalFirst).mockResolvedValue(true);
-    vi.mocked(readLocalMirror).mockResolvedValue([{ id: 7, efectivo_inicial: 50, cycle_number: 9 }] as any);
+  it("still finds the open cycle when there is no SQLite bridge (web and Desktop in online mode)", async () => {
+    (globalThis as any).window = { electronAPI: { onlineMode: true } };
+    vi.mocked(readLocalMirror).mockResolvedValue([{ id: 7, efectivo_inicial: 50, cycle_number: 9, closed_at: null }] as any);
 
     const rows = await readLocalCierres("t1");
 
-    expect(shouldReadLocalFirst).toHaveBeenCalledWith("t1", ["cierres_operativos"]);
+    expect(readLocalMirror).toHaveBeenCalledWith("t1", "cierres_operativos");
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ id: "7", cycle_number: 9 });
-  });
-
-  it("returns nothing when there is no SQLite bridge and local-first is disabled", async () => {
-    delete (globalThis as any).window;
-    vi.mocked(shouldReadLocalFirst).mockResolvedValue(false);
-
-    const rows = await readLocalCierres("t1");
-
-    expect(rows).toEqual([]);
-    expect(readLocalMirror).not.toHaveBeenCalled();
+    expect(rows[0]).toMatchObject({ id: "7", cycle_number: 9, closed_at: null });
   });
 });

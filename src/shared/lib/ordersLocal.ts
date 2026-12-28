@@ -72,7 +72,19 @@ export async function saveLocalCocinaEstado(
     await api.executeOrdersCommand?.({ type: "orders.kitchen.set-open", id, isOpen });
     return;
   }
-  await supabase.from("cocina_estado").upsert([{ id, tenant_id: tenantId, sucursal_id: sucursalId, is_open: isOpen }], { onConflict: "id" });
+  // The server names the column `activa` and generates the id, so there is no key to upsert on.
+  const { data, error } = await supabase
+    .from("cocina_estado")
+    .update({ activa: isOpen, changed_at: new Date().toISOString() })
+    .eq("tenant_id", tenantId)
+    .eq("sucursal_id", sucursalId)
+    .select("id");
+  if (error) throw new Error(error.message);
+  if (data && data.length > 0) return;
+  const { error: insertError } = await supabase
+    .from("cocina_estado")
+    .insert([{ tenant_id: tenantId, sucursal_id: sucursalId, activa: isOpen }]);
+  if (insertError) throw new Error(insertError.message);
 }
 
 export async function readLocalComandas(
@@ -193,7 +205,10 @@ export async function saveLocalConsumo(
     await api.saveConsumo(row);
     return;
   }
-  const { error } = await supabase.from("consumos").upsert([row], { onConflict: "id" });
+  // Postgres checks required columns before the conflict, so a partial row cannot be upserted.
+  const { error } = "nombre" in row
+    ? await supabase.from("consumos").upsert([row], { onConflict: "id" })
+    : await supabase.from("consumos").update(row).eq("id", row.id).eq("tenant_id", tenantId);
   if (error) console.warn("[ordersLocal] saveLocalConsumo web error:", error);
 }
 

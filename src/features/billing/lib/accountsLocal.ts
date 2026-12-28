@@ -1,5 +1,5 @@
 import type { LocalFirstMirrorTable } from "../../../shared/lib/localFirst";
-import { readLocalMirror, shouldReadLocalFirst } from "../../../shared/lib/localFirst";
+import { readLocalMirror } from "../../../shared/lib/localFirst";
 
 /** Safe accessor for the desktop bridge (undefined in web / test node env). */
 function getElectronAPI(): Window["electronAPI"] | undefined {
@@ -43,12 +43,10 @@ async function unionLocal(
   const { sucursalId } = options;
   const byId = new Map<string, Record<string, unknown>>();
 
-  let sqliteAvailable = false;
   if (fetchSqlite) {
     try {
       const res = await fetchSqlite();
       if (res?.ok && Array.isArray(res.data)) {
-        sqliteAvailable = true;
         for (const raw of res.data) {
           const row = normalize(raw as Record<string, unknown>);
           byId.set(String(row.id), row);
@@ -59,19 +57,15 @@ async function unionLocal(
     }
   }
 
-  const useMirror = sqliteAvailable
-    ? true
-    : await shouldReadLocalFirst(tenantId, [mirrorTable]).catch(() => false);
-  if (useMirror) {
-    try {
-      const mirrorRows = await readLocalMirror<Record<string, unknown>>(tenantId, mirrorTable);
-      for (const raw of mirrorRows) {
-        const row = normalize(raw);
-        if (!byId.has(String(row.id))) byId.set(String(row.id), row);
-      }
-    } catch (error) {
-      console.warn(`[accountsLocal] IndexedDB read for ${mirrorTable} failed:`, error);
+  // Without SQLite (web and Desktop in online mode) this reads the server.
+  try {
+    const mirrorRows = await readLocalMirror<Record<string, unknown>>(tenantId, mirrorTable);
+    for (const raw of mirrorRows) {
+      const row = normalize(raw);
+      if (!byId.has(String(row.id))) byId.set(String(row.id), row);
     }
+  } catch (error) {
+    console.warn(`[accountsLocal] IndexedDB read for ${mirrorTable} failed:`, error);
   }
 
   let rows = Array.from(byId.values());
