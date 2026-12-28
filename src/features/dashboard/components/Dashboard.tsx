@@ -64,7 +64,7 @@ import { loadTenantBillingSettings } from "../../../shared/lib/tenantBillingSett
 import { calculateInvoiceTotals } from "../../../shared/lib/billingTotals";
 import { type FiscalMode } from "../../../shared/lib/fiscalTypes";
 import { resolveActiveFiscalMode, runFiscalEngine, buildEcfDocumentWrites } from "../../../shared/lib/fiscalEngine";
-import { resolveInitialSkipFiscal, resolveTogglesAfterSkipChange, shouldRunCheckoutFiscal } from "../../../shared/lib/checkoutFiscalSkip";
+import { resolveInitialSkipFiscal, resolveItbisWithoutReceipt, resolveTogglesAfterSkipChange, shouldRunCheckoutFiscal } from "../../../shared/lib/checkoutFiscalSkip";
 import { getLocalFirstStatusSnapshot, readLocalMirror, readLocalOutbox, getDeviceId, shouldReadLocalFirst, LOCAL_NCF_RESERVED_PAYLOAD_FLAG, type LocalFirstWrite } from "../../../shared/lib/localFirst";
 import { readLocalCierres } from "../../cierre/lib/cierresLocal";
 import { readLocalPlatos, readLocalMenuCategories } from "../../soporte/lib/catalogLocal";
@@ -228,13 +228,15 @@ export function Dashboard() {
 
   // Business setting "Sin comprobante por defecto": the switch returns to this value after every sale.
   const [skipFiscalDefault, setSkipFiscalDefault] = useState(false);
+  const [itbisDefault, setItbisDefault] = useState(false);
+  const skipFiscalDefaults = { skipByDefault: skipFiscalDefault, itbisByDefault: itbisDefault };
   // Charging before the billing settings arrive would use the wrong ITBIS and receipt type.
   const [billingReady, setBillingReady] = useState(false);
 
   const toggleSkipFiscal = () => {
     const next = !skipFiscal;
     setSkipFiscal(next);
-    const effects = resolveTogglesAfterSkipChange(next);
+    const effects = resolveTogglesAfterSkipChange(next, skipFiscalDefaults);
     setCartItbisEnabled(effects.itbisEnabled);
     if (effects.clearSolicitaComprobante) {
       setSolicitaComprobante(false);
@@ -244,7 +246,7 @@ export function Dashboard() {
   const resetSkipFiscal = () => {
     setSkipFiscal(skipFiscalDefault);
     setSolicitaComprobante(false);
-    if (skipFiscalDefault) setCartItbisEnabled(false);
+    if (skipFiscalDefault) setCartItbisEnabled(resolveItbisWithoutReceipt(skipFiscalDefaults));
   };
 
   const checkoutNcfOptions = useMemo(
@@ -295,10 +297,12 @@ export function Dashboard() {
     void loadTenantBillingSettings(tenantId).then(async (settings) => {
       if (cancelled) return;
 
-      // "Sin comprobante por defecto" starts the switch ON, which also keeps ITBIS off (still toggleable).
+      // Both defaults are independent: a sale can start without receipt and still charge ITBIS.
       const skipByDefault = resolveInitialSkipFiscal(settings?.sinComprobantePorDefecto);
       setSkipFiscalDefault(skipByDefault);
-      setCartItbisEnabled(skipByDefault ? false : (settings?.defaultItbisEnabled ?? false));
+      const itbisByDefault = settings?.defaultItbisEnabled ?? false;
+      setItbisDefault(itbisByDefault);
+      setCartItbisEnabled(itbisByDefault);
       setCartPropinaEnabled(settings?.defaultPropinaEnabled ?? false);
       setItbisIncluded(settings?.itbisIncluded ?? false);
       setPosModifierPickerEnabled(settings?.posModifierPickerEnabled ?? true);

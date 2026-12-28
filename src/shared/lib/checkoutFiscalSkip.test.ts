@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   resolveInitialSkipFiscal,
+  resolveItbisWithoutReceipt,
   resolveTogglesAfterSkipChange,
   shouldRunCheckoutFiscal,
 } from "./checkoutFiscalSkip";
@@ -115,9 +116,26 @@ describe("shouldRunCheckoutFiscal", () => {
   });
 });
 
+describe("resolveItbisWithoutReceipt", () => {
+  it("follows the ITBIS setting when the business sells without receipt by default", () => {
+    expect(resolveItbisWithoutReceipt({ skipByDefault: true, itbisByDefault: true })).toBe(true);
+    expect(resolveItbisWithoutReceipt({ skipByDefault: true, itbisByDefault: false })).toBe(false);
+  });
+
+  it("leaves ITBIS out of a one-off sale without receipt", () => {
+    expect(resolveItbisWithoutReceipt({ skipByDefault: false, itbisByDefault: true })).toBe(false);
+  });
+});
+
 describe("resolveTogglesAfterSkipChange", () => {
+  const defaults = { skipByDefault: false, itbisByDefault: true };
+
+  it("keeps ITBIS on when both settings are on and the cashier goes back to \"Sin comprobante\"", () => {
+    expect(resolveTogglesAfterSkipChange(true, { skipByDefault: true, itbisByDefault: true }).itbisEnabled).toBe(true);
+  });
+
   it("when skipFiscal is toggled ON (true): disables ITBIS and clears solicitaComprobante", () => {
-    const effects = resolveTogglesAfterSkipChange(true);
+    const effects = resolveTogglesAfterSkipChange(true, defaults);
     expect(effects).toEqual({
       itbisEnabled: false,
       clearSolicitaComprobante: true,
@@ -125,7 +143,7 @@ describe("resolveTogglesAfterSkipChange", () => {
   });
 
   it("when skipFiscal is toggled OFF (false): enables ITBIS and keeps solicitaComprobante intact", () => {
-    const effects = resolveTogglesAfterSkipChange(false);
+    const effects = resolveTogglesAfterSkipChange(false, defaults);
     expect(effects).toEqual({
       itbisEnabled: true,
       clearSolicitaComprobante: false,

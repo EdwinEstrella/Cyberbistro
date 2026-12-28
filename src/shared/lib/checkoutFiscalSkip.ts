@@ -13,17 +13,32 @@ export interface CheckoutSkipFiscalToggleEffects {
   clearSolicitaComprobante: boolean;
 }
 
+/** Business settings that decide how a sale without receipt starts. */
+export interface SkipFiscalDefaults {
+  skipByDefault: boolean;
+  itbisByDefault: boolean;
+}
+
+/**
+ * ITBIS for a sale without receipt. A business that sells without receipt by default gets its own
+ * ITBIS setting; for the rest, "Sin comprobante" is a one-off exception that leaves ITBIS out.
+ */
+export function resolveItbisWithoutReceipt(defaults: SkipFiscalDefaults): boolean {
+  return defaults.skipByDefault && defaults.itbisByDefault;
+}
+
 /**
  * Resolves state toggles when the user switches "Sin comprobante".
- * - Skip ON (true): ITBIS turns OFF and "Solicita comprobante" is cleared.
+ * - Skip ON (true): ITBIS follows resolveItbisWithoutReceipt and "Solicita comprobante" is cleared.
  * - Skip OFF (false): ITBIS turns back ON and "Solicita comprobante" is preserved.
  */
 export function resolveTogglesAfterSkipChange(
-  nextSkipFiscal: boolean
+  nextSkipFiscal: boolean,
+  defaults: SkipFiscalDefaults
 ): CheckoutSkipFiscalToggleEffects {
   if (nextSkipFiscal) {
     return {
-      itbisEnabled: false,
+      itbisEnabled: resolveItbisWithoutReceipt(defaults),
       clearSolicitaComprobante: true,
     };
   }
