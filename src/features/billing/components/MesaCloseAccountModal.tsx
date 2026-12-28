@@ -109,7 +109,6 @@ export interface MesaCloseAccountModalProps {
   itbisIncluded?: boolean;
   onItbisChange?: (enabled: boolean) => void;
   onPropinaChange?: (enabled: boolean) => void;
-  initialNcfType?: NcfTypeCode | null;
   onSettled?: (remaining: MesaConsumoRow[]) => void | Promise<void>;
   /** Solo cuando la mesa queda sin consumos pendientes tras un cobro completo. */
   onPaidFull?: () => void;
@@ -202,7 +201,6 @@ export function MesaCloseAccountModal({
   itbisIncluded = false,
   onItbisChange,
   onPropinaChange,
-  initialNcfType = null,
   onSettled,
   onPaidFull,
 }: MesaCloseAccountModalProps) {
@@ -227,6 +225,9 @@ export function MesaCloseAccountModal({
 
   // Business setting "Sin comprobante por defecto": the switch returns to this value after every payment.
   const [skipFiscalDefault, setSkipFiscalDefault] = useState(false);
+  // Until the settings arrive the sale would go out without a receipt, and they would undo any switch
+  // the cashier had just moved. Nothing can be changed or charged before that.
+  const [settingsReady, setSettingsReady] = useState(false);
 
   const toggleSkipFiscal = () => {
     const next = !skipFiscal;
@@ -334,13 +335,14 @@ export function MesaCloseAccountModal({
     if (!open || !tenantId) return;
 
     let cancelled = false;
+    setSettingsReady(false);
 
     void loadTenantBillingSettings(tenantId).then(async (settings) => {
       if (cancelled) return;
 
-
       const isOnline = navigator.onLine;
       const { mode, certificateId: certId } = await resolveActiveFiscalMode(tenantId, settings, isOnline, rol);
+      if (cancelled) return;
       setFiscalMode(mode);
       setCertificateId(certId);
       setNcfFiscalActive(mode !== "internal_receipt");
@@ -365,12 +367,14 @@ export function MesaCloseAccountModal({
       setSkipFiscalDefault(skipByDefault);
       setSkipFiscal(skipByDefault);
       if (skipByDefault) onItbisChange?.(false);
+    }).finally(() => {
+      if (!cancelled) setSettingsReady(true);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [open, tenantId, initialNcfType, rol]);
+  }, [open, tenantId, rol]);
 
   function collectPersonGroups(): Map<number, MesaConsumoRow[]> {
     const m = new Map<number, MesaConsumoRow[]>();
@@ -1315,6 +1319,7 @@ export function MesaCloseAccountModal({
                 <button
                   type="button"
                   role="switch"
+                  disabled={!settingsReady}
                   id="mesa-skip-fiscal-toggle"
                   aria-checked={skipFiscal}
                   onClick={toggleSkipFiscal}
@@ -1335,6 +1340,7 @@ export function MesaCloseAccountModal({
                 <button
                   type="button"
                   role="switch"
+                  disabled={!settingsReady}
                   aria-checked={itbisRate > 0}
                   onClick={() => onItbisChange?.(itbisRate === 0)}
                   aria-label={itbisRate > 0 ? "Desactivar ITBIS en el total" : "Activar ITBIS 18% en el total"}
@@ -1356,6 +1362,7 @@ export function MesaCloseAccountModal({
                 <button
                   type="button"
                   role="switch"
+                  disabled={!settingsReady}
                   aria-checked={propinaEnabled}
                   onClick={() => onPropinaChange?.(!propinaEnabled)}
                   aria-label={propinaEnabled ? "Desactivar propina legal 10%" : "Activar propina legal 10%"}
@@ -1436,6 +1443,7 @@ export function MesaCloseAccountModal({
                   <button
                     type="button"
                     role="switch"
+                    disabled={!settingsReady}
                     id="mesa-solicita-comprobante-toggle"
                     aria-checked={solicitaComprobante}
                     onClick={() => {
@@ -1578,7 +1586,7 @@ export function MesaCloseAccountModal({
                 <button
                   type="button"
                   onClick={() => void imprimirPrecuenta()}
-                  disabled={charging || loading || mesaConsumos.length === 0}
+                  disabled={charging || loading || !settingsReady || mesaConsumos.length === 0}
                   className="flex-1 bg-white/5 border border-white/10 rounded-xl py-3.5 font-['Space_Grotesk',sans-serif] font-bold text-white text-[12px] tracking-[0.5px] uppercase cursor-pointer hover:bg-white/10 transition-all active:scale-95 disabled:opacity-50 shadow-sm"
                 >
                   Pre-cuenta
@@ -1588,7 +1596,7 @@ export function MesaCloseAccountModal({
                   <button
                     type="button"
                     onClick={() => void runCheckout(() => createSplitInvoices("all"))}
-                    disabled={charging || loading || personsWithItems.length === 0 || Boolean(fiscalCustomerIssue)}
+                    disabled={charging || loading || !settingsReady || personsWithItems.length === 0 || Boolean(fiscalCustomerIssue)}
                     className="flex-1 bg-[#ff906d] rounded-xl py-3.5 font-['Space_Grotesk',sans-serif] font-bold text-[#0a0a0a] text-[12px] tracking-[0.5px] uppercase cursor-pointer border-none disabled:opacity-50 hover:bg-[#ff8059] transition-all shadow-[0_4px_20px_rgba(255,144,109,0.25)] active:scale-95"
                   >
                     {charging
@@ -1601,7 +1609,7 @@ export function MesaCloseAccountModal({
                   <button
                     type="button"
                     onClick={() => void runCheckout(createInvoice)}
-                    disabled={charging || loading || mesaConsumos.length === 0 || Boolean(fiscalCustomerIssue)}
+                    disabled={charging || loading || !settingsReady || mesaConsumos.length === 0 || Boolean(fiscalCustomerIssue)}
                     className="flex-1 bg-[#59ee50] rounded-xl py-3.5 font-['Space_Grotesk',sans-serif] font-bold text-[#0a0a0a] text-[12px] tracking-[0.5px] uppercase cursor-pointer border-none disabled:opacity-50 hover:bg-[#4cd444] transition-all shadow-[0_4px_20px_rgba(89,238,80,0.25)] active:scale-95"
                   >
                     {charging ? "Procesando..." : "Confirmar Pago"}
@@ -1623,7 +1631,7 @@ export function MesaCloseAccountModal({
                           key={p}
                           type="button"
                           onClick={() => void runCheckout(() => createSplitInvoices(p))}
-                          disabled={charging || loading || n === 0 || Boolean(fiscalCustomerIssue)}
+                          disabled={charging || loading || !settingsReady || n === 0 || Boolean(fiscalCustomerIssue)}
                           className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-200 text-[11px] font-bold font-['Space_Grotesk',sans-serif] rounded-lg border border-zinc-700/40 cursor-pointer transition-all active:scale-90"
                         >
                           Solo P{p}

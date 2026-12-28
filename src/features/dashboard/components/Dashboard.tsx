@@ -228,6 +228,8 @@ export function Dashboard() {
 
   // Business setting "Sin comprobante por defecto": the switch returns to this value after every sale.
   const [skipFiscalDefault, setSkipFiscalDefault] = useState(false);
+  // Charging before the billing settings arrive would use the wrong ITBIS and receipt type.
+  const [billingReady, setBillingReady] = useState(false);
 
   const toggleSkipFiscal = () => {
     const next = !skipFiscal;
@@ -321,6 +323,8 @@ export function Dashboard() {
       }
       setSolicitaComprobante(false);
       setSkipFiscal(skipByDefault);
+    }).finally(() => {
+      if (!cancelled) setBillingReady(true);
     });
 
     // Proactively cache the tenant logo for offline printing
@@ -1979,9 +1983,10 @@ export function Dashboard() {
             <button
               onClick={openPaymentModal}
               disabled={
-                selectedMesa
+                !billingReady ||
+                (selectedMesa
                   ? mesaAccountLoading || mesaConsumos.length === 0
-                  : cart.length === 0
+                  : cart.length === 0)
               }
               className="w-full flex gap-[10px] items-center justify-center py-[14px] rounded-[12px] bg-[#ff906d] border-none cursor-pointer transition-opacity hover:bg-[#ff784d] disabled:opacity-45 disabled:cursor-not-allowed"
             >
@@ -2017,7 +2022,6 @@ export function Dashboard() {
           itbisIncluded={itbisIncluded}
           onItbisChange={setCartItbisEnabled}
           onPropinaChange={setCartPropinaEnabled}
-          initialNcfType={tenantNcfFiscalActive ? selectedNcfType : null}
           onClose={() => setShowPaymentModal(false)}
           onSettled={async (remaining) => {
             setMesaConsumos(remaining as Consumo[]);
@@ -2460,7 +2464,7 @@ export function Dashboard() {
                     <button
                       type="button"
                       onClick={() => void chargeSale()}
-                      disabled={charging || Boolean(fiscalCustomerIssue)}
+                      disabled={charging || !billingReady || Boolean(fiscalCustomerIssue)}
                       className="flex-1 bg-[#59ee50] rounded-xl py-3.5 font-['Space_Grotesk',sans-serif] font-bold text-[#0e0e0e] text-[12px] tracking-[0.5px] uppercase cursor-pointer border-none disabled:opacity-50 hover:bg-[#4cd444] transition-all shadow-[0_4px_12px_rgba(89,238,80,0.2)] active:scale-95"
                     >
                       {charging ? "Procesando..." : "Confirmar Pago"}
@@ -2576,6 +2580,7 @@ export function Dashboard() {
               {mesaConsumos.length > 0 && (
                 <button
                   onClick={openPaymentModal}
+                  disabled={!billingReady}
                   className="flex-1 bg-[#ff906d] rounded-[12px] py-[12px] font-['Space_Grotesk',sans-serif] font-bold text-[#5b1600] text-[12px] tracking-[0.5px] uppercase cursor-pointer border-none hover:bg-[#ff784d] transition-colors"
                 >
                   Cobrar
