@@ -1,8 +1,9 @@
 import {
-  isNcfBCode,
+  isNcfECode,
   normalizeNcfActiveMap,
   normalizeNcfSequenceMap,
 } from "../../../shared/lib/ncf";
+import { normalizeFiscalMode } from "../../../shared/lib/fiscalTypes";
 import type { AjustesConfig } from "../types";
 
 export interface BuildAjustesPayloadOptions {
@@ -45,7 +46,7 @@ export function mapTenantRowToAjustesConfig(data: any): AjustesConfig {
   const fiscalMode: "internal_receipt" | "dgii_ecf" =
     storedMode === "dgii_ecf" ? "dgii_ecf" : "internal_receipt";
   const defaultType =
-    data?.ncf_tipo_default && !isNcfBCode(data.ncf_tipo_default)
+    isNcfECode(data?.ncf_tipo_default)
       ? data.ncf_tipo_default
       : "E32";
   const ncfSequences = normalizeNcfSequenceMap(data?.ncf_secuencias_por_tipo);
@@ -87,18 +88,11 @@ export function buildAjustesSavePayload({
   // Settings updates must never write ncf_secuencias_por_tipo: counters are owned exclusively
   // by cloudix_reserve_ecf and the ActivationPanel; writing a stale snapshot moves them backwards.
 
-  // Preserve existing active flags (B keys untouched), then apply config's non-B toggles.
-  // Never take B values from config.
-  const existingActive = normalizeNcfActiveMap(existingTenant?.ncf_tipos_activos);
-  const nextActiveMap: Record<string, boolean> = { ...existingActive };
-  if (config.ncf_tipos_activos) {
-    for (const [rawCode, val] of Object.entries(config.ncf_tipos_activos)) {
-      const code = rawCode.trim().toUpperCase();
-      if (!isNcfBCode(code)) {
-        nextActiveMap[code] = Boolean(val);
-      }
-    }
-  }
+  // The normalizer drops retired types, so saving also cleans them.
+  const nextActiveMap = {
+    ...normalizeNcfActiveMap(existingTenant?.ncf_tipos_activos),
+    ...normalizeNcfActiveMap(config.ncf_tipos_activos),
+  };
 
   const payload: Record<string, any> = {
     nombre_negocio: config.nombre_empresa?.trim() || "",
@@ -124,10 +118,9 @@ export function buildAjustesSavePayload({
 
   // Only write fiscal_mode and NCF active/default if not in dgii_ecf mode
   if (!isEcfMode) {
-    const safeMode = (config.fiscal_mode as string) === "ncf_legacy" ? "internal_receipt" : config.fiscal_mode;
-    payload.fiscal_mode = safeMode;
+    payload.fiscal_mode = normalizeFiscalMode(config.fiscal_mode);
     payload.ncf_fiscal_activo = false;
-    if (config.ncf_tipo_default && !isNcfBCode(config.ncf_tipo_default)) {
+    if (isNcfECode(config.ncf_tipo_default)) {
       payload.ncf_tipo_default = config.ncf_tipo_default;
     }
   }

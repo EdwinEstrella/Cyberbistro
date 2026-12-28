@@ -6,28 +6,26 @@ import {
   ncfTypeRequiresClientRnc,
   normalizeNcfActiveMap,
   normalizeNcfSequenceMap,
-  normalizeNcfTypeForFiscalMode,
   prepareNcfForFacturaInsert,
 } from "./ncf";
 
 describe("ncf tipos activos", () => {
   it("un tipo está activo salvo que esté explícitamente en false", () => {
-    expect(isNcfTypeActive({}, "B01")).toBe(true); // mapa vacío = todos activos
-    expect(isNcfTypeActive(null, "B02")).toBe(true);
-    expect(isNcfTypeActive({ B01: false }, "B01")).toBe(false);
-    expect(isNcfTypeActive({ B01: false }, "B02")).toBe(true); // otro tipo sigue activo
-    expect(isNcfTypeActive({ B01: true }, "B01")).toBe(true);
+    expect(isNcfTypeActive({}, "E31")).toBe(true); // mapa vacío = todos activos
+    expect(isNcfTypeActive(null, "E32")).toBe(true);
+    expect(isNcfTypeActive({ E31: false }, "E31")).toBe(false);
+    expect(isNcfTypeActive({ E31: false }, "E32")).toBe(true); // otro tipo sigue activo
+    expect(isNcfTypeActive({ B01: true }, "B01")).toBe(false); // la serie B ya no existe
   });
 
   it("normalizeNcfActiveMap descarta códigos inválidos y normaliza a booleanos", () => {
-    expect(normalizeNcfActiveMap({ b01: false, "E31": true, "xx": false })).toEqual({ B01: false, E31: true });
+    expect(normalizeNcfActiveMap({ b01: false, "E31": true, "xx": false })).toEqual({ E31: true });
     expect(normalizeNcfActiveMap("no-objeto")).toEqual({});
-    expect(normalizeNcfActiveMap(JSON.stringify({ B01: false, E31: true }))).toEqual({ B01: false, E31: true });
+    expect(normalizeNcfActiveMap(JSON.stringify({ B01: false, E31: true }))).toEqual({ E31: true });
   });
 
-  it("normalizeNcfSequenceMap normaliza objetos y cadenas JSON con códigos B y E", () => {
+  it("normalizeNcfSequenceMap normaliza objetos y cadenas JSON y descarta la serie B", () => {
     expect(normalizeNcfSequenceMap({ B01: 5, E31: 12, E32: "4", invalid: 9 })).toEqual({
-      B01: 5,
       E31: 12,
       E32: 4,
     });
@@ -40,8 +38,8 @@ describe("ncf tipos activos", () => {
 });
 
 describe("ncf", () => {
-  it("esCodigoNcfValido acepta B01 y E32", () => {
-    expect(esCodigoNcfValido("B01")).toBe(true);
+  it("esCodigoNcfValido acepta solo e-CF", () => {
+    expect(esCodigoNcfValido("B01")).toBe(false);
     expect(esCodigoNcfValido("e32")).toBe(true);
     expect(esCodigoNcfValido("X01")).toBe(false);
   });
@@ -53,21 +51,9 @@ describe("ncf", () => {
     expect(ncfTypeRequiresClientRnc("E32")).toBe(false);
   });
 
-  it("normalizeNcfTypeForFiscalMode mapea correctamente familias", () => {
-    // B a E en ecf
-    expect(normalizeNcfTypeForFiscalMode("B01", "dgii_ecf")).toBe("E31");
-    expect(normalizeNcfTypeForFiscalMode("B02", "dgii_ecf")).toBe("E32");
-    expect(normalizeNcfTypeForFiscalMode("B14", "dgii_ecf")).toBe("E41");
-    expect(normalizeNcfTypeForFiscalMode("E31", "dgii_ecf")).toBe("E31"); // ya es E
-
-    // Fallbacks
-    expect(normalizeNcfTypeForFiscalMode("B99" as any, "dgii_ecf")).toBe("E32"); // defaults to E32
-  });
-
-  it("construirCadenaNcf arma 11 caracteres", () => {
-    expect(construirCadenaNcf("B01", 1)).toBe("B0100000001");
-    expect(construirCadenaNcf("B01", 99999999)).toBe("B0199999999");
-    expect(construirCadenaNcf("B01", 0)).toBeNull();
+  it("construirCadenaNcf no arma comprobantes de la serie B", () => {
+    expect(construirCadenaNcf("B01", 1)).toBeNull();
+    expect(construirCadenaNcf("E31", 0)).toBeNull();
   });
 
   it("construirCadenaNcf arma e-NCF de 13 caracteres (E + tipo + 10 digitos)", () => {
@@ -75,7 +61,6 @@ describe("ncf", () => {
     expect(construirCadenaNcf("E32", 300000)).toBe("E320000300000");
     expect(construirCadenaNcf("E34", 9999999999)).toBe("E349999999999");
     expect(construirCadenaNcf("E34", 10000000000)).toBeNull();
-    expect(construirCadenaNcf("B01", 100000000)).toBeNull();
   });
 
   it("prepareNcfForFacturaInsert respeta fiscal inactivo y usa la secuencia del tipo", () => {

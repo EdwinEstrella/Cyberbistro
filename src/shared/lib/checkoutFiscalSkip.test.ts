@@ -63,7 +63,7 @@ describe("shouldRunCheckoutFiscal", () => {
     expect(
       shouldRunCheckoutFiscal({
         skipFiscal: false,
-        fiscalMode: "ncf_legacy",
+        fiscalMode: "dgii_ecf",
         solicitaComprobante: true,
         canEmitDefaultConsumo: true,
         tenantId: "",
@@ -90,15 +90,6 @@ describe("shouldRunCheckoutFiscal", () => {
       tenantId: "tenant-123",
     });
     expect(resultEcf).toBe(true);
-
-    const resultLegacy = shouldRunCheckoutFiscal({
-      skipFiscal: false,
-      fiscalMode: "ncf_legacy",
-      solicitaComprobante: true,
-      canEmitDefaultConsumo: false,
-      tenantId: "tenant-123",
-    });
-    expect(resultLegacy).toBe(true);
   });
 
   it("returns true when skip is off, mode is fiscal, and canEmitDefaultConsumo is true", () => {

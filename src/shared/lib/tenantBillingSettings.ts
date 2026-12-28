@@ -2,7 +2,7 @@ import { supabase } from "./supabase";
 import { isCloudAvailabilityFailure, isDesktopCloudUnavailable, recordCloudFailure, recordCloudSuccess } from "./cloudAvailability";
 import { readLocalMirror } from "./localFirst";
 import { normalizeFiscalMode, type FiscalMode } from "./fiscalTypes";
-import { DEFAULT_CHECKOUT_ECF_TYPE, esCodigoNcfValido, normalizeNcfActiveMap, type NcfActiveMap, type NcfTypeCode } from "./ncf";
+import { DEFAULT_CHECKOUT_ECF_TYPE, isNcfECode, normalizeNcfActiveMap, type NcfActiveMap, type NcfTypeCode } from "./ncf";
 import { parseStoredBounds } from "./ecfSequenceRanges";
 
 export interface TenantBillingSettingsRow {
@@ -30,7 +30,6 @@ export interface TenantBillingSettingsRow {
 
 export interface TenantBillingSettings {
   fiscalMode: FiscalMode;
-  ncfFiscalActive: boolean;
   defaultNcfType: NcfTypeCode;
   defaultItbisEnabled: boolean;
   defaultPropinaEnabled?: boolean;
@@ -81,13 +80,12 @@ function parseAuthorizedEcfTypes(raw: unknown): string[] | null {
 export function normalizeTenantBillingSettings(
   row: TenantBillingSettingsRow | null | undefined
 ): TenantBillingSettings {
-  const fiscalMode = normalizeFiscalMode(row?.fiscal_mode, row?.ncf_fiscal_activo);
+  const fiscalMode = normalizeFiscalMode(row?.fiscal_mode);
 
   return {
     fiscalMode,
-    ncfFiscalActive: fiscalMode === "ncf_legacy",
-    defaultNcfType: row?.ncf_tipo_default && esCodigoNcfValido(row.ncf_tipo_default)
-      ? (row.ncf_tipo_default as NcfTypeCode)
+    defaultNcfType: isNcfECode(row?.ncf_tipo_default)
+      ? row.ncf_tipo_default
       : DEFAULT_CHECKOUT_ECF_TYPE,
     defaultItbisEnabled: Boolean(row?.itbis_cobro_por_defecto),
     defaultPropinaEnabled: Boolean(row?.propina_cobro_por_defecto),

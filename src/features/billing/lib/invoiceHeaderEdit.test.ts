@@ -32,6 +32,16 @@ describe("validateInvoiceHeaderEdit", () => {
     });
   });
 
+  it("does not accept a B-series number on an invoice that never had one", () => {
+    for (const ncf of [null, "E320000000001"]) {
+      const res = validateInvoiceHeaderEdit({ ...original, ncf, fiscal_mode: "internal_receipt" }, { ...same, ncf: "B0200000009" });
+      expect(res.ok).toBe(false);
+    }
+    expect(
+      validateInvoiceHeaderEdit({ ...original, ncf: null, ncf_tipo: null }, { ...same, ncf: "E320000000001" })
+    ).toMatchObject({ ok: true, changes: { ncf: "E320000000001" } });
+  });
+
   it("clears ncf and ncf_tipo when the NCF is emptied", () => {
     const res = validateInvoiceHeaderEdit(original, { ...same, ncf: "  " });
     expect(res).toEqual({ ok: true, changed: true, changes: { ncf: null, ncf_tipo: null } });

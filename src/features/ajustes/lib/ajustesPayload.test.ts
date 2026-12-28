@@ -136,12 +136,11 @@ describe("buildAjustesSavePayload", () => {
     expect(payload).not.toHaveProperty("ncf_secuencias_por_tipo");
   });
 
-  it("preserves existing B-code active flags unchanged while applying non-B toggles from config and ignoring B toggles", () => {
+  it("drops the retired B types and applies the e-CF toggles from config", () => {
     const config = createMockConfig({
       ncf_tipos_activos: {
-        B01: false, // Ignored; existing B01 stays true
-        B02: false, // Ignored; existing B02 stays true
-        E31: false, // Non-B toggle from config is applied
+        B01: false,
+        E31: false,
       },
     });
 
@@ -155,12 +154,7 @@ describe("buildAjustesSavePayload", () => {
 
     const payload = buildAjustesSavePayload({ config, existingTenant });
 
-    // Existing B active flags are preserved unchanged, ignoring config B values
-    expect(payload.ncf_tipos_activos.B01).toBe(true);
-    expect(payload.ncf_tipos_activos.B02).toBe(true);
-
-    // Non-B active toggle from config is applied
-    expect(payload.ncf_tipos_activos.E31).toBe(false);
+    expect(payload.ncf_tipos_activos).toEqual({ E31: false });
   });
 
   it("formats base tenant information, clamping logo offsets and sizes", () => {
@@ -234,7 +228,7 @@ describe("mapTenantRowToAjustesConfig", () => {
     expect(config.fiscal_mode).toBe("internal_receipt");
     expect(config.ncf_fiscal_activo).toBe(false);
     expect(config.ncf_tipo_default).toBe("E32");
-    expect(config.ncf_secuencias_por_tipo).toEqual({ B01: 50, E31: 10 });
+    expect(config.ncf_secuencias_por_tipo).toEqual({ E31: 10 });
     expect(config.ncf_tipos_activos.E31).toBe(true);
   });
 

@@ -72,6 +72,8 @@ docker cp test/sql/tenant_user_sales_access.test.sql "$CONTAINER_NAME":/workspac
 docker exec "$CONTAINER_NAME" mkdir -p /workspace/test/sql/fixtures
 docker cp supabase/migrations/20261228100000_rls_initplan_performance.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
 docker cp supabase/migrations/20261228110000_atomic_checkout.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
+docker cp supabase/migrations/20261228150000_retire_b_series.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
+docker cp test/sql/retire_b_series.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/fixtures/online_db.sql "$CONTAINER_NAME":/workspace/test/sql/fixtures/
 docker cp test/sql/rls_initplan_performance.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/atomic_checkout.test.sql "$CONTAINER_NAME":/workspace/test/sql/
@@ -111,7 +113,7 @@ echo "Executing tenant user sales access test suite..."
 docker exec "$CONTAINER_NAME" createdb -U postgres test_tenant_user_sales_access
 docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d test_tenant_user_sales_access -v ON_ERROR_STOP=1 -f test/sql/tenant_user_sales_access.test.sql
 
-for suite in rls_initplan_performance atomic_checkout; do
+for suite in rls_initplan_performance atomic_checkout retire_b_series; do
   echo "Executing $suite test suite..."
   docker exec "$CONTAINER_NAME" createdb -U postgres "test_$suite"
   docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d "test_$suite" -v ON_ERROR_STOP=1 -f "test/sql/$suite.test.sql"

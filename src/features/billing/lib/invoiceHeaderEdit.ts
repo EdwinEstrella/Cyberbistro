@@ -32,7 +32,9 @@ export type InvoiceHeaderEditResult =
   | { ok: true; changed: boolean; changes: Partial<InvoiceHeaderFields> }
   | { ok: false; errors: Partial<Record<InvoiceHeaderField, string>> };
 
-const NCF_PATTERN = /^[BE]\d{10}$/;
+const E_NCF_PATTERN = /^E\d{12}$/;
+/** Retired series: only to correct an invoice that already carries one. */
+const B_NCF_PATTERN = /^B\d{10}$/;
 
 function clean(value: string | null | undefined): string | null {
   if (value == null) return null;
@@ -75,8 +77,9 @@ export function validateInvoiceHeaderEdit(
     nextTipo = null;
   } else if (typedNcf !== originalNcf) {
     const prefix = typedNcf.slice(0, 3);
-    if (!NCF_PATTERN.test(typedNcf) || !isNcfTypeCode(prefix)) {
-      errors.ncf = "NCF inválido. Use un tipo válido (B/E + 2 dígitos) seguido de 8 dígitos, por ejemplo B0200000001.";
+    const correctsOldInvoice = B_NCF_PATTERN.test(originalNcf?.toUpperCase() ?? "") && B_NCF_PATTERN.test(typedNcf);
+    if ((!E_NCF_PATTERN.test(typedNcf) && !correctsOldInvoice) || !isNcfTypeCode(prefix)) {
+      errors.ncf = "NCF inválido. Use un comprobante electrónico: E + 12 dígitos, por ejemplo E320000000001.";
     } else {
       nextNcf = typedNcf;
       nextTipo = etiquetaTipoNcf(prefix);

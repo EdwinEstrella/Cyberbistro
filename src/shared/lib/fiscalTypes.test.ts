@@ -9,15 +9,16 @@ import {
 
 describe("fiscalTypes", () => {
   it("defines the explicit fiscal modes accepted by tenant configuration", () => {
-    expect(FISCAL_MODES).toEqual(["internal_receipt", "ncf_legacy", "dgii_ecf"]);
+    expect(FISCAL_MODES).toEqual(["internal_receipt", "dgii_ecf"]);
     expect(isFiscalMode("dgii_ecf")).toBe(true);
     expect(isFiscalMode("ncf")).toBe(false);
   });
 
-  it("maps legacy NCF booleans when no explicit fiscal mode exists", () => {
-    expect(normalizeFiscalMode(null, false)).toBe("internal_receipt");
-    expect(normalizeFiscalMode(undefined, true)).toBe("ncf_legacy");
-    expect(normalizeFiscalMode("not-a-mode", true)).toBe("ncf_legacy");
+  it("treats the retired B-series mode and unknown values as internal receipts", () => {
+    for (const mode of [null, undefined, "not-a-mode", "ncf_legacy"]) {
+      expect(normalizeFiscalMode(mode)).toBe("internal_receipt");
+    }
+    expect(normalizeFiscalMode("dgii_ecf")).toBe("dgii_ecf");
   });
 
   it("keeps e-CF lifecycle statuses separate from payment and generic sync states", () => {
