@@ -1,6 +1,6 @@
 {
   "name": "cloudix",
-  "version": "12.1.65",
+  "version": "12.1.66",
   "description": "Cloudix Desktop App",
   "author": "Edwin",
   "main": "dist-electron/main.js",
@@ -79,6 +79,7 @@
     "test": "vitest run --config vitest.config.ts",
     "test:schema": "vitest run --config vitest.config.ts test/local-sqlite-schema-integrity.test.ts test/local-sqlite-legacy-migration-fk.test.ts test/schema-upgrade-v12.1.29.test.ts",
     "test:sql": "bash scripts/test-sql.sh",
+    "bench:db": "node scripts/bench-online-db.mjs",
     "test:e2e": "playwright test",
     "fiscal-worker": "npx tsx worker/fiscal/runFiscalWorker.ts"
   },
