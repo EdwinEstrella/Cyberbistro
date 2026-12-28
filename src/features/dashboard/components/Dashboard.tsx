@@ -1041,6 +1041,16 @@ export function Dashboard() {
     }
   }
 
+  async function chargeSale() {
+    try {
+      await createInvoice();
+    } catch (err) {
+      console.error("Error al cobrar la venta:", err);
+      alert(err instanceof Error ? err.message : "No se pudo completar el cobro.");
+      setCharging(false);
+    }
+  }
+
   async function createInvoice() {
     if (cart.length === 0) {
       alert("No hay items para cobrar");
@@ -2449,7 +2459,7 @@ export function Dashboard() {
                       </button>
                     <button
                       type="button"
-                      onClick={() => void createInvoice()}
+                      onClick={() => void chargeSale()}
                       disabled={charging || Boolean(fiscalCustomerIssue)}
                       className="flex-1 bg-[#59ee50] rounded-xl py-3.5 font-['Space_Grotesk',sans-serif] font-bold text-[#0e0e0e] text-[12px] tracking-[0.5px] uppercase cursor-pointer border-none disabled:opacity-50 hover:bg-[#4cd444] transition-all shadow-[0_4px_12px_rgba(89,238,80,0.2)] active:scale-95"
                     >
