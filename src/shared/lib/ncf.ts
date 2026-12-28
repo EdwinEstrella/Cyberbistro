@@ -1,7 +1,8 @@
-/** NCF Republica Dominicana (DGII): 3 caracteres de tipo + 8 digitos de secuencia = 11 caracteres. */
+/** e-NCF Republica Dominicana (DGII): 3 caracteres de tipo + 10 digitos de secuencia = 13 caracteres. */
 
 export const DEFAULT_NCF_SEQUENCE = 1;
 
+/** Retired series: only names and validates invoices that were already issued. Never offered or issued. */
 export const NCF_B_TIPO_OPCIONES = [
   { codigo: "B01", descripcion: "B01 - Factura con validez fiscal / ITBIS (consumo)" },
   { codigo: "B02", descripcion: "B02 - Factura de registro unico de ingresos" },
@@ -69,32 +70,8 @@ export function ncfTypeRequiresClientRnc(tipoCodigo: string | null | undefined):
   return code === "B01" || code === "E31";
 }
 
-export const LEGACY_TO_ECF_MAP: Record<string, string> = {
-  B01: "E31",
-  B02: "E32",
-  B14: "E41",
-  B15: "E44",
-  B16: "E46",
-  B17: "E47",
-};
-
-export function normalizeNcfTypeForFiscalMode(
-  currentType: NcfTypeCode | null | undefined,
-  mode: "dgii_ecf" | "internal_receipt" | string
-): NcfTypeCode {
-  let code = normalizeCode(currentType);
-  if (!isNcfTypeCode(code)) {
-    code = DEFAULT_CHECKOUT_ECF_TYPE;
-  }
-
-  if (mode === "dgii_ecf") {
-    if (code.startsWith("B")) {
-      const eCode = LEGACY_TO_ECF_MAP[code];
-      return isNcfTypeCode(eCode) ? (eCode as NcfTypeCode) : DEFAULT_CHECKOUT_ECF_TYPE;
-    }
-    return code as NcfTypeCode;
-  }
-  return code as NcfTypeCode;
+export function isNcfECode(tipoCodigo: string | null | undefined): tipoCodigo is NcfETypeOption["codigo"] {
+  return NCF_E_TIPO_OPCIONES.some((opcion) => opcion.codigo === tipoCodigo);
 }
 
 export function etiquetaTipoNcf(codigo: string): string {
@@ -103,20 +80,15 @@ export function etiquetaTipoNcf(codigo: string): string {
   return row?.descripcion ?? `${normalized} - Comprobante fiscal`;
 }
 
-/** Valida prefijo tipo (B/E + 2 digitos). */
+/** Valida el prefijo de un e-CF (E + 2 digitos). */
 export function esCodigoNcfValido(tipoCodigo: string): boolean {
-  return /^[BE][0-9]{2}$/i.test(tipoCodigo.trim());
-}
-
-/** Digits after the type code: B-series NCF uses 8 (11 chars), DGII e-NCF uses 10 (13 chars). */
-export function ncfSequenceDigits(tipoCodigo: string): number {
-  return normalizeCode(tipoCodigo).startsWith("E") ? 10 : 8;
+  return /^E[0-9]{2}$/i.test(tipoCodigo.trim());
 }
 
 export function construirCadenaNcf(tipoCodigo: string, secuencia: number): string | null {
   const code = normalizeCode(tipoCodigo);
   if (!esCodigoNcfValido(code)) return null;
-  const digits = ncfSequenceDigits(code);
+  const digits = 10; // DGII e-NCF: type + 10 digits (13 characters)
   if (!Number.isInteger(secuencia) || secuencia < 1 || secuencia >= 10 ** digits) return null;
   return `${code}${String(secuencia).padStart(digits, "0")}`;
 }
@@ -190,7 +162,7 @@ export interface GetCheckoutNcfTypeOptionsInput {
  * Returns available NCF options for checkout.
  * Only returns active e-CF sale types (E31, E32, E44, E45, E46) when fiscalMode is "dgii_ecf".
  * If ecfAuthorizedTypes is a non-null array, only types included in it are returned.
- * Returns empty array for any other fiscal mode (such as "ncf_legacy" or "internal_receipt").
+ * Returns empty array for any other fiscal mode.
  */
 export function getCheckoutNcfTypeOptions(
   input: GetCheckoutNcfTypeOptionsInput
@@ -291,7 +263,7 @@ export function prepareNcfForFacturaInsert(
 
   const requestedCode = normalizeCode(preferredType);
   const codigo = isNcfTypeCode(requestedCode) ? requestedCode : normalizeCode(row.ncf_tipo_default);
-  if (!esCodigoNcfValido(codigo) || !codigo.startsWith("E")) return null;
+  if (!esCodigoNcfValido(codigo)) return null;
 
   const seq = getNcfSequenceForType(row, codigo);
   if (seq == null) return null;

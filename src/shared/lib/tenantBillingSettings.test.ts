@@ -2,32 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 import { normalizeTenantBillingSettings } from "./tenantBillingSettings";
 
 describe("normalizeTenantBillingSettings", () => {
-  it("maps legacy false NCF settings to internal receipt mode", () => {
-    expect(normalizeTenantBillingSettings({ ncf_fiscal_activo: false })).toMatchObject({
-      fiscalMode: "internal_receipt",
-      ncfFiscalActive: false,
-    });
+  it("uses internal receipts for the retired B-series settings", () => {
+    expect(normalizeTenantBillingSettings({ ncf_fiscal_activo: false }).fiscalMode).toBe("internal_receipt");
+    expect(normalizeTenantBillingSettings({ ncf_fiscal_activo: true }).fiscalMode).toBe("internal_receipt");
+    expect(normalizeTenantBillingSettings({ fiscal_mode: "ncf_legacy" }).fiscalMode).toBe("internal_receipt");
   });
 
-  it("maps legacy true NCF settings to legacy NCF mode", () => {
-    expect(normalizeTenantBillingSettings({ ncf_fiscal_activo: true })).toMatchObject({
-      fiscalMode: "ncf_legacy",
-      ncfFiscalActive: true,
-    });
-  });
-
-  it("prefers explicit e-CF mode over legacy B-series NCF reservation", () => {
+  it("never uses a stored B type as the default", () => {
     expect(
-      normalizeTenantBillingSettings({
-        fiscal_mode: "dgii_ecf",
-        ncf_fiscal_activo: true,
-        ncf_tipo_default: "B02",
-      })
-    ).toMatchObject({
-      fiscalMode: "dgii_ecf",
-      ncfFiscalActive: false,
-      defaultNcfType: "B02",
-    });
+      normalizeTenantBillingSettings({ fiscal_mode: "dgii_ecf", ncf_fiscal_activo: true, ncf_tipo_default: "B02" })
+    ).toMatchObject({ fiscalMode: "dgii_ecf", defaultNcfType: "E32" });
+    expect(normalizeTenantBillingSettings({ ncf_tipo_default: "E31" }).defaultNcfType).toBe("E31");
   });
 
   it("defaults legal gratuity to off and maps the tenant default when present", () => {
@@ -105,12 +90,12 @@ describe("loadTenantBillingSettings offline", () => {
       recordCloudFailure: () => undefined,
       recordCloudSuccess: () => undefined,
     }));
-    const rows: Array<Record<string, unknown>> = [{ id: "t1", ncf_fiscal_activo: true, ncf_tipo_default: "B01" }];
+    const rows: Array<Record<string, unknown>> = [{ id: "t1", fiscal_mode: "dgii_ecf", ncf_tipo_default: "E31" }];
     vi.doMock("./localFirst", () => ({ readLocalMirror: async () => rows }));
     const mod = await import("./tenantBillingSettings");
     await expect(mod.loadTenantBillingSettings("t1")).resolves.toMatchObject({
-      fiscalMode: "ncf_legacy",
-      defaultNcfType: "B01",
+      fiscalMode: "dgii_ecf",
+      defaultNcfType: "E31",
     });
     rows.length = 0;
     await expect(mod.loadTenantBillingSettings("t1")).resolves.toBeNull();

@@ -102,7 +102,7 @@ export async function runFiscalEngine(args: {
   preferredNcfType?: string | null;
   deviceId: string;
 }): Promise<FiscalEngineResult | null> {
-  if (args.activeMode === "internal_receipt" || args.activeMode === "ncf_legacy") {
+  if (args.activeMode === "internal_receipt") {
     return null;
   }
 

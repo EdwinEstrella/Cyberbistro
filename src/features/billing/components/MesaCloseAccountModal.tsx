@@ -514,7 +514,7 @@ export function MesaCloseAccountModal({
 
       const reservedFiscalByPerson = new Map<number, Awaited<ReturnType<typeof runFiscalEngine>>>();
 
-      const defaultFiscalCode = fiscalMode === "dgii_ecf" ? "E32" : "B02";
+      const defaultFiscalCode = DEFAULT_CHECKOUT_ECF_TYPE;
       const canEmitDefaultConsumo = isNcfTypeActive(ncfTiposActivos, defaultFiscalCode);
       const shouldRunFiscal = shouldRunCheckoutFiscal({
         skipFiscal,
@@ -852,7 +852,7 @@ export function MesaCloseAccountModal({
     const now = new Date().toISOString();
 
     let ncfPart: Awaited<ReturnType<typeof runFiscalEngine>> = null;
-    const defaultFiscalCode = fiscalMode === "dgii_ecf" ? "E32" : "B02";
+    const defaultFiscalCode = DEFAULT_CHECKOUT_ECF_TYPE;
     const canEmitDefaultConsumo = isNcfTypeActive(ncfTiposActivos, defaultFiscalCode);
     const shouldRunFiscal = shouldRunCheckoutFiscal({
       skipFiscal,

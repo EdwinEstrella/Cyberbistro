@@ -96,7 +96,7 @@ export function EditInvoiceHeaderModal({ invoice, tenantId, onClose, onSaved }: 
               id="edit-inv-ncf"
               type="text"
               maxLength={11}
-              placeholder="Ej: B0200000001"
+              placeholder="Ej: E320000000001"
               disabled={ncfLocked}
               value={form.ncf}
               onChange={(e) => setForm((prev) => ({ ...prev, ncf: e.target.value.toUpperCase() }))}

@@ -47,8 +47,7 @@ describe("fiscalEngine", () => {
 
   const validEcfSettings = {
     fiscalMode: "dgii_ecf" as const,
-    ncfFiscalActive: false,
-    defaultNcfType: "B01" as const,
+    defaultNcfType: "E31" as const,
     defaultItbisEnabled: true,
     posModifierPickerEnabled: true,
     rnc: "130862346",
@@ -77,18 +76,6 @@ describe("fiscalEngine", () => {
 
     it("returns internal_receipt if settings is null", async () => {
       const result = await resolveActiveFiscalMode("tenant-1", null, true);
-      expect(result).toEqual({ mode: "internal_receipt", certificateId: null });
-    });
-
-    it("resolves stored ncf_legacy to internal_receipt", async () => {
-      const settings = {
-        fiscalMode: "ncf_legacy" as const,
-        ncfFiscalActive: true,
-        defaultNcfType: "B01" as const,
-        defaultItbisEnabled: true,
-        posModifierPickerEnabled: true,
-      };
-      const result = await resolveActiveFiscalMode("tenant-1", settings, true);
       expect(result).toEqual({ mode: "internal_receipt", certificateId: null });
     });
 
@@ -287,20 +274,13 @@ describe("fiscalEngine", () => {
       expect(result).toEqual({ mode: "internal_receipt", certificateId: null });
     });
 
-    it("preserves internal_receipt without querying certificates and resolves ncf_legacy to internal_receipt", async () => {
+    it("preserves internal_receipt without querying certificates", async () => {
       const settingsInternal = {
         ...validEcfSettings,
         fiscalMode: "internal_receipt" as const,
       };
       const resultInternal = await resolveActiveFiscalMode("tenant-1", settingsInternal, true);
       expect(resultInternal).toEqual({ mode: "internal_receipt", certificateId: null });
-
-      const settingsLegacy = {
-        ...validEcfSettings,
-        fiscalMode: "ncf_legacy" as const,
-      };
-      const resultLegacy = await resolveActiveFiscalMode("tenant-1", settingsLegacy, true);
-      expect(resultLegacy).toEqual({ mode: "internal_receipt", certificateId: null });
       expect(supabase.from).not.toHaveBeenCalled();
     });
   });
@@ -316,21 +296,6 @@ describe("fiscalEngine", () => {
         deviceId: "device-1",
       });
       expect(result).toBeNull();
-    });
-
-    it("issues nothing (returns null) for ncf_legacy mode", async () => {
-      const result = await runFiscalEngine({
-        tenantId: "tenant-1",
-        activeMode: "ncf_legacy",
-        certificateId: null,
-        facturaId: "invoice-1",
-        numeroFactura: 10,
-        preferredNcfType: "B01",
-        deviceId: "device-1",
-      });
-
-      expect(result).toBeNull();
-      expect(resolveNcfForNewInvoiceLocalFirst).not.toHaveBeenCalled();
     });
 
     it("resolves sequence for dgii_ecf mode with E31 (RNC present)", async () => {
@@ -397,21 +362,6 @@ describe("fiscalEngine", () => {
         ecfType: "32",
       });
       expect(resolveNcfForNewInvoiceLocalFirst).toHaveBeenCalledWith("tenant-1", "E32");
-    });
-
-    it("returns null (no NCF) when activeMode is ncf_legacy", async () => {
-      const result = await runFiscalEngine({
-        tenantId: "tenant-1",
-        activeMode: "ncf_legacy",
-        certificateId: null,
-        facturaId: "invoice-1",
-        numeroFactura: 11,
-        preferredNcfType: "B02",
-        deviceId: "device-1",
-      });
-
-      expect(result).toBeNull();
-      expect(resolveNcfForNewInvoiceLocalFirst).not.toHaveBeenCalled();
     });
 
     it("fails closed when the active-type configuration cannot be loaded", async () => {
@@ -522,8 +472,7 @@ describe("fiscalEngine", () => {
     it("enqueues as pending_offline/pending_sync if configuration is complete", async () => {
       vi.mocked(loadTenantBillingSettings).mockResolvedValueOnce({
         fiscalMode: "dgii_ecf" as const,
-        ncfFiscalActive: false,
-        defaultNcfType: "B01" as const,
+        defaultNcfType: "E31" as const,
         defaultItbisEnabled: true,
         posModifierPickerEnabled: true,
         rnc: "130862346",
@@ -563,8 +512,7 @@ describe("fiscalEngine", () => {
     it("enqueues as pending_configuration/blocked_configuration if configuration is incomplete", async () => {
       vi.mocked(loadTenantBillingSettings).mockResolvedValueOnce({
         fiscalMode: "dgii_ecf" as const,
-        ncfFiscalActive: false,
-        defaultNcfType: "B01" as const,
+        defaultNcfType: "E31" as const,
         defaultItbisEnabled: true,
         posModifierPickerEnabled: true,
         rnc: "", // missing
@@ -629,8 +577,7 @@ describe("fiscalEngine", () => {
     it("enqueues as pending_offline/pending_sync with a null certificate when the issuer configuration is complete", async () => {
       vi.mocked(loadTenantBillingSettings).mockResolvedValueOnce({
         fiscalMode: "dgii_ecf" as const,
-        ncfFiscalActive: false,
-        defaultNcfType: "B01" as const,
+        defaultNcfType: "E31" as const,
         defaultItbisEnabled: true,
         posModifierPickerEnabled: true,
         rnc: "130862346",

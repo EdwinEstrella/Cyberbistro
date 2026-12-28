@@ -1,4 +1,4 @@
-export const FISCAL_MODES = ["internal_receipt", "ncf_legacy", "dgii_ecf"] as const;
+export const FISCAL_MODES = ["internal_receipt", "dgii_ecf"] as const;
 
 export type FiscalMode = (typeof FISCAL_MODES)[number];
 
@@ -33,12 +33,9 @@ export function isFiscalMode(value: unknown): value is FiscalMode {
   return typeof value === "string" && (FISCAL_MODES as readonly string[]).includes(value);
 }
 
-export function normalizeFiscalMode(
-  explicitMode: unknown,
-  legacyNcfFiscalActive: boolean | null | undefined
-): FiscalMode {
-  if (isFiscalMode(explicitMode)) return explicitMode;
-  return legacyNcfFiscalActive === true ? "ncf_legacy" : "internal_receipt";
+/** Anything that is not a current mode, such as the retired B series, issues internal receipts. */
+export function normalizeFiscalMode(mode: unknown): FiscalMode {
+  return isFiscalMode(mode) ? mode : "internal_receipt";
 }
 
 export function isEcfFiscalStatus(value: unknown): value is EcfFiscalStatus {
