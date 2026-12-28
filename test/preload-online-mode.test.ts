@@ -34,7 +34,7 @@ describe("preload data mode", () => {
       "getDeviceSessionPreference", "getOpenAtLogin", "getSavedAccountCredential", "getUpdateState", "getVersions",
       "htmlToPdf", "installUpdate", "listPrinters", "listSavedAccounts", "lookupBusinessRnc", "maximize", "minimize",
       "onUpdateEvents", "onWindowMaximized", "onlineMode", "openCashDrawer", "openCertificationPortal", "openLogsFolder",
-      "printThermal", "saveDeviceSessionPreference", "saveSavedAccount", "setDataMode", "setOpenAtLogin",
+      "printThermal", "saveDeviceSessionPreference", "saveSavedAccount", "setOpenAtLogin",
     ]);
     expect(api.onlineMode).toBe(true);
   });

@@ -91,8 +91,7 @@ export interface CycleSyncStatusResponse {
 export interface ElectronAPI {
   /** True when this computer works directly against the server; the local data bridges are then absent. */
   onlineMode?: boolean;
-  getDataModeStatus?: () => Promise<{ savedMode: "local" | "online"; pending: import("../../../electron/dataMode").PendingUpload[] }>;
-  setDataMode?: (mode: "local" | "online") => Promise<import("../../../electron/dataMode").SetDataModeResult>;
+  getDataModeStatus?: () => Promise<{ pending: import("../lib/dataModeContracts").PendingUpload[] }>;
   getOpenAtLogin?: () => Promise<OpenAtLoginStatus>;
   setOpenAtLogin?: (enabled: boolean) => Promise<OpenAtLoginStatus>;
   minimize: () => void;

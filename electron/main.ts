@@ -23,7 +23,7 @@ import { ExpenseRepository } from './persistence/expenseRepository'
 import { CustomerRepository } from './persistence/customerRepository'
 import { DeviceAccountDirectory } from './persistence/deviceAccountDirectory'
 import { AutoLaunchManager, registerAutoLaunchIpc } from './autoLaunch'
-import { DATA_MODE_ARGUMENT, DATA_MODE_SET_CHANNEL, DATA_MODE_STATUS_CHANNEL, listPendingUploads, readSavedDataMode, resolveStartupDataMode, saveDataMode, switchToOnline, type DataMode } from './dataMode'
+import { DATA_MODE_ARGUMENT, DATA_MODE_STATUS_CHANNEL, listPendingUploads, resolveStartupDataMode, type DataMode } from './dataMode'
 
 // Rotating log file for production diagnostics. The global console is NOT
 // replaced (that hung the main process on CI runners); sync errors are written
@@ -614,13 +614,12 @@ if (gotTheLock) {
       console.error('[autoLaunch] init failed', error)
     }
     try {
-      // LAN clients work from their own local copy, so they would bypass the server in online mode.
-      if (dataMode === 'local') {
-        lanEdgeServer = await startLanEdgeServer({
-          dataDir: app.getPath('userData'),
-          distDir: path.join(__dirname, '../dist'),
-        })
-      }
+      // Also in online mode: phones and tablets that open the app through this computer keep working
+      // and can finish uploading. It goes away together with the rest of the local code.
+      lanEdgeServer = await startLanEdgeServer({
+        dataDir: app.getPath('userData'),
+        distDir: path.join(__dirname, '../dist'),
+      })
     } catch (error) {
       console.error('[Cloudix LAN Edge] no pudo iniciar:', error)
     }
@@ -657,34 +656,9 @@ if (gotTheLock) {
       return Boolean(mainWindow && !mainWindow.isDestroyed() && senderId === mainWindow.webContents.id);
     };
 
-    const restartApp = () => {
-      // Let the IPC answer reach the page before closing.
-      setTimeout(() => {
-        app.relaunch()
-        app.quit()
-      }, 500)
-    }
     ipcMain.handle(DATA_MODE_STATUS_CHANNEL, (event) => {
       if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender')
-      return {
-        savedMode: readSavedDataMode(app.getPath('userData')),
-        pending: dataMode === 'online' ? [] : listPendingUploads(app.getPath('userData')),
-      }
-    })
-    ipcMain.handle(DATA_MODE_SET_CHANNEL, async (event, mode: unknown) => {
-      if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender')
-      if (mode === 'online') {
-        return switchToOnline({
-          dataRoot: app.getPath('userData'),
-          triggerSync: async () => { await tenantStoreController?.payrollSync.triggerSync() },
-          closeStore: () => tenantStoreController?.close(),
-          restart: restartApp,
-        })
-      }
-      if (mode !== 'local') throw new Error('Unknown data mode')
-      saveDataMode(app.getPath('userData'), 'local')
-      restartApp()
-      return { ok: true, restarting: true }
+      return { pending: dataMode === 'online' ? [] : listPendingUploads(app.getPath('userData')) }
     })
 
     const getStore = (targetTenantId?: string) => {
