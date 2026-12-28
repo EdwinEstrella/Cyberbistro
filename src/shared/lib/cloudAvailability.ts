@@ -34,9 +34,11 @@ let lastFailAt: number | null = null;
 let nextProbeAt = 0;
 let inFlightProbe: Promise<boolean> | null = null;
 
+/** Desktop with its own local store. False in online mode, where Desktop behaves like the web app. */
 export function isDesktopRuntime(): boolean {
   if (typeof window === "undefined") return false;
-  return Boolean((window as Window & { electronAPI?: unknown }).electronAPI);
+  const api = (window as Window & { electronAPI?: { onlineMode?: boolean } }).electronAPI;
+  return Boolean(api) && api?.onlineMode !== true;
 }
 
 export function isOfflineCapableRuntime(): boolean {

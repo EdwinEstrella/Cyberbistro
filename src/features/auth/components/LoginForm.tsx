@@ -9,6 +9,7 @@ import {
   supabase,
   formatSupabaseConnectivityError,
 } from "../../../shared/lib/supabase";
+import { isDesktopRuntime } from "../../../shared/lib/cloudAvailability";
 import { SUPABASE_REFRESH_TOKEN_STORAGE_KEY } from "../../../shared/lib/supabaseAuthStorage";
 import { signOutThisDevice } from "../../../shared/lib/signOutThisDevice";
 import {
@@ -382,7 +383,7 @@ export function Login() {
         setSavedAccountId(rememberLogin ? (nextEmails[0] ?? "") : "");
       }
       
-      if (Boolean((window as any).electronAPI)) {
+      if (isDesktopRuntime()) {
         await saveLocalDeviceSession(
           access.row.tenant_id,
           data.user.id,
@@ -395,8 +396,7 @@ export function Login() {
 
       hydrateAuthStateAfterLogin(data.user, access.row);
       const dest = defaultRouteForRol(access.row.rol);
-      setIsVisible(false);
-      setTimeout(() => navigate(dest), 300);
+      navigate(dest);
     }
     setIsLoading(false);
   }, [email, isDesktopAccountStore, isLoading, password, navigate, rememberLogin, secureStorageAvailable]);

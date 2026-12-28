@@ -42,6 +42,7 @@ import {
 } from "../lib/ajustesPayload";
 import { AjustesGeneralTab } from "./AjustesGeneralTab";
 import { AjustesFacturacionTab } from "./AjustesFacturacionTab";
+import { AjustesVelocidadTab } from "./AjustesVelocidadTab";
 import { ActivationPanel } from "../../fiscal/components/ActivationPanel";
 import { FeatureGuard } from "../../../app/components/FeatureGuard";
 import type { AjustesConfig, ThermalPreviewKind } from "../types";
@@ -366,6 +367,9 @@ export function Ajustes() {
               <SectionTabsTrigger value="facturacion-electronica">
                 Facturación electrónica
               </SectionTabsTrigger>
+              <SectionTabsTrigger value="velocidad">
+                Velocidad
+              </SectionTabsTrigger>
             </SectionTabsList>
           </div>
 
@@ -400,7 +404,11 @@ export function Ajustes() {
             </FeatureGuard>
           </TabsContent>
 
-          {currentTab !== "facturacion-electronica" && (
+          <TabsContent value="velocidad" className="outline-none">
+            <AjustesVelocidadTab tenantId={tenantId} />
+          </TabsContent>
+
+          {currentTab !== "facturacion-electronica" && currentTab !== "velocidad" && (
             <div className="flex flex-col gap-4 mt-2">
               {saveMessage && (
                 <div className={`rounded-xl border p-4 text-sm font-medium ${saveMessage.type === "error" ? "border-destructive/20 bg-destructive/10 text-destructive" : saveMessage.type === "warning" ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400" : "border-green-500/20 bg-green-500/10 text-green-600 dark:text-green-400"}`}>

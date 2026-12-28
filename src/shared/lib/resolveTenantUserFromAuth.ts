@@ -265,6 +265,13 @@ async function withRetry<T>(
  * Primero por `auth_user_id`, luego por email de la sesión.
  */
 export async function resolveTenantAccessForSession(user: User): Promise<TenantAccessResolution> {
+  // Asked together: login waits one round trip instead of two.
+  const membershipsRequest = withRetry(
+    'tenant memberships via authoritative RPC',
+    fetchTenantMembershipsByRpc,
+  );
+  // A super admin returns before awaiting this; do not leave its rejection unhandled.
+  membershipsRequest.catch(() => undefined);
   const isSuperAdmin = await fetchIsSuperAdmin();
   if (isSuperAdmin) {
     return {
@@ -287,10 +294,7 @@ export async function resolveTenantAccessForSession(user: User): Promise<TenantA
     if (error && isCloudAvailabilityFailure(error)) cloudFailure = error;
   };
 
-  const { data: memberships, error: membershipsError } = await withRetry(
-    'tenant memberships via authoritative RPC',
-    fetchTenantMembershipsByRpc,
-  );
+  const { data: memberships, error: membershipsError } = await membershipsRequest;
   rememberCloudFailure(membershipsError);
   if (membershipsError) {
     const cached = preserveCachedAccessDuringCloudFailure(user, membershipsError);

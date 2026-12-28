@@ -9,6 +9,7 @@ vi.mock("./supabase", () => ({
 
 vi.mock("./cloudAvailability", () => ({
   isDesktopCloudUnavailable: vi.fn(),
+  isDesktopRuntime: () => Boolean(window.electronAPI) && window.electronAPI?.onlineMode !== true,
 }));
 
 describe("invoice number reservation", () => {
@@ -64,5 +65,12 @@ describe("invoice number reservation", () => {
       p_count: 1,
       p_minimum_number: 5758,
     });
+  });
+
+  it("reserves only on the server from a Desktop in online mode", async () => {
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("window", { electronAPI: { onlineMode: true } });
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: [{ first_number: 8, last_number: 8 }], error: null } as never);
+    await expect(getNextFacturaNumber("tenant-1")).resolves.toBe(8);
   });
 });

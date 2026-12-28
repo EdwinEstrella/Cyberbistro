@@ -23,6 +23,7 @@ import { ExpenseRepository } from './persistence/expenseRepository'
 import { CustomerRepository } from './persistence/customerRepository'
 import { DeviceAccountDirectory } from './persistence/deviceAccountDirectory'
 import { AutoLaunchManager, registerAutoLaunchIpc } from './autoLaunch'
+import { DATA_MODE_ARGUMENT, DATA_MODE_SET_CHANNEL, DATA_MODE_STATUS_CHANNEL, listPendingUploads, readSavedDataMode, resolveStartupDataMode, saveDataMode, switchToOnline, type DataMode } from './dataMode'
 
 // Rotating log file for production diagnostics. The global console is NOT
 // replaced (that hung the main process on CI runners); sync errors are written
@@ -33,6 +34,7 @@ log.transports.file.maxSize = 5 * 1024 * 1024
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CERTIFICATION_PORTAL_URL = 'https://ecf.dgii.gov.do/certecf/portalcertificacion/Login?ReturnUrl=%2Fcertecf%2Fportalcertificacion'
 let mainWindow: BrowserWindow | null = null
+let dataMode: DataMode = 'local'
 let lanEdgeServer: LanEdgeServerHandle | null = null
 let tenantStoreController: TenantStoreController | null = null
 let deviceAccountDirectory: DeviceAccountDirectory | null = null
@@ -427,6 +429,7 @@ function createWindow() {
     ...(iconImage ? { icon: iconImage } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
+      additionalArguments: dataMode === 'online' ? [DATA_MODE_ARGUMENT] : [],
       nodeIntegration: false,
       contextIsolation: true,
       webSecurity: true
@@ -587,6 +590,7 @@ if (gotTheLock) {
   })
 
   app.whenReady().then(async () => {
+    dataMode = resolveStartupDataMode(app.getPath('userData'))
     tenantStoreController = new TenantStoreController(app.getPath('userData'))
     tenantStoreController.payrollSync.onPullApplied = (payload) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
@@ -610,10 +614,13 @@ if (gotTheLock) {
       console.error('[autoLaunch] init failed', error)
     }
     try {
-      lanEdgeServer = await startLanEdgeServer({
-        dataDir: app.getPath('userData'),
-        distDir: path.join(__dirname, '../dist'),
-      })
+      // LAN clients work from their own local copy, so they would bypass the server in online mode.
+      if (dataMode === 'local') {
+        lanEdgeServer = await startLanEdgeServer({
+          dataDir: app.getPath('userData'),
+          distDir: path.join(__dirname, '../dist'),
+        })
+      }
     } catch (error) {
       console.error('[Cloudix LAN Edge] no pudo iniciar:', error)
     }
@@ -649,6 +656,36 @@ if (gotTheLock) {
       const senderId = event.senderId ?? event.sender?.id;
       return Boolean(mainWindow && !mainWindow.isDestroyed() && senderId === mainWindow.webContents.id);
     };
+
+    const restartApp = () => {
+      // Let the IPC answer reach the page before closing.
+      setTimeout(() => {
+        app.relaunch()
+        app.quit()
+      }, 500)
+    }
+    ipcMain.handle(DATA_MODE_STATUS_CHANNEL, (event) => {
+      if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender')
+      return {
+        savedMode: readSavedDataMode(app.getPath('userData')),
+        pending: dataMode === 'online' ? [] : listPendingUploads(app.getPath('userData')),
+      }
+    })
+    ipcMain.handle(DATA_MODE_SET_CHANNEL, async (event, mode: unknown) => {
+      if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender')
+      if (mode === 'online') {
+        return switchToOnline({
+          dataRoot: app.getPath('userData'),
+          triggerSync: async () => { await tenantStoreController?.payrollSync.triggerSync() },
+          closeStore: () => tenantStoreController?.close(),
+          restart: restartApp,
+        })
+      }
+      if (mode !== 'local') throw new Error('Unknown data mode')
+      saveDataMode(app.getPath('userData'), 'local')
+      restartApp()
+      return { ok: true, restarting: true }
+    })
 
     const getStore = (targetTenantId?: string) => {
       let store = tenantStoreController?.getActiveStore();
