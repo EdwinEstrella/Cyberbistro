@@ -71,6 +71,9 @@ describe("desktop data mode", () => {
     });
     expect(start()).toBe("local");
     expect(listPendingUploads(root)).toMatchObject([{ tenantId: "t1", table: "compras", count: 1 }]);
+    // Uploading removes the entry but the purchase keeps its old mark: it must not be queued again.
+    upload("t1");
+    expect(start()).toBe("online");
   });
 
   it("reports the unsent operations and the reason", () => {

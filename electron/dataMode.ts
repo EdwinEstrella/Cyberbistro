@@ -19,19 +19,32 @@ export const DATA_MODE_STATUS_CHANNEL = 'data-mode:status'
 
 const settingsPath = (dataRoot: string) => path.join(dataRoot, 'data-mode.json')
 
-/** What was saved for this computer. Support can write {"mode":"local"} by hand to keep it local. */
-export function readSavedDataMode(dataRoot: string): DataMode | null {
+interface SavedSettings {
+  /** Support can write {"mode":"local"} by hand to keep one computer local. */
+  mode: DataMode | null
+  /** Rows without an upload entry were already searched for and queued. */
+  reviewed: boolean
+}
+
+function readSettings(dataRoot: string): SavedSettings {
   try {
-    const saved = JSON.parse(fs.readFileSync(settingsPath(dataRoot), 'utf8')) as { mode?: unknown }
-    return saved.mode === 'online' || saved.mode === 'local' ? saved.mode : null
+    const saved = JSON.parse(fs.readFileSync(settingsPath(dataRoot), 'utf8')) as { mode?: unknown; reviewed?: unknown }
+    return {
+      mode: saved.mode === 'online' || saved.mode === 'local' ? saved.mode : null,
+      reviewed: saved.reviewed === true,
+    }
   } catch {
-    return null
+    return { mode: null, reviewed: false }
   }
 }
 
-function saveDataMode(dataRoot: string, mode: DataMode): void {
+export function readSavedDataMode(dataRoot: string): DataMode | null {
+  return readSettings(dataRoot).mode
+}
+
+function saveSettings(dataRoot: string, settings: SavedSettings): void {
   const target = settingsPath(dataRoot)
-  fs.writeFileSync(`${target}.tmp`, JSON.stringify({ mode }), 'utf8')
+  fs.writeFileSync(`${target}.tmp`, JSON.stringify(settings), 'utf8')
   fs.renameSync(`${target}.tmp`, target)
 }
 
@@ -98,16 +111,21 @@ function queueForgottenRows(dataRoot: string): void {
 /** Decides the mode for this session. Any doubt means local, where nothing is lost. */
 export function resolveStartupDataMode(dataRoot: string, forced = process.env.CLOUDIX_DATA_MODE): DataMode {
   if (forced === 'local' || forced === 'online') return forced
-  const saved = readSavedDataMode(dataRoot)
-  if (saved === 'local') return 'local'
+  const saved = readSettings(dataRoot)
+  if (saved.mode === 'local') return 'local'
   try {
-    if (saved !== 'online') queueForgottenRows(dataRoot)
+    // Only once: an uploaded purchase can keep its old "pending" mark, and queueing it again on
+    // every start would keep the computer local forever.
+    if (saved.mode !== 'online' && !saved.reviewed) {
+      queueForgottenRows(dataRoot)
+      saveSettings(dataRoot, { mode: null, reviewed: true })
+    }
     const pending = listPendingUploads(dataRoot)
     if (pending.length > 0) {
       console.warn('[dataMode] datos sin subir, esta sesión sigue en modo local:', pending.map((row) => `${row.table} ${row.count}`).join(', '))
       return 'local'
     }
-    if (saved !== 'online') saveDataMode(dataRoot, 'online')
+    if (saved.mode !== 'online') saveSettings(dataRoot, { mode: 'online', reviewed: true })
     return 'online'
   } catch (error) {
     console.error('[dataMode] no se pudo comprobar lo pendiente, sigue en modo local', error)
