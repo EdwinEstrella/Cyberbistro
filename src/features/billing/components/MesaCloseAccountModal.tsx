@@ -22,6 +22,7 @@ import { resolveInitialSkipFiscal, resolveTogglesAfterSkipChange, shouldRunCheck
 import { getDeviceId, getLocalFirstStatusSnapshot, LOCAL_NCF_RESERVED_PAYLOAD_FLAG, readLocalMirror, type LocalFirstWrite } from "../../../shared/lib/localFirst";
 import { getNextFacturaNumber, getNextFacturaNumbers } from "../../../shared/lib/invoiceNumber";
 import { CheckoutError, commitCheckout } from "../../../shared/lib/checkoutCommit";
+import { createSingleFlight } from "../../../shared/lib/singleFlight";
 import { readLocalConsumos } from "../../../shared/lib/ordersLocal";
 import { isDesktopCloudUnavailable, isDesktopRuntime } from "../../../shared/lib/cloudAvailability";
 import { useSucursal } from "../../../app/context/SucursalContext";
@@ -211,6 +212,7 @@ export function MesaCloseAccountModal({
   const [mesaConsumos, setMesaConsumos] = useState<MesaConsumoRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [charging, setCharging] = useState(false);
+  const [runCharge] = useState(createSingleFlight);
   const [paymentMethod, setPaymentMethod] = useState<
     "efectivo" | "tarjeta" | "digital" | "transferencia" | "fiado"
   >("efectivo");
@@ -437,7 +439,11 @@ export function MesaCloseAccountModal({
    * `mode === "all"`: todas las personas con ítems. `mode === n`: solo persona n.
    */
   /** Reports a rejected sale and, when the account changed elsewhere, shows its current items. */
-  async function runCheckout(charge: () => Promise<void>) {
+  function runCheckout(charge: () => Promise<void>) {
+    return runCharge(() => chargeTable(charge));
+  }
+
+  async function chargeTable(charge: () => Promise<void>) {
     try {
       await charge();
     } catch (err) {
