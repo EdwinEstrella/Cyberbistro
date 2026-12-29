@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useLocation } from "react-router";
 import svgPaths from "../../../imports/svg-qgatbhef3k";
 import { useVentaCartSearch } from "../../../app/context/VentaCartSearchContext";
@@ -70,6 +70,7 @@ import { readLocalCierres } from "../../cierre/lib/cierresLocal";
 import { readLocalPlatos, readLocalMenuCategories } from "../../soporte/lib/catalogLocal";
 import { readLocalMesasEstado, readLocalConsumos, saveLocalConsumo, saveLocalComanda, deleteLocalConsumo } from "../../../shared/lib/ordersLocal";
 import { commitCheckout } from "../../../shared/lib/checkoutCommit";
+import { createSingleFlight } from "../../../shared/lib/singleFlight";
 import { getNextFacturaNumber } from "../../../shared/lib/invoiceNumber";
 import { writePosMutationLocalFirst } from "../../pos/lib/localFirstMutations";
 import { buildOrderWrites, persistOrderWrites, splitCartByDestination } from "../../pos/lib/orderWrites";
@@ -199,6 +200,9 @@ export function Dashboard() {
   const [sentOk, setSentOk] = useState(false);
   const [kitchenClosed, setKitchenClosed] = useState(false);
   const [charging, setCharging] = useState(false);
+  const [runCharge] = useState(createSingleFlight);
+  /** The cart already invoiced: a late click must not charge it again before React clears it. */
+  const chargedCartRef = useRef<typeof cart | null>(null);
   const [chargeOk, setChargeOk] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<
     "efectivo" | "tarjeta" | "digital" | "transferencia" | "fiado"
@@ -1046,8 +1050,9 @@ export function Dashboard() {
   }
 
   async function chargeSale() {
+    if (chargedCartRef.current === cart) return;
     try {
-      await createInvoice();
+      await runCharge(createInvoice);
     } catch (err) {
       console.error("Error al cobrar la venta:", err);
       alert(err instanceof Error ? err.message : "No se pudo completar el cobro.");
@@ -1386,6 +1391,7 @@ export function Dashboard() {
       });
     }
 
+    chargedCartRef.current = cart;
     setCart([]);
     setTakeoutCustomer(null);
     setTakeoutCustomerName("");
