@@ -3,6 +3,7 @@ import {
   createTemporaryIntegerId,
   deleteCategoryOp,
   deleteDishOp,
+  listAllCategories,
   saveCategoryOp,
   saveDishOp,
   type CatalogPlato,
@@ -231,5 +232,88 @@ describe("dishCatalogOps pure operations", () => {
       })
     ).rejects.toThrow("No puedes eliminar General mientras tenga platos asignados.");
     expect(writes.writeCategoryDelete).not.toHaveBeenCalled();
+  });
+
+  describe("categories that exist only on the dishes", () => {
+    const saved: MenuCategoryRow[] = [
+      { id: "cat-envio", tenant_id: "tenant-1", nombre: "Envio", color: "#ff906d", sort_order: 0, sucursal_id: "suc-1" },
+    ];
+    const platos: CatalogPlato[] = [
+      { ...existingPlatos[0], id: 1, categoria: "Bebidas" },
+      { ...existingPlatos[0], id: 2, categoria: "Acompañantes" },
+      { ...existingPlatos[0], id: 3, categoria: "bebidas " },
+      { ...existingPlatos[0], id: 4, categoria: "Envio" },
+    ];
+    const params = { tenantId: "tenant-1", sucursalId: "suc-1", existingCategories: saved, existingPlatos: platos };
+    const unsaved = (name: string) =>
+      listAllCategories("tenant-1", "suc-1", saved, platos).find((c) => c.nombre === name)!;
+
+    it("lists every category in use, not only the saved ones", () => {
+      expect(listAllCategories("tenant-1", "suc-1", saved, platos).map((c) => c.nombre)).toEqual([
+        "Envio",
+        "Bebidas",
+        "Acompañantes",
+      ]);
+    });
+
+    it("renames one by saving it and moving its dishes", async () => {
+      const writes = createMockWrites();
+      const result = await saveCategoryOp({
+        ...params,
+        editingCategoryId: unsaved("Bebidas").id,
+        categoryDraft: "Refrescos",
+        categoryColorDraft: "#32d74b",
+        writes,
+      });
+
+      expect(writes.writeCategoryUpsert).toHaveBeenCalledTimes(1);
+      expect(writes.writeCategoryUpsert).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "cat-gen-1", nombre: "Refrescos" }),
+        true
+      );
+      expect(result.categories.map((c) => c.nombre)).toEqual(["Envio", "Refrescos"]);
+      expect(result.platos.map((p) => p.categoria)).toEqual(["Refrescos", "Acompañantes", "Refrescos", "Envio"]);
+    });
+
+    it("refuses a rename that would merge two categories", async () => {
+      const writes = createMockWrites();
+      await expect(
+        saveCategoryOp({
+          ...params,
+          editingCategoryId: "cat-envio",
+          categoryDraft: "Bebidas",
+          categoryColorDraft: "#32d74b",
+          writes,
+        })
+      ).rejects.toThrow("Ya existe una categoría con ese nombre.");
+      expect(writes.writeCategoryUpsert).not.toHaveBeenCalled();
+    });
+
+    it("reports the new category even when saving the dish then fails", async () => {
+      const writes = createMockWrites();
+      vi.mocked(writes.writePlatoUpsert).mockRejectedValue(new Error("sin conexión"));
+      const onCategoryCreated = vi.fn();
+      await expect(
+        saveDishOp({
+          ...params,
+          mode: "edit",
+          selectedId: 1,
+          selectedPlato: platos[0],
+          form: { nombre: "Jugo", precio: "50", categoria: "Bebidas", disponible: true, va_a_cocina: false, is_extra: false },
+          getCategoryColor: () => "#32d74b",
+          onCategoryCreated,
+          writes,
+        })
+      ).rejects.toThrow("sin conexión");
+      expect(onCategoryCreated).toHaveBeenCalledWith(expect.objectContaining({ nombre: "Bebidas" }));
+    });
+
+    it("deletes one by moving its dishes, without deleting a row that never existed", async () => {
+      const writes = createMockWrites();
+      const result = await deleteCategoryOp({ ...params, category: unsaved("Bebidas"), writes });
+
+      expect(writes.writeCategoryDelete).not.toHaveBeenCalled();
+      expect(result.platos.map((p) => p.categoria)).toEqual(["General", "Acompañantes", "General", "Envio"]);
+    });
   });
 });

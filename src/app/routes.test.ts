@@ -56,17 +56,20 @@ describe("app routes", () => {
     expect(props.children.props.to).toBe("/ajustes?tab=facturacion-electronica");
   });
 
-  it("exposes /menu-links without page-level FeatureGuard and keeps /menu-links/menus/:menuId guarded", async () => {
+  it("exposes /carta to every plan, /menu-links as the digital menu, and keeps /menu-links/menus/:menuId guarded", async () => {
     const layoutRoute = appRoutes.find((route) => "children" in route);
-    const menuWorkspaceRoute = layoutRoute?.children?.find((route) => route.path === "/menu-links");
+    const menuWorkspaceRoute = layoutRoute?.children?.find((route) => route.path === "/carta");
+    const digitalMenuRoute = layoutRoute?.children?.find((route) => route.path === "/menu-links");
     const menuEditorRoute = layoutRoute?.children?.find((route) => route.path === "/menu-links/menus/:menuId");
 
     expect(menuWorkspaceRoute?.lazy).toBeDefined();
     expect(menuEditorRoute?.lazy).toBeDefined();
 
     const workspaceMod = await menuWorkspaceRoute!.lazy!();
-    const { MenuWorkspacePage } = await import("../features/menu");
+    const { MenuWorkspacePage, DigitalMenuPage } = await import("../features/menu");
     expect((workspaceMod as { Component: unknown }).Component).toBe(MenuWorkspacePage);
+    const digitalMod = await digitalMenuRoute!.lazy!();
+    expect((digitalMod as { Component: unknown }).Component).toBe(DigitalMenuPage);
 
     const editorMod = await menuEditorRoute!.lazy!();
     const editorElement = (editorMod as { Component: () => React.ReactElement }).Component();

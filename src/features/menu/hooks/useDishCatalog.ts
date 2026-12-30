@@ -9,7 +9,9 @@ import {
   deleteCategoryOp,
   deleteDishOp,
   ensureCategoryExistsOp,
+  listAllCategories,
   loadCartaData,
+  sameCategory,
   saveCategoryOp,
   saveDishOp,
   type CatalogPlato,
@@ -91,34 +93,26 @@ export function useDishCatalog({
     [platos, selectedId]
   );
 
+  // Every category in use, whether or not it has its own row: the sidebar, the dish form and
+  // the drop targets must all offer the same list.
+  const allCategories = useMemo(
+    () => listAllCategories(tenantId ?? "", sucursalId ?? "", menuCategories, platos),
+    [tenantId, sucursalId, menuCategories, platos]
+  );
+
   const categoryColorMap = useMemo(
-    () => new Map(menuCategories.map((category) => [category.nombre, category.color])),
-    [menuCategories]
+    () => new Map(allCategories.map((category) => [category.nombre, category.color])),
+    [allCategories]
   );
 
-  const categoryOrder = useMemo(
-    () => menuCategories.map((category) => category.nombre),
-    [menuCategories]
-  );
+  const categoryOptions = useMemo(() => {
+    const names = allCategories.map((category) => category.nombre);
+    return names.length > 0
+      ? sortCategoriesForTabs(names, menuCategories.map((category) => category.nombre))
+      : ["General"];
+  }, [allCategories, menuCategories]);
 
-  const categoryOptions = useMemo(
-    () =>
-      categoryOrder.length > 0
-        ? sortCategoriesForTabs(categoryOrder, categoryOrder)
-        : sortCategoriesForTabs(["General", ...platos.map((p) => p.categoria)]),
-    [categoryOrder, platos]
-  );
-
-  const categories = useMemo(
-    () => [
-      "Todos",
-      ...sortCategoriesForTabs(
-        [...categoryOptions, ...platos.map((p) => p.categoria)],
-        categoryOptions
-      ),
-    ],
-    [categoryOptions, platos]
-  );
+  const categories = useMemo(() => ["Todos", ...categoryOptions], [categoryOptions]);
 
   const categorySuggestions = useMemo(
     () =>
@@ -142,7 +136,7 @@ export function useDishCatalog({
   const filteredPlatos = useMemo(() => {
     const term = searchQuery.trim().toLowerCase();
     return platos.filter((plato) => {
-      if (activeFilter !== "Todos" && plato.categoria !== activeFilter) {
+      if (activeFilter !== "Todos" && !sameCategory(plato.categoria, activeFilter)) {
         return false;
       }
       if (!term) return true;
@@ -177,14 +171,15 @@ export function useDishCatalog({
     setForm({
       nombre: plato.nombre,
       precio: String(plato.precio),
-      categoria: plato.categoria,
+      categoria:
+        categoryOptions.find((name) => sameCategory(name, plato.categoria)) ?? plato.categoria,
       disponible: plato.disponible,
       va_a_cocina: plato.va_a_cocina !== false,
       is_extra: Boolean(plato.is_extra),
     });
     setMode("edit");
     setError("");
-  }, []);
+  }, [categoryOptions]);
 
   const closeEditor = useCallback(() => {
     setMode(null);
@@ -216,10 +211,8 @@ export function useDishCatalog({
         existingPlatos: platos,
         existingCategories: menuCategories,
         getCategoryColor: getCatColor,
+        onCategoryCreated: (category) => setMenuCategories((prev) => [...prev, category]),
       });
-      if (result.createdCategory) {
-        setMenuCategories((prev) => [...prev, result.createdCategory!]);
-      }
       if (mode === "add") {
         setPlatos((prev) => [...prev, result.plato]);
       } else {
@@ -238,6 +231,50 @@ export function useDishCatalog({
       setSaving(false);
     }
   }, [tenantId, sucursalId, mode, selectedId, selected, form, platos, menuCategories, getCatColor]);
+
+  /** Saves one change made straight from the list, without opening the editor. */
+  const updateDish = useCallback(
+    async (
+      plato: CatalogPlato,
+      patch: Partial<Pick<DishFormState, "categoria" | "disponible">>
+    ): Promise<boolean> => {
+      if (!tenantId || !sucursalId) return false;
+      setSaving(true);
+      setError("");
+      try {
+        const result = await saveDishOp({
+          tenantId,
+          sucursalId,
+          mode: "edit",
+          selectedId: plato.id,
+          selectedPlato: plato,
+          form: {
+            nombre: plato.nombre,
+            precio: String(plato.precio),
+            categoria: plato.categoria || "General",
+            disponible: plato.disponible,
+            va_a_cocina: plato.va_a_cocina !== false,
+            is_extra: Boolean(plato.is_extra),
+            ...patch,
+          },
+          existingPlatos: platos,
+          existingCategories: menuCategories,
+          getCategoryColor: getCatColor,
+          onCategoryCreated: (category) => setMenuCategories((prev) => [...prev, category]),
+        });
+        setPlatos((prev) => prev.map((p) => (p.id === plato.id ? result.plato : p)));
+        // Keep the open editor in step, or its next save would undo this change.
+        if (selectedId === plato.id) setForm((prev) => ({ ...prev, ...patch }));
+        return true;
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : "No se pudo actualizar el plato.");
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [tenantId, sucursalId, platos, menuCategories, getCatColor, selectedId]
+  );
 
   const handleDelete = useCallback(
     async (id: number): Promise<boolean> => {
@@ -279,7 +316,7 @@ export function useDishCatalog({
     setCategoryError("");
     try {
       const previousName = editingCategoryId
-        ? menuCategories.find((c) => c.id === editingCategoryId)?.nombre
+        ? allCategories.find((c) => c.id === editingCategoryId)?.nombre
         : undefined;
       const result = await saveCategoryOp({
         tenantId,
@@ -310,6 +347,7 @@ export function useDishCatalog({
     editingCategoryId,
     categoryDraft,
     categoryColorDraft,
+    allCategories,
     menuCategories,
     platos,
     activeFilter,
@@ -375,6 +413,7 @@ export function useDishCatalog({
   return {
     platos,
     menuCategories,
+    allCategories,
     loading,
     saving,
     error,
@@ -404,6 +443,7 @@ export function useDishCatalog({
     openEdit,
     closeEditor,
     handleSave,
+    updateDish,
     handleDelete,
     startEditCategory,
     resetCategoryForm,

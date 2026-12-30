@@ -1,7 +1,10 @@
 import { ArrowLeft, Plus, UtensilsCrossed } from "lucide-react";
-import type { DigitalMenuItem } from "../../digital-menu/hooks/usePublicMenuDishes";
+import { Switch } from "../../../shared/ui/switch";
 import type { CatalogPlato, DishEditorMode } from "../hooks/useDishCatalog";
 import type { ModifierGroup } from "../lib/modifiers";
+
+/** Drag payload type: carries the id of the dish being moved to another category. */
+export const DISH_DRAG_TYPE = "application/x-cloudix-dish";
 
 export type DishStatusFilter = "all" | "with_options" | "sold_out";
 
@@ -30,8 +33,10 @@ export interface DishListProps {
   selectedId: number | null;
   mode: DishEditorMode;
   dishGroupsMap: ReadonlyMap<number, ModifierGroup[]>;
-  menuItemByPlatoId: ReadonlyMap<number, DigitalMenuItem>;
-  soldOutTodayIds: ReadonlySet<number>;
+  getCategoryColor: (category: string) => string;
+  /** A change is being saved: blocks further quick changes until it lands. */
+  busy?: boolean;
+  onToggleAvailable: (plato: CatalogPlato, disponible: boolean) => void;
   formatMoney: (amount: number) => string;
   onSelectDish: (plato: CatalogPlato) => void;
   onAddDish: () => void;
@@ -47,8 +52,9 @@ export function DishList({
   selectedId,
   mode,
   dishGroupsMap,
-  menuItemByPlatoId,
-  soldOutTodayIds,
+  getCategoryColor,
+  busy = false,
+  onToggleAvailable,
   formatMoney,
   onSelectDish,
   onAddDish,
@@ -128,63 +134,68 @@ export function DishList({
             const isSelected = selectedId === plato.id && mode === "edit";
             const groups = dishGroupsMap.get(plato.id) ?? [];
             const subtitle = formatDishGroupsSubtitle(groups);
-            const imageUrl = menuItemByPlatoId.get(plato.id)?.image_url;
-            const isSoldOutToday = soldOutTodayIds.has(plato.id);
-            const isUnavailable = !plato.disponible || isSoldOutToday;
-            const statusText = !plato.disponible
-              ? "○ No disponible"
-              : isSoldOutToday
-                ? "○ Agotado hoy"
-                : "● Activo";
+            const color = getCategoryColor(plato.categoria);
 
             return (
-              <button
+              <div
                 key={plato.id}
-                type="button"
-                onClick={() => onSelectDish(plato)}
-                className={`w-full text-left flex items-center gap-3 p-3 rounded-[12px] transition-colors cursor-pointer ${
+                draggable={!busy}
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(DISH_DRAG_TYPE, String(plato.id));
+                  e.dataTransfer.effectAllowed = "move";
+                }}
+                className={`flex items-center gap-3 p-3 rounded-[12px] transition-colors ${
                   isSelected
                     ? "bg-muted/60 border-[1.5px] border-primary"
                     : "bg-card border border-border hover:bg-muted/40"
-                } ${isUnavailable ? "opacity-60" : ""}`}
+                }`}
               >
-                <div className="w-[52px] h-[52px] rounded-[10px] bg-muted border border-border/60 shrink-0 overflow-hidden flex items-center justify-center">
-                  {imageUrl ? (
-                    <img
-                      src={imageUrl}
-                      alt={plato.nombre}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <UtensilsCrossed
-                      aria-hidden="true"
-                      className="w-5 h-5 text-muted-foreground/70"
-                    />
-                  )}
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="font-semibold text-[14px] text-foreground truncate">
-                    {plato.nombre}
-                  </div>
-                  <div className="text-xs text-muted-foreground mt-0.5 truncate">{subtitle}</div>
-                </div>
-
-                <div className="text-right shrink-0">
-                  <div className="font-bold text-[13px] text-foreground tabular-nums">
+                <button
+                  type="button"
+                  onClick={() => onSelectDish(plato)}
+                  className={`flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer ${
+                    plato.disponible ? "" : "opacity-60"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="size-10 rounded-[10px] shrink-0 flex items-center justify-center"
+                    style={{ backgroundColor: `${color}22`, color }}
+                  >
+                    <UtensilsCrossed className="size-4" />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-semibold text-[14px] text-foreground truncate">
+                      {plato.nombre}
+                    </span>
+                    <span className="block text-xs text-muted-foreground mt-0.5 truncate">
+                      {plato.categoria} · {subtitle}
+                    </span>
+                  </span>
+                  <span className="font-bold text-[13px] text-foreground tabular-nums shrink-0">
                     {formatMoney(plato.precio)}
-                  </div>
-                  <div
-                    className={`text-[11px] font-medium mt-0.5 ${
-                      isUnavailable
-                        ? "text-amber-600 dark:text-amber-400"
-                        : "text-emerald-600 dark:text-emerald-400"
+                  </span>
+                </button>
+
+                <span className="sm:w-[92px] shrink-0 flex items-center justify-end gap-2">
+                  <span
+                    className={`hidden sm:inline text-[11px] font-medium ${
+                      plato.disponible
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-amber-600 dark:text-amber-400"
                     }`}
                   >
-                    {statusText}
-                  </div>
-                </div>
-              </button>
+                    {plato.disponible ? "Activo" : "Agotado"}
+                  </span>
+                  <Switch
+                    checked={plato.disponible}
+                    disabled={busy}
+                    onCheckedChange={(checked) => onToggleAvailable(plato, checked)}
+                    aria-label={`${plato.nombre} disponible para la venta`}
+                    className="cursor-pointer"
+                  />
+                </span>
+              </div>
             );
           })}
         </div>

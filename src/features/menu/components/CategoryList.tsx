@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { suggestCategoryColor } from "../../../shared/lib/menuCategories";
 import type { CatalogPlato, MenuCategoryRow } from "../hooks/useDishCatalog";
+import { sameCategory } from "../lib/dishCatalogOps";
+import { DISH_DRAG_TYPE } from "./DishList";
 
 export interface CategoryListProps {
   categories: string[];
-  menuCategories: MenuCategoryRow[];
+  allCategories: MenuCategoryRow[];
   platos: CatalogPlato[];
   activeFilter: string;
   categoryDraft: string;
@@ -22,11 +24,12 @@ export interface CategoryListProps {
   onSaveCategory: () => Promise<boolean>;
   onRequestDeleteCategory: (category: MenuCategoryRow, assignedCount: number) => void;
   onUseSuggestion: (name: string) => Promise<boolean>;
+  onDropDish?: (platoId: number, category: string) => void;
 }
 
 export function CategoryList({
   categories,
-  menuCategories,
+  allCategories,
   platos,
   activeFilter,
   categoryDraft,
@@ -43,17 +46,19 @@ export function CategoryList({
   onSaveCategory,
   onRequestDeleteCategory,
   onUseSuggestion,
+  onDropDish,
 }: CategoryListProps) {
   const [formOpen, setFormOpen] = useState(false);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   const isFormVisible = formOpen || editingCategoryId !== null;
   const rowByName = new Map(
-    menuCategories.map((category) => [category.nombre.toLowerCase(), category])
+    allCategories.map((category) => [category.nombre.toLowerCase(), category])
   );
 
   const countFor = (categoryName: string) => {
     if (categoryName === "Todos") return platos.length;
-    return platos.filter((p) => p.categoria === categoryName).length;
+    return platos.filter((p) => sameCategory(p.categoria, categoryName)).length;
   };
 
   const handleSave = async () => {
@@ -88,13 +93,29 @@ export function CategoryList({
           const isAll = cat === "Todos";
           const isActive = activeFilter === cat;
           const count = countFor(cat);
-          const persistedRow = isAll ? undefined : rowByName.get(cat.toLowerCase());
+          const row = isAll ? undefined : rowByName.get(cat.toLowerCase());
 
           return (
             <div
               key={cat}
+              onDragOver={(e) => {
+                if (isAll || !onDropDish || !e.dataTransfer.types.includes(DISH_DRAG_TYPE)) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                setDropTarget(cat);
+              }}
+              onDragLeave={() => setDropTarget((current) => (current === cat ? null : current))}
+              onDrop={(e) => {
+                const platoId = Number(e.dataTransfer.getData(DISH_DRAG_TYPE));
+                setDropTarget(null);
+                if (isAll || !onDropDish || !platoId) return;
+                e.preventDefault();
+                onDropDish(platoId, cat);
+              }}
               className={`group flex items-center gap-1 rounded-[10px] px-2.5 py-2.5 transition-colors ${
-                isActive
+                dropTarget === cat
+                  ? "bg-primary/15 border border-primary text-foreground"
+                  : isActive
                   ? "bg-card border border-border font-semibold text-foreground"
                   : "border border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/40"
               }`}
@@ -104,7 +125,16 @@ export function CategoryList({
                 onClick={() => onSelectCategory(cat)}
                 className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left cursor-pointer bg-transparent border-none p-0 text-[13px]"
               >
-                <span className="truncate">{cat}</span>
+                <span className="flex items-center gap-2 min-w-0">
+                  {row && (
+                    <span
+                      aria-hidden="true"
+                      className="size-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: row.color }}
+                    />
+                  )}
+                  <span className="truncate">{cat}</span>
+                </span>
                 <span
                   className={`text-xs tabular-nums shrink-0 ${
                     isActive ? "text-muted-foreground font-medium" : "text-muted-foreground/70"
@@ -114,29 +144,23 @@ export function CategoryList({
                 </span>
               </button>
 
-              {persistedRow && (
-                <div
-                  className={`flex items-center gap-0.5 shrink-0 transition-opacity ${
-                    isActive
-                      ? "opacity-75 hover:opacity-100"
-                      : "opacity-75 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
-                  }`}
-                >
+              {row && (
+                <div className="flex items-center gap-0.5 shrink-0 opacity-60 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
                   <button
                     type="button"
                     onClick={() => {
-                      onStartEditCategory(persistedRow);
+                      onStartEditCategory(row);
                       setFormOpen(true);
                     }}
-                    aria-label={`Editar categoría ${persistedRow.nombre}`}
+                    aria-label={`Editar categoría ${row.nombre}`}
                     className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
                   >
                     <Pencil className="size-3" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => onRequestDeleteCategory(persistedRow, count)}
-                    aria-label={`Eliminar categoría ${persistedRow.nombre}`}
+                    onClick={() => onRequestDeleteCategory(row, count)}
+                    aria-label={`Eliminar categoría ${row.nombre}`}
                     className="p-1 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
                   >
                     <Trash2 className="size-3" />
@@ -162,6 +186,10 @@ export function CategoryList({
       >
         + Categoría
       </button>
+
+      <p className="hidden lg:block px-2 pt-2 text-[11px] leading-snug text-muted-foreground">
+        Arrastra un plato hasta una categoría para moverlo.
+      </p>
 
       {isFormVisible && (
         <div className="mt-2 rounded-[10px] border border-border bg-card p-2.5 flex flex-col gap-2">

@@ -97,7 +97,7 @@ test("menu modifier groups: create, link to dish, pick in POS, and clean up", as
 
     // 2. Navigate to Menú via sidebar
     await page.getByRole("button", { name: "Menú", exact: true }).click();
-    await expect(page).toHaveURL(/#\/menu-links/);
+    await expect(page).toHaveURL(/#\/carta/);
     await expect(page.getByRole("heading", { name: "Menú", exact: true })).toBeVisible({
       timeout: 15_000,
     });
@@ -160,7 +160,7 @@ test("menu modifier groups: create, link to dish, pick in POS, and clean up", as
     await resPriceInput.press("Enter");
 
     // 4. Link "Elige tu carne" to the target dish
-    await page.getByRole("tab", { name: "Menú", exact: true }).click();
+    await page.getByRole("tab", { name: "Platos y categorías" }).click();
     await dishListSection.locator("button", { hasText: dishName }).first().click();
     await dishEditor.getByRole("tab", { name: "Opciones" }).click();
     await dishEditor.getByRole("button", { name: "Usar grupo existente" }).click();

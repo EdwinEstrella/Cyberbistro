@@ -30,6 +30,45 @@ export interface MenuCategoryRow {
   sucursal_id?: string | null;
 }
 
+/**
+ * Many restaurants have categories that exist only as text on their dishes, with no
+ * menu_categories row. They are shown and managed like any other; their id carries the name.
+ */
+const UNSAVED_CATEGORY_PREFIX = "unsaved:";
+
+export function isUnsavedCategoryId(id: string): boolean {
+  return id.startsWith(UNSAVED_CATEGORY_PREFIX);
+}
+
+/** Saved categories plus the ones only the dishes mention, ready to list and edit. */
+export function listAllCategories(
+  tenantId: string,
+  sucursalId: string,
+  saved: MenuCategoryRow[],
+  platos: readonly Pick<CatalogPlato, "categoria">[]
+): MenuCategoryRow[] {
+  const known = new Set(saved.map((category) => category.nombre.toLowerCase()));
+  const unsaved: MenuCategoryRow[] = [];
+  for (const plato of platos) {
+    const nombre = normalizeCategoryName(plato.categoria ?? "");
+    if (!nombre || known.has(nombre.toLowerCase())) continue;
+    known.add(nombre.toLowerCase());
+    unsaved.push({
+      id: `${UNSAVED_CATEGORY_PREFIX}${nombre}`,
+      tenant_id: tenantId,
+      nombre,
+      color: suggestCategoryColor(nombre),
+      sort_order: saved.length + unsaved.length,
+      sucursal_id: sucursalId,
+    });
+  }
+  return [...saved, ...unsaved];
+}
+
+export function sameCategory(a: string, b: string): boolean {
+  return normalizeCategoryName(a ?? "").toLowerCase() === normalizeCategoryName(b ?? "").toLowerCase();
+}
+
 export type DishEditorMode = "add" | "edit" | null;
 
 export interface DishFormState {
@@ -118,7 +157,8 @@ export async function loadCartaData(
       .from("menu_categories")
       .select("id, tenant_id, nombre, color, sort_order, sucursal_id")
       .eq("tenant_id", tenantId)
-      .eq("sucursal_id", sucursalId)
+      // Rows without a branch belong to the whole restaurant.
+      .or(`sucursal_id.eq.${sucursalId},sucursal_id.is.null`)
       .order("sort_order")
       .order("nombre"),
   ]);
@@ -205,6 +245,8 @@ export async function saveDishOp(params: {
   existingPlatos: CatalogPlato[];
   existingCategories: MenuCategoryRow[];
   getCategoryColor: (categoryName: string) => string;
+  /** Fires as soon as the category is saved, so a later dish failure does not lose track of it. */
+  onCategoryCreated?: (category: MenuCategoryRow) => void;
   writes?: CatalogWriteAdapter;
 }): Promise<{ plato: CatalogPlato; createdCategory: MenuCategoryRow | null }> {
   const {
@@ -217,6 +259,7 @@ export async function saveDishOp(params: {
     existingPlatos,
     existingCategories,
     getCategoryColor,
+    onCategoryCreated,
     writes = defaultWrites,
   } = params;
 
@@ -228,6 +271,9 @@ export async function saveDishOp(params: {
   if (Number.isNaN(precio) || precio < 0) {
     throw new Error("Precio inválido.");
   }
+  if (!normalizeCategoryName(form.categoria ?? "")) {
+    throw new Error("Elige o escribe una categoría.");
+  }
 
   const ensured = await ensureCategoryExistsOp({
     tenantId,
@@ -237,6 +283,7 @@ export async function saveDishOp(params: {
     existingCategories,
     writes,
   });
+  if (ensured.created) onCategoryCreated?.(ensured.category);
 
   if (mode === "add") {
     const localId = createTemporaryIntegerId(existingPlatos.map((plato) => plato.id));
@@ -319,6 +366,29 @@ export async function deleteDishOp(params: {
   await writes.writePlatoDelete(tenantId, id);
 }
 
+function moveDishToCategory(
+  writes: CatalogWriteAdapter,
+  tenantId: string,
+  fallbackSucursalId: string,
+  plato: CatalogPlato,
+  categoria: string
+): Promise<void> {
+  return writes.writePlatoUpsert(
+    {
+      tenantId,
+      sucursalId: plato.sucursal_id ?? fallbackSucursalId,
+      id: plato.id,
+      nombre: plato.nombre,
+      precio: plato.precio,
+      categoria,
+      disponible: plato.disponible,
+      va_a_cocina: plato.va_a_cocina,
+      is_extra: Boolean(plato.is_extra),
+    },
+    false
+  );
+}
+
 export async function saveCategoryOp(params: {
   tenantId: string;
   sucursalId: string;
@@ -348,12 +418,49 @@ export async function saveCategoryOp(params: {
     throw new Error("Escribe un nombre de categoría.");
   }
   const duplicated = existingCategories.some(
-    (category) =>
-      category.id !== editingCategoryId &&
-      category.nombre.toLowerCase() === nombre.toLowerCase()
+    (category) => category.id !== editingCategoryId && sameCategory(category.nombre, nombre)
   );
   if (duplicated) {
     throw new Error("Ya existe una categoría con ese nombre.");
+  }
+
+  if (editingCategoryId) {
+    const previousName = isUnsavedCategoryId(editingCategoryId)
+      ? editingCategoryId.slice(UNSAVED_CATEGORY_PREFIX.length)
+      : existingCategories.find((category) => category.id === editingCategoryId)?.nombre;
+    // Renaming onto a category that only dishes mention would silently merge both.
+    if (
+      previousName &&
+      !sameCategory(previousName, nombre) &&
+      existingPlatos.some((plato) => sameCategory(plato.categoria, nombre))
+    ) {
+      throw new Error("Ya existe una categoría con ese nombre.");
+    }
+  }
+
+  if (editingCategoryId && isUnsavedCategoryId(editingCategoryId)) {
+    const previousName = editingCategoryId.slice(UNSAVED_CATEGORY_PREFIX.length);
+    const { category } = await ensureCategoryExistsOp({
+      tenantId,
+      sucursalId,
+      nombre,
+      color: categoryColorDraft,
+      existingCategories,
+      writes,
+    });
+    const toMove = existingPlatos.filter(
+      (plato) => sameCategory(plato.categoria, previousName) && plato.categoria !== nombre
+    );
+    await Promise.all(
+      toMove.map((plato) => moveDishToCategory(writes, tenantId, sucursalId, plato, nombre))
+    );
+    const movedIds = new Set(toMove.map((plato) => plato.id));
+    return {
+      categories: [...existingCategories, category],
+      platos: existingPlatos.map((plato) =>
+        movedIds.has(plato.id) ? { ...plato, categoria: nombre } : plato
+      ),
+    };
   }
 
   if (editingCategoryId) {
@@ -386,26 +493,13 @@ export async function saveCategoryOp(params: {
     if (current && current.nombre !== nombre) {
       await Promise.all(
         existingPlatos
-          .filter((plato) => plato.categoria === current.nombre)
+          .filter((plato) => sameCategory(plato.categoria, current.nombre))
           .map((plato) =>
-            writes.writePlatoUpsert(
-              {
-                tenantId,
-                sucursalId: plato.sucursal_id ?? sucursalIdForCategory,
-                id: plato.id,
-                nombre: plato.nombre,
-                precio: plato.precio,
-                categoria: nombre,
-                disponible: plato.disponible,
-                va_a_cocina: plato.va_a_cocina,
-                is_extra: Boolean(plato.is_extra),
-              },
-              false
-            )
+            moveDishToCategory(writes, tenantId, sucursalIdForCategory, plato, nombre)
           )
       );
       nextPlatos = existingPlatos.map((plato) =>
-        plato.categoria === current.nombre ? { ...plato, categoria: nombre } : plato
+        sameCategory(plato.categoria, current.nombre) ? { ...plato, categoria: nombre } : plato
       );
     }
 
@@ -454,7 +548,7 @@ export async function deleteCategoryOp(params: {
     writes = defaultWrites,
   } = params;
 
-  const assignedPlatos = existingPlatos.filter((plato) => plato.categoria === category.nombre);
+  const assignedPlatos = existingPlatos.filter((plato) => sameCategory(plato.categoria, category.nombre));
   let nextCategories = existingCategories;
   let nextPlatos = existingPlatos;
 
@@ -477,28 +571,17 @@ export async function deleteCategoryOp(params: {
 
     await Promise.all(
       assignedPlatos.map((plato) =>
-        writes.writePlatoUpsert(
-          {
-            tenantId,
-            sucursalId: plato.sucursal_id ?? category.sucursal_id ?? sucursalId,
-            id: plato.id,
-            nombre: plato.nombre,
-            precio: plato.precio,
-            categoria: "General",
-            disponible: plato.disponible,
-            va_a_cocina: plato.va_a_cocina,
-            is_extra: Boolean(plato.is_extra),
-          },
-          false
-        )
+        moveDishToCategory(writes, tenantId, category.sucursal_id ?? sucursalId, plato, "General")
       )
     );
     nextPlatos = existingPlatos.map((plato) =>
-      plato.categoria === category.nombre ? { ...plato, categoria: "General" } : plato
+      sameCategory(plato.categoria, category.nombre) ? { ...plato, categoria: "General" } : plato
     );
   }
 
-  await writes.writeCategoryDelete(tenantId, category.id);
+  if (!isUnsavedCategoryId(category.id)) {
+    await writes.writeCategoryDelete(tenantId, category.id);
+  }
   return {
     categories: nextCategories.filter((c) => c.id !== category.id),
     platos: nextPlatos,

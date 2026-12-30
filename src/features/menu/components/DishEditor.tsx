@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Calendar, ExternalLink, Sparkles, Trash2, UtensilsCrossed, X } from "lucide-react";
+import { ArrowLeft, Trash2, UtensilsCrossed, X } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -7,11 +7,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../shared/ui/select";
-import { DishDigitalFields } from "../../digital-menu/components/public-menu/DishDigitalFields";
-import type {
-  DigitalMenuItem,
-  DishCustomFieldsInput,
-} from "../../digital-menu/hooks/usePublicMenuDishes";
 import type { InsumoRow, RecetaRow } from "../../inventario/lib/recipesRepo";
 import type { CatalogPlato, DishEditorMode, DishFormState } from "../hooks/useDishCatalog";
 import { EMPTY_MODIFIER_CATALOG } from "../hooks/useModifierLibrary";
@@ -21,13 +16,12 @@ import type { ModifierCatalog } from "../lib/modifierTypes";
 import { DishOptionsPanel } from "./DishOptionsPanel";
 import { DishRecipePanel, type LinkedOptionRecipeInfo } from "./DishRecipePanel";
 
-export type DishEditorTab = "detalles" | "opciones" | "receta" | "disponibilidad";
+export type DishEditorTab = "detalles" | "opciones" | "receta";
 
 const DISH_EDITOR_TABS: ReadonlyArray<{ id: DishEditorTab; label: string }> = [
   { id: "detalles", label: "Detalles" },
   { id: "opciones", label: "Opciones" },
   { id: "receta", label: "Receta" },
-  { id: "disponibilidad", label: "Disponibilidad" },
 ];
 
 const EMPTY_INSUMOS_MAP = new Map<string, InsumoRow>();
@@ -82,16 +76,6 @@ export interface DishEditorProps {
   onRequestDelete: (plato: CatalogPlato) => void;
   onClose: () => void;
   onBackToDishes?: () => void;
-  // Optional digital-menu fields reuse
-  canUseDigitalMenu: boolean;
-  customItem?: DigitalMenuItem | null;
-  uploadingImage?: boolean;
-  onImageUpload?: (file: File, platoId: number) => Promise<string | null>;
-  onSaveDigitalCustomFields?: (plato: CatalogPlato, values: DishCustomFieldsInput) => Promise<void>;
-  onToggleDigitalVisibility?: (platoId: number, visible: boolean) => Promise<void>;
-  assignedMenuId?: string | null;
-  onOpenHorariosTab?: () => void;
-  onNavigateToMenuEditor?: (menuId: string) => void;
 }
 
 export function DishEditor({
@@ -128,37 +112,14 @@ export function DishEditor({
   onRequestDelete,
   onClose,
   onBackToDishes,
-  canUseDigitalMenu,
-  customItem,
-  uploadingImage = false,
-  onImageUpload,
-  onSaveDigitalCustomFields,
-  onToggleDigitalVisibility,
-  assignedMenuId,
-  onOpenHorariosTab,
-  onNavigateToMenuEditor,
 }: DishEditorProps) {
   const [innerTab, setInnerTab] = useState<DishEditorTab>(initialInnerTab);
-  const [displayName, setDisplayName] = useState("");
-  const [description, setDescription] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
-  const [savingCustom, setSavingCustom] = useState(false);
+  const [newCategoryOpen, setNewCategoryOpen] = useState(false);
 
   useEffect(() => {
     setInnerTab(initialInnerTab);
+    setNewCategoryOpen(false);
   }, [selected?.id, mode, initialInnerTab]);
-
-  useEffect(() => {
-    if (selected) {
-      setDisplayName(customItem?.display_name || selected.nombre);
-      setDescription(customItem?.description || "");
-      setImageUrl(customItem?.image_url || "");
-    } else {
-      setDisplayName("");
-      setDescription("");
-      setImageUrl("");
-    }
-  }, [selected, customItem]);
 
   const formatAmount = useMemo(
     () =>
@@ -217,21 +178,6 @@ export function DishEditor({
     new Set([...categoryOptions, form.categoria, form.is_extra ? "Extras" : ""])
   ).filter(Boolean);
 
-  const handleSaveCustomFields = async () => {
-    if (!selected || !onSaveDigitalCustomFields) return;
-    setSavingCustom(true);
-    try {
-      await onSaveDigitalCustomFields(selected, {
-        displayName,
-        description,
-        imageUrl,
-      });
-    } finally {
-      setSavingCustom(false);
-    }
-  };
-
-  const isDigitalVisible = customItem ? customItem.visible : form.disponible;
   const parsedPrice = Number.isFinite(parseFloat(form.precio))
     ? Math.max(0, parseFloat(form.precio))
     : (selected?.precio ?? 0);
@@ -244,7 +190,6 @@ export function DishEditor({
     mode === "add"
       ? form.nombre.trim() || "Nuevo plato"
       : selected?.nombre || form.nombre || "Editar plato";
-  const thumbnailUrl = imageUrl || customItem?.image_url || "";
 
   return (
     <aside aria-label="Editor del plato" className="flex-1 bg-card flex flex-col min-h-0">
@@ -260,17 +205,6 @@ export function DishEditor({
             <ArrowLeft className="size-4" />
           </button>
         )}
-
-        <div className="w-16 h-16 rounded-[12px] bg-muted border border-border/60 shrink-0 overflow-hidden flex items-center justify-center">
-          {thumbnailUrl ? (
-            <img src={thumbnailUrl} alt={dishTitle} className="w-full h-full object-cover" />
-          ) : (
-            <UtensilsCrossed
-              aria-hidden="true"
-              className="w-6 h-6 text-muted-foreground/70"
-            />
-          )}
-        </div>
 
         <div className="flex-1 min-w-0">
           <h3 className="font-['Space_Grotesk'] font-bold text-[20px] leading-tight text-foreground truncate">
@@ -302,7 +236,7 @@ export function DishEditor({
         </div>
       </div>
 
-      {/* Inner Tabs: Detalles | Opciones | Receta | Disponibilidad */}
+      {/* Inner tabs */}
       <div
         role="tablist"
         aria-label="Secciones del plato"
@@ -376,24 +310,53 @@ export function DishEditor({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <span className="text-[10px] tracking-[0.1em] uppercase text-primary font-bold">
-                  Categoría
-                </span>
-                <Select
-                  value={form.categoria}
-                  onValueChange={(val) => onFormChange((f) => ({ ...f, categoria: val }))}
-                >
-                  <SelectTrigger className="w-full rounded-[10px] border-border bg-background text-[13px] h-[42px]">
-                    <SelectValue placeholder="Seleccionar categoría" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-[10px]">
-                    {categorySelectItems.map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {c}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] tracking-[0.1em] uppercase text-primary font-bold">
+                    Categoría
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onFormChange((f) => ({
+                        ...f,
+                        categoria: newCategoryOpen
+                          ? (selected?.categoria ?? categoryOptions[0] ?? "General")
+                          : "",
+                      }));
+                      setNewCategoryOpen(!newCategoryOpen);
+                    }}
+                    className="text-[11px] font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    {newCategoryOpen ? "Elegir existente" : "+ Nueva"}
+                  </button>
+                </div>
+                {newCategoryOpen ? (
+                  <input
+                    type="text"
+                    autoFocus
+                    value={form.categoria}
+                    onChange={(e) => onFormChange((f) => ({ ...f, categoria: e.target.value }))}
+                    placeholder="Ej. Parrilla"
+                    aria-label="Nombre de la categoría nueva"
+                    className="w-full h-[42px] px-3 rounded-[10px] bg-background border border-border text-foreground text-[13px] font-medium focus:outline-none focus:border-primary"
+                  />
+                ) : (
+                  <Select
+                    value={form.categoria}
+                    onValueChange={(val) => onFormChange((f) => ({ ...f, categoria: val }))}
+                  >
+                    <SelectTrigger className="w-full rounded-[10px] border-border bg-background text-[13px] h-[42px]">
+                      <SelectValue placeholder="Seleccionar categoría" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-[10px] max-h-[320px]">
+                      {categorySelectItems.map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
             </div>
 
@@ -401,7 +364,7 @@ export function DishEditor({
               <div>
                 <div className="text-xs font-semibold text-foreground">Disponible</div>
                 <div className="text-[11px] text-muted-foreground">
-                  Visible para venta en POS y pedidos
+                  Se puede vender en caja y mesas
                 </div>
               </div>
               <button
@@ -464,39 +427,6 @@ export function DishEditor({
               </div>
             </label>
 
-            {/* Reuse digital-menu customization fields when editing an existing dish */}
-            {mode === "edit" && selected && canUseDigitalMenu && onSaveDigitalCustomFields && (
-              <div className="rounded-[12px] border border-border bg-background/60 p-3.5 flex flex-col gap-3">
-                <div className="flex items-center gap-1.5">
-                  <Sparkles className="size-3.5 text-primary" />
-                  <span className="font-['Space_Grotesk'] text-xs font-bold text-foreground">
-                    Personalización en menú digital
-                  </span>
-                </div>
-                <DishDigitalFields
-                  displayName={displayName}
-                  onDisplayNameChange={setDisplayName}
-                  displayNamePlaceholder={selected.nombre}
-                  description={description}
-                  onDescriptionChange={setDescription}
-                  imageUrl={imageUrl}
-                  uploadingImage={uploadingImage}
-                  onImageUpload={
-                    onImageUpload ? (file) => onImageUpload(file, selected.id) : undefined
-                  }
-                  onImageUrlChange={setImageUrl}
-                />
-                <button
-                  type="button"
-                  disabled={savingCustom || uploadingImage}
-                  onClick={() => void handleSaveCustomFields()}
-                  className="w-full h-9 rounded-[10px] border border-border bg-card hover:bg-muted px-3 text-xs font-bold text-foreground cursor-pointer disabled:opacity-50 transition-colors"
-                >
-                  {savingCustom ? "Guardando personalización..." : "Guardar personalización web"}
-                </button>
-              </div>
-            )}
-
             {mode === "edit" && selected && (
               <button
                 type="button"
@@ -544,80 +474,6 @@ export function DishEditor({
           />
         )}
 
-        {innerTab === "disponibilidad" && (
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between rounded-[12px] border border-border bg-background/60 p-3.5">
-              <div>
-                <div className="text-xs font-semibold text-foreground">Estado general</div>
-                <div className="text-[11px] text-muted-foreground">
-                  Controla si el plato está disponible en el catálogo
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onFormChange((f) => ({ ...f, disponible: !f.disponible }))}
-                className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase cursor-pointer border ${
-                  form.disponible
-                    ? "bg-emerald-500/12 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                    : "bg-muted border-border text-muted-foreground"
-                }`}
-              >
-                {form.disponible ? "Disponible" : "No disponible"}
-              </button>
-            </div>
-
-            {mode === "edit" && selected && canUseDigitalMenu && onToggleDigitalVisibility && (
-              <div className="flex items-center justify-between rounded-[12px] border border-border bg-background/60 p-3.5">
-                <div>
-                  <div className="text-xs font-semibold text-foreground">Visible en menú web</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Muestra u oculta el plato en la carta pública tradicional
-                  </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={isDigitalVisible}
-                  onChange={(e) => void onToggleDigitalVisibility(selected.id, e.target.checked)}
-                  aria-label="Visible en menú web"
-                  className="size-4 rounded accent-primary cursor-pointer"
-                />
-              </div>
-            )}
-
-            {canUseDigitalMenu && (
-              <div className="rounded-[12px] border border-border bg-background/60 p-3.5 flex flex-col gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                  <Calendar className="size-3.5 text-primary" />
-                  <span>Agotado hoy (menú digital)</span>
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Para marcar un plato como agotado solo por el servicio de hoy en el menú programado, abre el editor de calendario.
-                </p>
-                {assignedMenuId && onNavigateToMenuEditor ? (
-                  <button
-                    type="button"
-                    onClick={() => onNavigateToMenuEditor(assignedMenuId)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted cursor-pointer"
-                  >
-                    <ExternalLink className="size-3.5" />
-                    <span>Ir a Agotado hoy</span>
-                  </button>
-                ) : (
-                  onOpenHorariosTab && (
-                    <button
-                      type="button"
-                      onClick={onOpenHorariosTab}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted cursor-pointer"
-                    >
-                      <Calendar className="size-3.5" />
-                      <span>Configurar en Horarios</span>
-                    </button>
-                  )
-                )}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Sticky Footer */}
@@ -631,7 +487,11 @@ export function DishEditor({
         <button
           type="button"
           disabled={saving}
-          onClick={() => void onSave()}
+          onClick={() =>
+            void onSave().then((saved) => {
+              if (saved) setNewCategoryOpen(false);
+            })
+          }
           className="h-10 px-[18px] rounded-[10px] bg-primary text-primary-foreground font-bold text-[13px] hover:opacity-90 disabled:opacity-50 cursor-pointer shrink-0 transition-opacity"
         >
           {saving ? "Guardando..." : "Guardar"}

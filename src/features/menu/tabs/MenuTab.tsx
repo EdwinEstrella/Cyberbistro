@@ -2,25 +2,19 @@ import { useMemo, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmModal } from "../../../shared/components/ConfirmModal";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../../../shared/ui/tooltip";
-import type {
-  DigitalMenuItem,
-  DishCustomFieldsInput,
-} from "../../digital-menu/hooks/usePublicMenuDishes";
 import type { InsumoRow, RecetaRow } from "../../inventario/lib/recipesRepo";
 import { CategoryList } from "../components/CategoryList";
 import { DishEditor } from "../components/DishEditor";
 import { DishList, type DishStatusFilter } from "../components/DishList";
 import type { useDishCatalog } from "../hooks/useDishCatalog";
 import { EMPTY_MODIFIER_CATALOG } from "../hooks/useModifierLibrary";
-import type { CatalogPlato, MenuCategoryRow } from "../lib/dishCatalogOps";
+import { sameCategory, type CatalogPlato, type MenuCategoryRow } from "../lib/dishCatalogOps";
 import type { ModifierGroup } from "../lib/modifiers";
 import { buildDishModifierGroups } from "../lib/modifiersRepo";
 import type { ModifierCatalog } from "../lib/modifierTypes";
 
 type MobileCatalogStep = "categories" | "dishes" | "editor";
 
-const EMPTY_SOLD_OUT_SET = new Set<number>();
 const EMPTY_INSUMOS_MAP = new Map<string, InsumoRow>();
 
 export function filterCatalogDishes(params: {
@@ -29,7 +23,6 @@ export function filterCatalogDishes(params: {
   searchQuery: string;
   statusFilter: DishStatusFilter;
   dishGroupsMap: ReadonlyMap<number, ModifierGroup[]>;
-  soldOutTodayIds: ReadonlySet<number>;
 }): CatalogPlato[] {
   const {
     platos,
@@ -37,12 +30,11 @@ export function filterCatalogDishes(params: {
     searchQuery,
     statusFilter,
     dishGroupsMap,
-    soldOutTodayIds,
   } = params;
   const term = searchQuery.trim().toLowerCase();
 
   return platos.filter((plato) => {
-    if (activeCategory !== "Todos" && plato.categoria !== activeCategory) {
+    if (activeCategory !== "Todos" && !sameCategory(plato.categoria, activeCategory)) {
       return false;
     }
 
@@ -52,7 +44,7 @@ export function filterCatalogDishes(params: {
       return false;
     }
 
-    if (statusFilter === "sold_out" && plato.disponible && !soldOutTodayIds.has(plato.id)) {
+    if (statusFilter === "sold_out" && plato.disponible) {
       return false;
     }
 
@@ -77,10 +69,7 @@ export interface MenuTabProps {
   catalog: ReturnType<typeof useDishCatalog>;
   formatMoney: (n: number) => string;
   currencySymbol: string;
-  canUseDigitalMenu: boolean;
   canUseModifiers?: boolean;
-  digitalMenuEnabled?: boolean;
-  publicMenuUrl?: string;
   modifierCatalog?: ModifierCatalog;
   modifierSaving?: boolean;
   modifierError?: string;
@@ -113,25 +102,13 @@ export interface MenuTabProps {
     unidad: string;
   }) => Promise<boolean>;
   onRemoveDishRecipeLine?: (id: string) => Promise<boolean>;
-  soldOutTodayIds?: ReadonlySet<number>;
-  menuItems: DigitalMenuItem[];
-  uploadingImage: boolean;
-  onImageUpload: (file: File, platoId: number) => Promise<string | null>;
-  onSaveDigitalCustomFields: (plato: CatalogPlato, values: DishCustomFieldsInput) => Promise<void>;
-  onToggleDigitalVisibility: (platoId: number, visible: boolean) => Promise<void>;
-  assignedMenuId: string | null;
-  onOpenHorariosTab: () => void;
-  onNavigateToMenuEditor: (menuId: string) => void;
 }
 
 export function MenuTab({
   catalog,
   formatMoney,
   currencySymbol,
-  canUseDigitalMenu,
   canUseModifiers = false,
-  digitalMenuEnabled = false,
-  publicMenuUrl = "",
   modifierCatalog = EMPTY_MODIFIER_CATALOG,
   modifierSaving = false,
   modifierError = "",
@@ -149,15 +126,6 @@ export function MenuTab({
   onAddDishRecipeLine,
   onUpdateDishRecipeLine,
   onRemoveDishRecipeLine,
-  soldOutTodayIds = EMPTY_SOLD_OUT_SET,
-  menuItems,
-  uploadingImage,
-  onImageUpload,
-  onSaveDigitalCustomFields,
-  onToggleDigitalVisibility,
-  assignedMenuId,
-  onOpenHorariosTab,
-  onNavigateToMenuEditor,
 }: MenuTabProps) {
   const [mobileStep, setMobileStep] = useState<MobileCatalogStep>("categories");
   const [statusFilter, setStatusFilter] = useState<DishStatusFilter>("all");
@@ -177,14 +145,6 @@ export function MenuTab({
     return map;
   }, [canUseModifiers, catalog.platos, modifierCatalog]);
 
-  const menuItemByPlatoId = useMemo(() => {
-    const map = new Map<number, DigitalMenuItem>();
-    for (const item of menuItems) {
-      map.set(item.plato_id, item);
-    }
-    return map;
-  }, [menuItems]);
-
   const filteredDishes = useMemo(
     () =>
       filterCatalogDishes({
@@ -193,7 +153,6 @@ export function MenuTab({
         searchQuery: catalog.searchQuery,
         statusFilter,
         dishGroupsMap,
-        soldOutTodayIds,
       }),
     [
       catalog.platos,
@@ -201,16 +160,23 @@ export function MenuTab({
       catalog.searchQuery,
       statusFilter,
       dishGroupsMap,
-      soldOutTodayIds,
     ]
   );
 
-  const canPreview = Boolean(canUseDigitalMenu && digitalMenuEnabled && publicMenuUrl);
-  const previewDisabledTooltip = !canUseDigitalMenu
-    ? "Disponible desde el plan Profesional con el menú digital activo"
-    : !digitalMenuEnabled
-      ? "Activa el menú digital en Apariencia para ver la vista previa"
-      : "Configura el enlace público en Apariencia para ver la vista previa";
+  const handleToggleAvailable = async (plato: CatalogPlato, disponible: boolean) => {
+    if (await catalog.updateDish(plato, { disponible })) return;
+    toast.error(`No se pudo cambiar "${plato.nombre}".`);
+  };
+
+  const handleMoveDish = async (platoId: number, categoria: string) => {
+    const plato = catalog.platos.find((p) => p.id === platoId);
+    if (!plato || sameCategory(plato.categoria, categoria)) return;
+    if (await catalog.updateDish(plato, { categoria })) {
+      toast.success(`"${plato.nombre}" ahora está en ${categoria}.`);
+    } else {
+      toast.error(`No se pudo mover "${plato.nombre}".`);
+    }
+  };
 
   const handleRequestDeleteDish = (plato: CatalogPlato) => {
     setConfirmState({
@@ -293,33 +259,6 @@ export function MenuTab({
             />
           </label>
 
-          {canPreview ? (
-            <button
-              type="button"
-              onClick={() => window.open(publicMenuUrl, "_blank", "noopener,noreferrer")}
-              className="h-[38px] px-3.5 rounded-[10px] border border-border bg-card hover:bg-muted text-foreground font-semibold text-[13px] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Vista previa
-            </button>
-          ) : (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span tabIndex={0} className="inline-flex">
-                  <button
-                    type="button"
-                    disabled
-                    title={previewDisabledTooltip}
-                    aria-label={`Vista previa (${previewDisabledTooltip})`}
-                    className="h-[38px] px-3.5 rounded-[10px] border border-border bg-card text-muted-foreground font-semibold text-[13px] opacity-55 cursor-not-allowed whitespace-nowrap"
-                  >
-                    Vista previa
-                  </button>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>{previewDisabledTooltip}</TooltipContent>
-            </Tooltip>
-          )}
-
           <button
             type="button"
             onClick={() => {
@@ -337,11 +276,11 @@ export function MenuTab({
           <div
             className={`${
               mobileStep === "categories" ? "flex" : "hidden lg:flex"
-            } flex-col lg:w-[200px] lg:border-r border-border shrink-0 min-h-0`}
+            } flex-col lg:w-[240px] lg:border-r border-border shrink-0 min-h-0`}
           >
             <CategoryList
               categories={catalog.categories}
-              menuCategories={catalog.menuCategories}
+              allCategories={catalog.allCategories}
               platos={catalog.platos}
               activeFilter={catalog.activeFilter}
               categoryDraft={catalog.categoryDraft}
@@ -361,6 +300,7 @@ export function MenuTab({
               onSaveCategory={catalog.handleSaveCategory}
               onRequestDeleteCategory={handleRequestDeleteCategory}
               onUseSuggestion={catalog.handleUseCategorySuggestion}
+              onDropDish={(platoId, category) => void handleMoveDish(platoId, category)}
             />
           </div>
 
@@ -378,8 +318,11 @@ export function MenuTab({
               selectedId={catalog.selectedId}
               mode={catalog.mode}
               dishGroupsMap={dishGroupsMap}
-              menuItemByPlatoId={menuItemByPlatoId}
-              soldOutTodayIds={soldOutTodayIds}
+              getCategoryColor={catalog.getCatColor}
+              busy={catalog.saving}
+              onToggleAvailable={(plato, disponible) =>
+                void handleToggleAvailable(plato, disponible)
+              }
               formatMoney={formatMoney}
               onSelectDish={(plato) => {
                 catalog.openEdit(plato);
@@ -434,17 +377,6 @@ export function MenuTab({
                 setMobileStep("dishes");
               }}
               onBackToDishes={() => setMobileStep("dishes")}
-              canUseDigitalMenu={canUseDigitalMenu}
-              customItem={
-                catalog.selected ? (menuItemByPlatoId.get(catalog.selected.id) ?? null) : null
-              }
-              uploadingImage={uploadingImage}
-              onImageUpload={onImageUpload}
-              onSaveDigitalCustomFields={onSaveDigitalCustomFields}
-              onToggleDigitalVisibility={onToggleDigitalVisibility}
-              assignedMenuId={assignedMenuId}
-              onOpenHorariosTab={onOpenHorariosTab}
-              onNavigateToMenuEditor={onNavigateToMenuEditor}
             />
           </div>
         </div>
