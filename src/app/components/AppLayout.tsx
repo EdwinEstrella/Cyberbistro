@@ -48,6 +48,7 @@ import {
 } from "../../shared/lib/tenantDebtAvailability";
 import { tenantRealtimeSubscriptionManager } from "../../shared/lib/tenantRealtimeSubscriptionManager";
 import { canCommitTenantAsyncState } from "../../shared/lib/tenantAccessGuard";
+import { IncomingOrderPrompt } from "../../features/pedidos/components/IncomingOrderPrompt";
 import { useWaiterPresencePublisher } from "../../features/digital-menu/hooks/useWaiterPresencePublisher";
 
 import { canUseFeature, type Feature } from "../../shared/lib/planFeatures";
@@ -1200,6 +1201,20 @@ function AppLayoutContent() {
           </div>
         </div>
       </div>
+      {routerLocation.pathname === "/dashboard" &&
+        tenantId &&
+        tenantAccessValidated &&
+        activeSucursalId &&
+        !isDebtLocked &&
+        hasSalesAccess(rol, salesAccessGranted) &&
+        canUseFeature(plan, "digital_menu") && (
+          <IncomingOrderPrompt
+            key={`${tenantId}:${activeSucursalId}`}
+            tenantId={tenantId}
+            sucursalId={activeSucursalId}
+            onOpenPedidos={() => navigate("/pedidos")}
+          />
+        )}
       {upsellType !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-all duration-300">
           <div className="bg-[#131313] border border-[rgba(255,144,109,0.3)] rounded-[20px] shadow-[0px_0px_40px_rgba(255,144,109,0.25)] max-w-[400px] w-full p-7 relative overflow-hidden">

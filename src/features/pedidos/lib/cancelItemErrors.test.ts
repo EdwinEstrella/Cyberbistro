@@ -5,12 +5,12 @@ describe('cancelItemErrors', () => {
   describe('getCancelItemConfirmMessage', () => {
     it('returns message with accounts receivable notice for company order', () => {
       const msg = getCancelItemConfirmMessage('Papa frita', true);
-      expect(msg).toBe('¿Cancelar Papa frita? Se descuenta del total y de la cuenta por cobrar.');
+      expect(msg).toBe('¿Quitar Papa frita? Se descuenta del total y de la cuenta por cobrar.');
     });
 
     it('returns standard total discount message for non-company order', () => {
       const msg = getCancelItemConfirmMessage('Hamburguesa', false);
-      expect(msg).toBe('¿Cancelar Hamburguesa? Se descuenta del total.');
+      expect(msg).toBe('¿Quitar Hamburguesa? Se descuenta del total.');
     });
   });
 

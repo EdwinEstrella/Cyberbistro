@@ -13,6 +13,7 @@ import {
   Lock,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ConfirmModal } from "../../../shared/components/ConfirmModal";
 import { canUseFeature } from "../../../shared/lib/planFeatures";
 import type { MenuLink, MenuLinkEmployee } from "../lib/types";
 import {
@@ -56,6 +57,7 @@ export function AuthorizedEmployeesDialog({
   // Add / Edit form state
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<MenuLinkEmployee | null>(null);
+  const [employeeToDelete, setEmployeeToDelete] = useState<MenuLinkEmployee | null>(null);
   const [formName, setFormName] = useState("");
   const [formCedula, setFormCedula] = useState("");
   const [formSaving, setFormSaving] = useState(false);
@@ -144,8 +146,8 @@ export function AuthorizedEmployeesDialog({
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`¿Seguro que deseas eliminar a "${name}" del roster?`)) return;
+  const handleDelete = async (id: string) => {
+    setEmployeeToDelete(null);
     try {
       await deleteLinkEmployee(id);
       setEmployees((prev) => prev.filter((e) => e.id !== id));
@@ -449,7 +451,7 @@ export function AuthorizedEmployeesDialog({
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(emp.id, emp.full_name)}
+                          onClick={() => setEmployeeToDelete(emp)}
                           className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                           title="Eliminar"
                         >
@@ -552,6 +554,15 @@ export function AuthorizedEmployeesDialog({
           </button>
         </div>
       </div>
+      <ConfirmModal
+        open={employeeToDelete !== null}
+        title="Eliminar empleado"
+        message={`Se quitará a ${employeeToDelete?.full_name ?? ""} de la lista de empleados autorizados.`}
+        confirmLabel="Sí, eliminar"
+        cancelLabel="Volver"
+        onConfirm={() => employeeToDelete && void handleDelete(employeeToDelete.id)}
+        onCancel={() => setEmployeeToDelete(null)}
+      />
     </div>
   );
 }
