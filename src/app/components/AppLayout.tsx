@@ -11,6 +11,7 @@ import { isPlanAtLeast } from "../../shared/lib/planFeatures";
 import {
   canAccessCocinaRoute,
   normalizeTenantRol,
+  canSell,
   hasSalesAccess,
   showAjustesInSidebar,
   showSoporteInSidebar,
@@ -1209,7 +1210,7 @@ function AppLayoutContent() {
         tenantAccessValidated &&
         activeSucursalId &&
         !isDebtLocked &&
-        hasSalesAccess(rol, salesAccessGranted) &&
+        canSell(rol, salesAccessGranted) &&
         canUseFeature(plan, "digital_menu") && (
           <IncomingOrderPrompt
             key={`${tenantId}:${activeSucursalId}`}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canDeleteInvoices,
   canEditInvoiceHeader,
+  canSell,
   canViewBillingSummaries,
   hasSalesAccess,
   isAppRouteAllowed,
@@ -55,6 +56,12 @@ describe("sales access granted to an accounting user", () => {
 });
 
 describe("invoice permissions by role", () => {
+  it("the owner and sales work the register, nobody else", () => {
+    for (const rol of ["admin", "cajera", "ventas"]) expect(canSell(rol)).toBe(true);
+    expect(canSell("contabilidad", true)).toBe(true);
+    for (const rol of ["contabilidad", "mesero", "cocina", null]) expect(canSell(rol)).toBe(false);
+  });
+
   it("only admin can delete invoices", () => {
     expect(canDeleteInvoices("admin")).toBe(true);
     for (const rol of ["cajera", "ventas", "vendedor", "cajero", "contabilidad", "mesero", "cocina", null]) {

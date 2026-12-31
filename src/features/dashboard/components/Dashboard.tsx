@@ -1693,18 +1693,16 @@ export function Dashboard() {
           </div>
 
           {orderToCharge && (
-            <div className="mt-3 flex items-center gap-3 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2">
-              <div className="min-w-0 flex-1 text-sm">
-                <p className="font-bold text-foreground">{orderChargeNote(orderToCharge)}</p>
-                <p className="truncate text-muted-foreground">
-                  {orderToCharge.customerName} · ya está en cocina
-                </p>
-              </div>
+            <div className="mt-3 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2.5 text-center">
+              <p className="text-sm font-bold text-foreground">{orderChargeNote(orderToCharge)}</p>
+              <p className="break-words text-sm text-muted-foreground">
+                {orderToCharge.customerName} · ya está en cocina
+              </p>
               <button
                 type="button"
                 onClick={leaveOrderToCharge}
                 disabled={charging}
-                className="min-h-11 shrink-0 cursor-pointer rounded-lg border border-border bg-muted px-3 text-sm font-semibold text-foreground disabled:opacity-50"
+                className="mt-2 min-h-11 w-full cursor-pointer rounded-lg border border-border bg-muted px-3 text-sm font-semibold text-foreground disabled:opacity-50"
               >
                 Dejar para después
               </button>
