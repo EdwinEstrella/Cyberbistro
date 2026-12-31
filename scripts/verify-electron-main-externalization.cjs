@@ -13,10 +13,6 @@ const failures = []
 
 const forbiddenPatterns = [
   {
-    pattern: /@insforge\/sdk/,
-    message: 'Found an InsForge SDK reference in Electron main output.',
-  },
-  {
     pattern: /require\(["']bufferutil["']\)/,
     message: 'Found unresolved optional native dependency require("bufferutil") in Electron main output.',
   },
@@ -40,4 +36,4 @@ if (failures.length > 0) {
   process.exit(1)
 }
 
-console.log('Electron main output verified: InsForge and optional ws native references are absent.')
+console.log('Electron main output verified: optional ws native references are absent.')

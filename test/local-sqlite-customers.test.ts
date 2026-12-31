@@ -144,7 +144,7 @@ describe("local sqlite customers", () => {
     expect(listRes).toEqual({ ok: true, data: [{ id: "mock-cust", name: "Mock" }] });
   });
 
-  it("claims customer outbox operations and pushes to InsForge", async () => {
+  it("claims customer outbox operations and pushes to Supabase", async () => {
     withStore(async (store) => {
       const syncStore = new SQLitePayrollSyncStore(store.getDatabase(), "tenant-test");
       const fakeUpsert = vi.fn().mockResolvedValue({ error: null });

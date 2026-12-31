@@ -22,7 +22,7 @@ Esta guía valida la base local-first hoy. La sincronización por tenant, las mi
 
 ## Simular backend no disponible sin apagar el homelab
 
-En **una sola PC de prueba**, agregá temporalmente una regla saliente de Windows Firewall que bloquee el dominio HTTPS del backend de Cloudix/InsForge. No bloquees la IP del homelab, no cambies DNS compartido, no reinicies servicios y no ejecutes la prueba desde una caja o servidor usado por un negocio.
+En **una sola PC de prueba**, agregá temporalmente una regla saliente de Windows Firewall que bloquee el dominio HTTPS del backend de Cloudix (Supabase). No bloquees la IP del homelab, no cambies DNS compartido, no reinicies servicios y no ejecutes la prueba desde una caja o servidor usado por un negocio.
 
 Después de probar, eliminá esa regla y comprobá que la misma PC vuelve a resolver y conectar. Esta simulación solo comprueba el manejo de indisponibilidad de la estación: no autoriza sincronización, cambios de esquema, activación de tenants ni ejecución del worker.
 

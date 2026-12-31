@@ -1,5 +1,5 @@
 -- ==========================================
--- ROLES Y FUNCIONES MOCK DE INSFORGE/SUPABASE
+-- ROLES Y FUNCIONES MOCK DE SUPABASE
 -- ==========================================
 DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'project_admin') THEN CREATE ROLE project_admin NOLOGIN; END IF; END $$;

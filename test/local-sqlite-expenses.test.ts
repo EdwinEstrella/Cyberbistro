@@ -170,7 +170,7 @@ describe("local sqlite expenses & categories", () => {
     expect(catRes).toEqual({ ok: true, data: [{ id: "mock-cat" }] });
   });
 
-  it("claims operational gastos and categories in sync store and pushes to InsForge", async () => {
+  it("claims operational gastos and categories in sync store and pushes to Supabase", async () => {
     withStore(async (store) => {
       const syncStore = new SQLitePayrollSyncStore(store.getDatabase(), "tenant-test");
       const fakeUpsert = vi.fn().mockResolvedValue({ error: null });

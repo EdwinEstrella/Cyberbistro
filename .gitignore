@@ -39,8 +39,7 @@ fixtures/local-sync-postgres/.env
 # Package manager locks (optional, uncomment if needed)
 # package-lock.json
 # yarn.lock
-# InsForge & AI agent skills
-.insforge
+# AI agent skills
 .github/copilot*
 .kilocode
 .qoder
@@ -49,12 +48,11 @@ fixtures/local-sync-postgres/.env
 .trae
 .windsurf
 
-# InsForge & AI agent skills
+# AI agent skills
 .agent
 .augment
 .claude
 .cline
 
-# InsForge & AI agent skills
 .agents
 graphify-out/
