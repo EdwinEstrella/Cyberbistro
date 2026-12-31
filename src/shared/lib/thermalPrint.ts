@@ -25,14 +25,14 @@ let thermalPrintQueue = Promise.resolve();
 function notifyPrintFailure(label: string, id: string, errorMessage: string | null | undefined): void {
   if (isPrintCancelledByUser(errorMessage)) {
     toast.info("Impresión cancelada.", {
-      description: `Podés reimprimir ${label} con el ID ${id}.`,
+      description: `Puedes reimprimir ${label} con el ID ${id}.`,
       duration: CANCELLED_PRINT_TOAST_DURATION_MS,
     });
     return;
   }
 
   toast.error(`${label} fue guardado, pero no se pudo imprimir.`, {
-    description: `${errorMessage || "Error de impresión"} Reimprimí usando el ID ${id}.`,
+    description: `${errorMessage || "Error de impresión"} Reimprime usando el ID ${id}.`,
     duration: FAILED_PRINT_TOAST_DURATION_MS,
     closeButton: true,
   });
@@ -155,7 +155,7 @@ export async function printThermalHtml(
     if (targetExists === false) {
       return {
         ok: false,
-        error: `La impresora "${targetPrinter}" no está disponible en Windows. Volvé a seleccionarla en Cloudix.`,
+        error: `La impresora "${targetPrinter}" no está disponible en Windows. Vuelve a seleccionarla en Cloudix.`,
       };
     }
   }

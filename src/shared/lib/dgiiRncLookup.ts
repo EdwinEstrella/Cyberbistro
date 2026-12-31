@@ -18,7 +18,7 @@ function normalizeRnc(value: string): string {
 export async function lookupBusinessByRnc(rawRnc: string): Promise<LookupResult> {
   const rnc = normalizeRnc(rawRnc);
   if (rnc.length !== 9) {
-    return { data: null, error: "Ingresá un RNC válido de 9 dígitos." };
+    return { data: null, error: "Ingresa un RNC válido de 9 dígitos." };
   }
 
   const desktopLookup = typeof window !== "undefined"

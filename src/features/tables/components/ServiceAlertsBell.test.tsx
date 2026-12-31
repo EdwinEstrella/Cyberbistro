@@ -114,7 +114,7 @@ describe("ServiceAlertsBell", () => {
       <ServiceAlertsBell
         alerts={sampleAlerts}
         attendingId={null}
-        error="No se pudo marcar como atendida. Intentá de nuevo."
+        error="No se pudo marcar como atendida. Intenta de nuevo."
         now={mockNow}
         onAttend={vi.fn()}
         defaultOpen={true}
@@ -122,6 +122,6 @@ describe("ServiceAlertsBell", () => {
     );
 
     expect(html).toContain('role="alert"');
-    expect(html).toContain("No se pudo marcar como atendida. Intentá de nuevo.");
+    expect(html).toContain("No se pudo marcar como atendida. Intenta de nuevo.");
   });
 });

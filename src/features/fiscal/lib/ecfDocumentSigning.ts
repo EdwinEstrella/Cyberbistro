@@ -23,7 +23,7 @@ export type SignOutcome =
 
 /** Returns a user-facing error (Spanish) or null when the selected file looks acceptable. */
 export function validateXmlFile(file: { name: string; size: number }): string | null {
-  if (!/\.xml$/i.test(file.name)) return "Seleccioná un archivo .xml.";
+  if (!/\.xml$/i.test(file.name)) return "Selecciona un archivo .xml.";
   if (file.size <= 0) return "El archivo está vacío.";
   if (file.size > ECF_SIGN_MAX_BYTES) return "El archivo es demasiado grande (máximo 512 KB).";
   return null;
@@ -39,16 +39,16 @@ export function buildSignRequest(input: SignDocumentRequest): SignDocumentReques
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
-  UNAUTHENTICATED: "Tu sesión venció. Iniciá sesión de nuevo e intentá otra vez.",
+  UNAUTHENTICATED: "Tu sesión venció. Inicia sesión de nuevo e intenta otra vez.",
   FORBIDDEN: "Solo un administrador del negocio puede firmar documentos.",
   PAYLOAD_TOO_LARGE: "El archivo es demasiado grande (máximo 512 KB).",
-  UNSUPPORTED_DOCUMENT: "El XML no es el documento esperado. Descargalo de nuevo desde el portal de la DGII y no lo modifiques.",
-  ALREADY_SIGNED: "Este XML ya está firmado. Subí el archivo original que descargaste del portal.",
-  RNC_MISMATCH: "El RNC del documento no coincide con el RNC de tu negocio. Revisá que descargaste el XML de la empresa correcta.",
-  CERTIFICATE_NOT_READY: "No hay un certificado digital validado para este ambiente. Cargalo y validalo en el paso Ambiente y certificado.",
-  NOT_CONFIGURED: "El servicio de firma no está configurado todavía. Contactá a soporte.",
-  INVALID_REQUEST: "La solicitud de firma no es válida. Intentá de nuevo.",
-  INTERNAL: "No se pudo firmar el documento. Intentá de nuevo en unos minutos.",
+  UNSUPPORTED_DOCUMENT: "El XML no es el documento esperado. Descárgalo de nuevo desde el portal de la DGII y no lo modifiques.",
+  ALREADY_SIGNED: "Este XML ya está firmado. Sube el archivo original que descargaste del portal.",
+  RNC_MISMATCH: "El RNC del documento no coincide con el RNC de tu negocio. Revisa que descargaste el XML de la empresa correcta.",
+  CERTIFICATE_NOT_READY: "No hay un certificado digital validado para este ambiente. Cárgalo y valídalo en el paso Ambiente y certificado.",
+  NOT_CONFIGURED: "El servicio de firma no está configurado todavía. Contacta a soporte.",
+  INVALID_REQUEST: "La solicitud de firma no es válida. Intenta de nuevo.",
+  INTERNAL: "No se pudo firmar el documento. Intenta de nuevo en unos minutos.",
 };
 
 const FALLBACK_MESSAGE = "No se pudo firmar el documento.";

@@ -66,7 +66,7 @@ describe("lookupBusinessByRnc", () => {
   it("rejects a value that is not a nine-digit RNC before making a request", async () => {
     await expect(lookupBusinessByRnc("001-0000-1")).resolves.toEqual({
       data: null,
-      error: "Ingresá un RNC válido de 9 dígitos.",
+      error: "Ingresa un RNC válido de 9 dígitos.",
     });
 
     expect(invoke).not.toHaveBeenCalled();

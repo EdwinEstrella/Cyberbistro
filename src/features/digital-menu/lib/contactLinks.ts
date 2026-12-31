@@ -193,7 +193,7 @@ export function getUtilityActions(
   if (googleReview) {
     actions.push({
       id: "google_review",
-      label: "Calificanos en Google",
+      label: "Califícanos en Google",
       type: "link",
       url: googleReview,
     });

@@ -709,7 +709,7 @@ export function HistorialSyncTab() {
                     {totalPendingDownload === null ? "Sin comparar" : `${totalPendingDownload} fila(s)`}
                   </div>
                   <p className="mt-1 text-[11px] text-muted-foreground">
-                    {totalPendingDownload === null ? "Tocá \"Comparar con la nube\"" : "Estimado: nube − SQLite por tabla (lo que falta migrar)"}
+                    {totalPendingDownload === null ? "Toca \"Comparar con la nube\"" : "Estimado: nube − SQLite por tabla (lo que falta migrar)"}
                   </p>
                 </div>
                 <div className="p-4 rounded-xl border border-black/5 dark:border-white/5 bg-muted/20">

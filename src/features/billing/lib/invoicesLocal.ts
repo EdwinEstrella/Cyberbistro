@@ -32,7 +32,7 @@ export function normalizeInvoice(raw: Record<string, unknown>): Record<string, u
 }
 
 export const INVOICE_RANGE_LOAD_ERROR =
-  "No se pudieron cargar las facturas del período. Verificá tu conexión e intentá de nuevo.";
+  "No se pudieron cargar las facturas del período. Verifica tu conexión e intenta de nuevo.";
 
 /**
  * Reads invoices from SQLite (desktop authoritative) or Supabase (web).

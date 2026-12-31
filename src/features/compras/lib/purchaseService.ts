@@ -227,10 +227,10 @@ export async function registrarCompra(input: PurchaseInput): Promise<{ compraId:
   }
   const providerRnc = foundProv?.rnc?.replace(/\D/g, "") || "";
   if (isFiscal && (!proveedorId || !providerRnc || !/^[0-9]{9,11}$/.test(providerRnc))) {
-    throw new Error("Seleccioná un proveedor con RNC o cédula válido para registrar una compra fiscal.");
+    throw new Error("Selecciona un proveedor con RNC o cédula válido para registrar una compra fiscal.");
   }
   if (isFiscal && !numeroFactura.trim()) {
-    throw new Error("Indicá el NCF o número de comprobante de la compra.");
+    throw new Error("Indica el NCF o número de comprobante de la compra.");
   }
 
   // 1. Fetch products catalog details

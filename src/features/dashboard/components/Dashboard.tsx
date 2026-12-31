@@ -890,7 +890,7 @@ export function Dashboard() {
       return null;
     }
     if (isFiado && amount >= total) {
-      alert("Si el monto cubre o supera el total, por favor seleccioná Efectivo u otro medio de pago.");
+      alert("Si el monto cubre o supera el total, por favor selecciona Efectivo u otro medio de pago.");
       return null;
     }
 
@@ -1035,7 +1035,7 @@ export function Dashboard() {
       return;
     }
 
-    alert("⚠️ No hay ninguna mesa seleccionada.\n\n• Seleccioná una mesa, o\n• Activá 'Para llevar' para cobrar sin mesa");
+    alert("⚠️ No hay ninguna mesa seleccionada.\n\n• Selecciona una mesa, o\n• Activa 'Para llevar' para cobrar sin mesa");
   }
 
   async function imprimirPrecuentaTakeout() {
@@ -1501,7 +1501,7 @@ export function Dashboard() {
             No autenticado
           </div>
           <p className="text-[#6b7280] font-['Inter',sans-serif] text-[14px] m-0">
-            Iniciá sesión para usar el punto de venta.
+            Inicia sesión para usar el punto de venta.
           </p>
         </div>
       </div>
@@ -1562,19 +1562,19 @@ export function Dashboard() {
         ) : menuLoadError ? (
           <div className="flex items-center justify-center py-[40px] px-4">
             <span className="font-['Space_Grotesk',sans-serif] text-[#6b7280] text-[14px] text-center">
-              No se pudo cargar la carta. Intentá nuevamente.
+              No se pudo cargar la carta. Intenta nuevamente.
             </span>
           </div>
         ) : !activeSucursalId ? (
           <div className="flex items-center justify-center py-[40px] px-4">
             <span className="font-['Space_Grotesk',sans-serif] text-[#6b7280] text-[14px] text-center">
-              No tenés sucursal configurada todavía.
+              No tienes sucursal configurada todavía.
             </span>
           </div>
         ) : platos.length === 0 ? (
           <div className="flex items-center justify-center py-[40px] px-4">
             <span className="font-['Space_Grotesk',sans-serif] text-[#6b7280] text-[14px] text-center">
-              No tenés menú agregado todavía.
+              No tienes menú agregado todavía.
             </span>
           </div>
         ) : filteredPlatosForGrid.length === 0 ? (
@@ -1586,7 +1586,7 @@ export function Dashboard() {
             </span>
             {cartSearchNorm ? (
               <span className="font-['Inter',sans-serif] text-[#adaaaa] text-[12px] text-center">
-                La búsqueda del encabezado recorre toda la carta; borrá el texto para volver al filtro por
+                La búsqueda del encabezado recorre toda la carta; borra el texto para volver al filtro por
                 categoría.
               </span>
             ) : null}
@@ -1921,10 +1921,10 @@ export function Dashboard() {
             <div className="flex flex-col items-center justify-center py-[24px] gap-[8px]">
               <span className="font-['Inter',sans-serif] text-[#6b7280] text-[12px] text-center px-2">
                 {!selectedMesa
-                  ? "Seleccioná una mesa y hacé clic en los platos para agregarlos."
+                  ? "Selecciona una mesa y haz clic en los platos para agregarlos."
                   : mesaAccountLoading
                     ? "Cargando cuenta de la mesa…"
-                    : "No hay consumos en esta mesa todavía. Agregá platos y enviá a cocina."}
+                    : "No hay consumos en esta mesa todavía. Agrega platos y envía a cocina."}
               </span>
             </div>
           )}
@@ -2041,7 +2041,7 @@ export function Dashboard() {
               <div className="bg-[rgba(89,238,80,0.06)] border border-[rgba(89,238,80,0.15)] rounded-[8px] px-[10px] py-[8px]">
                 <span className="font-['Inter',sans-serif] text-muted-foreground text-[10px] leading-snug">
                   Carrito sin enviar: <span className="text-[#59ee50] font-semibold">{formatMoney(cartTotal)}</span>
-                  . Tocá <span className="text-foreground font-semibold">Cocina</span> para sumarlo a la cuenta de la mesa antes de cobrar todo junto.
+                  . Toca <span className="text-foreground font-semibold">Cocina</span> para sumarlo a la cuenta de la mesa antes de cobrar todo junto.
                 </span>
               </div>
             )}
@@ -2389,7 +2389,7 @@ export function Dashboard() {
                     <p className="px-1 text-[11px] font-['Inter',sans-serif] text-zinc-500">
                       {orderToCharge && !takeoutCustomer
                         ? `La factura sale a nombre de ${takeoutCustomerName}. Elige un cliente solo si quieres cambiarlo.`
-                        : "Si no seleccionás un cliente, el nombre escrito se imprimirá sin crear un registro nuevo."}
+                        : "Si no seleccionas un cliente, el nombre escrito se imprimirá sin crear un registro nuevo."}
                     </p>
                   </div>
 

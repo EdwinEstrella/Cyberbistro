@@ -63,7 +63,7 @@ export function Register() {
 
       const newUserId = signData?.user?.id;
       if (!newUserId) {
-        throw new Error("Supabase no devolvió la cuenta creada. Intentá registrarte de nuevo.");
+        throw new Error("Supabase no devolvió la cuenta creada. Intenta registrarte de nuevo.");
       }
       setRegisteredAuthUserId(newUserId);
 
@@ -173,7 +173,7 @@ export function Register() {
 
       if (!authUserId) {
         throw new Error(
-          "No se pudo vincular la sesión. Cerrá el modal, iniciá sesión con tu correo y volvé a completar el registro desde Ajustes o contactá soporte."
+          "No se pudo vincular la sesión. Cierra el modal, inicia sesión con tu correo y vuelve a completar el registro desde Ajustes o contacta soporte."
         );
       }
 
@@ -281,7 +281,7 @@ export function Register() {
                 <div className="bg-[rgba(89,238,80,0.1)] border border-[#59ee50] rounded-[8px] p-[12px]">
                   <div className="font-['Inter',sans-serif] text-[#59ee50] text-[12px] text-center">
                     {confirmationRequired
-                      ? "Revisá tu correo y confirmá la cuenta antes de iniciar sesión."
+                      ? "Revisa tu correo y confirma la cuenta antes de iniciar sesión."
                       : "¡Registro exitoso! Redirigiendo al login..."}
                   </div>
                 </div>
@@ -427,7 +427,7 @@ export function Register() {
               {step === 'plan' && (
                 <div className="relative shrink-0 w-full flex flex-col gap-3">
                   <div className="font-['Inter',sans-serif] text-center text-[#adaaaa] text-[11px] mb-1 sm:mb-2 leading-relaxed">
-                    Elegí el plan para tu bistro. Podés cambiarlo en cualquier momento desde el panel de Super Admin.
+                    Elige el plan para tu bistro. Puedes cambiarlo en cualquier momento desde el panel de Super Admin.
                   </div>
 
                   <div className="flex flex-col sm:flex-row gap-3.5 sm:gap-4 w-full items-stretch">

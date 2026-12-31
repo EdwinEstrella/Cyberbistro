@@ -142,7 +142,7 @@ describe("helpers", () => {
   it("appends the action hint to the message", () => {
     const text = formatCertificateHealth(describeCertificateErrorCode("WRONG_PASSWORD"));
     expect(text).toContain("contraseña");
-    expect(text).toContain("Volvé a escribir");
+    expect(text).toContain("Vuelve a escribir");
     expect(formatCertificateHealth({ status: "ok", reason: "OK", message: "Listo.", action: "none" })).toBe("Listo.");
   });
 });

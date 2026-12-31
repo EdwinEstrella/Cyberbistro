@@ -28,7 +28,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 
 /** Returns a user-facing error (Spanish) or null when the selected file looks acceptable. */
 export function validateCertificateFile(file: { name: string; size: number }): string | null {
-  if (!/\.(p12|pfx)$/i.test(file.name)) return "Seleccioná un archivo de certificado .p12.";
+  if (!/\.(p12|pfx)$/i.test(file.name)) return "Selecciona un archivo de certificado .p12.";
   if (file.size <= 0) return "El archivo del certificado está vacío.";
   if (file.size > ECF_CERTIFICATE_MAX_BYTES) return "El archivo del certificado es demasiado grande.";
   return null;

@@ -9,7 +9,7 @@ describe("lookupCompanyByRnc", () => {
 
     expect(res).toEqual({
       success: false,
-      error: "Ingresá un RNC válido.",
+      error: "Ingresa un RNC válido.",
     });
     expect(mockLookup).not.toHaveBeenCalled();
   });

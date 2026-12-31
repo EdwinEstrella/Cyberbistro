@@ -206,11 +206,11 @@ export function PublicDigitalMenu() {
   // Place order
   async function placeOrder() {
     if (!customerName.trim()) {
-      setError("Indicá tu nombre para confirmar el pedido.");
+      setError("Indica tu nombre para confirmar el pedido.");
       return;
     }
     if (cart.length === 0) {
-      setError("Agregá al menos un producto al carrito.");
+      setError("Agrega al menos un producto al carrito.");
       return;
     }
     if (mode.kind === "table") {
@@ -219,7 +219,7 @@ export function PublicDigitalMenu() {
         return;
       }
       if (partySize === null) {
-        setError("Elegí la cantidad de personas para continuar.");
+        setError("Elige la cantidad de personas para continuar.");
         return;
       }
     } else {
@@ -262,7 +262,7 @@ export function PublicDigitalMenu() {
         return;
       }
       if (msg.toLowerCase().includes("código de mesa incorrecto")) {
-        setMesaCodeError("Código incorrecto. Verificá el código en la mesa.");
+        setMesaCodeError("Código incorrecto. Verifica el código en la mesa.");
       } else {
         setError(msg);
       }
@@ -339,7 +339,7 @@ export function PublicDigitalMenu() {
             </p>
             <h1 className={`mt-2 text-xl font-bold text-[#fafafa] ${publicMenuTheme.headingFontClass}`}>Este enlace no está activo.</h1>
             <p className="mt-2 text-xs text-[#adaaaa] leading-relaxed">
-              Verificá el código QR o pedí un enlace actualizado al restaurante.
+              Verifica el código QR o pide un enlace actualizado al restaurante.
             </p>
           </div>
         </div>
@@ -361,11 +361,11 @@ export function PublicDigitalMenu() {
             </div>
             <h1 className={`text-xl font-bold text-[#fafafa] ${publicMenuTheme.headingFontClass}`}>Tu pedido está en camino</h1>
             <p className="mt-2 text-xs text-[#adaaaa] leading-relaxed">
-              Ya tenés un pedido activo en la Mesa {mode.mesa}. Cuando esté listo, el personal te lo
+              Ya tienes un pedido activo en la Mesa {mode.mesa}. Cuando esté listo, el personal te lo
               notificará.
             </p>
             <p className="mt-3 text-[11px] text-[#adaaaa]">
-              Si necesitás agregar algo, solicitá asistencia al camarero.
+              Si necesitas agregar algo, solicita asistencia al camarero.
             </p>
             <button
               type="button"

@@ -85,7 +85,7 @@ export function PublicMenuCartPanel({
 
         <div className="mt-4 space-y-2.5">
           {cart.length === 0 ? (
-            <p className="text-xs text-[#adaaaa]">Agregá productos para enviar tu pedido.</p>
+            <p className="text-xs text-[#adaaaa]">Agrega productos para enviar tu pedido.</p>
           ) : (
             cart.map((line) => {
               const lineKey = line.lineId;
@@ -156,7 +156,7 @@ export function PublicMenuCartPanel({
         {isTableMode && (
           <div className="mt-4 rounded-[16px] bg-[#2b160d]/30 border border-[#5b2a17] p-3 space-y-1.5">
             <p className="text-xs font-semibold text-[#ffb59c]">
-              Mesa {mesaNumero} — Ingresá el código de 4 dígitos
+              Mesa {mesaNumero} — Ingresa el código de 4 dígitos
             </p>
             <input
               type="tel"

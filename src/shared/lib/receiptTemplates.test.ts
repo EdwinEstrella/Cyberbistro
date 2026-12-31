@@ -67,7 +67,7 @@ describe("receiptTemplates fiscal regression", () => {
     expect(html).toContain("Factura");
     expect(html).not.toContain("Estado e-CF");
     expect(html).not.toContain("Verificar comprobante");
-    expect(html).toContain("¡Escaneá para ver nuestro Menú!");
+    expect(html).toContain("¡Escanea para ver nuestro Menú!");
     expect(vi.mocked(QRCode.toDataURL)).toHaveBeenCalledWith("https://cyberbistro.app/menu", { margin: 1, width: 150 });
   });
 
@@ -139,7 +139,7 @@ describe("receiptTemplates fiscal regression", () => {
     expect(html).not.toContain("Tipo e-CF");
     expect(html).not.toContain("<td>Codigo seg.</td>");
     expect(html).not.toContain("Track ID");
-    expect(html).not.toContain("¡Escaneá para ver nuestro Menú!");
+    expect(html).not.toContain("¡Escanea para ver nuestro Menú!");
     expect(html).toContain("Codigo de seguridad: FC1234");
     expect(html).toContain("Verificar comprobante");
 
@@ -208,7 +208,7 @@ describe("receiptTemplates fiscal regression", () => {
       expect(html).not.toContain("Documento pendiente de envio a DGII");
       expect(html).not.toContain("Verificar comprobante");
       expect(html).not.toContain("Codigo de seguridad");
-      expect(html).not.toContain("¡Escaneá para ver nuestro Menú!");
+      expect(html).not.toContain("¡Escanea para ver nuestro Menú!");
       expect(vi.mocked(QRCode.toDataURL)).not.toHaveBeenCalled();
     }
   );

@@ -50,7 +50,7 @@ export function buildTableQrPrintHtml(
           ${businessName ? `<div class="business-name">${escapeHtml(businessName)}</div>` : ""}
           <div class="mesa-title">Mesa ${item.mesa}</div>
           <img class="qr-img" src="${item.dataUrl}" alt="QR Mesa ${item.mesa}" />
-          <div class="qr-note">Escaneá para ver el menú y pedir</div>
+          <div class="qr-note">Escanea para ver el menú y pedir</div>
         </div>
       `
         )
@@ -298,7 +298,7 @@ export function usePublicMenuTableQrs({
   const handlePrintAll = useCallback(() => {
     if (safeTableCount <= 0) return;
     if (generating) {
-      toast.error("Esperá un momento mientras se terminan de generar los QR.");
+      toast.error("Espera un momento mientras se terminan de generar los QR.");
       return;
     }
 

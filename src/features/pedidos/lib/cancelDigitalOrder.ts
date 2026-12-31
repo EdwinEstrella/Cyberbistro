@@ -63,7 +63,7 @@ export async function cancelAcceptedOrder(order: DigitalOrder, items: DigitalOrd
     await noteCancelOnComanda(order, cancelled);
     return {
       ok: false,
-      message: `Solo se canceló una parte (${cancelled.join(", ")}). ${failure ?? "Revisá lo que queda del pedido."}`,
+      message: `Solo se canceló una parte (${cancelled.join(", ")}). ${failure ?? "Revisa lo que queda del pedido."}`,
     };
   }
   return { ok: false, message: failure ?? "Este pedido ya no tiene platos activos." };
@@ -106,7 +106,7 @@ export function getCancelOrderWarning(order: DigitalOrder): string {
   if (order.status === "pending") return "El pedido no se prepara ni se cobra.";
   if (order.order_type === "company") return "También se quita de la cuenta por cobrar de la empresa.";
   if (order.order_type === "in_store") {
-    return `Los platos siguen en la cuenta de la mesa ${order.mesa_numero ?? ""}: quitalos también desde Mesas.`;
+    return `Los platos siguen en la cuenta de la mesa ${order.mesa_numero ?? ""}: quítalos también desde Mesas.`;
   }
   return "Si la cocina ya lo está preparando, avísale.";
 }

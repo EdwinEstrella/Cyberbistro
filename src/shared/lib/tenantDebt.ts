@@ -193,7 +193,7 @@ export function buildDebtMessage(input: {
     case "locked":
       return {
         title: "Servicio deshabilitado",
-        message: `El servicio de ${name} está deshabilitado por pago pendiente (${amount}). Contactá a soporte para reactivarlo.`,
+        message: `El servicio de ${name} está deshabilitado por pago pendiente (${amount}). Contacta a soporte para reactivarlo.`,
       };
   }
 }

@@ -382,7 +382,7 @@ export function Camarera() {
 
   function handleDishTap(plato: Plato) {
     if (!canEditSelectedMesa) {
-      setMessage("Esta mesa pertenece a otra camarera. Podés verla, pero no editarla.");
+      setMessage("Esta mesa pertenece a otra camarera. Puedes verla, pero no editarla.");
       return;
     }
     const action = resolveDishTapAction(plato, groupsForDish(plato.id));
@@ -566,7 +566,7 @@ export function Camarera() {
   async function deleteMesaConsumoGroup(group: MesaConsumoGroup) {
     if (!tenantId || !selectedMesa) return;
     if (isCamareraRole && group.ownerId !== user?.id) {
-      setMessage("Solo podés editar los consumos de tus propias mesas.");
+      setMessage("Solo puedes editar los consumos de tus propias mesas.");
       return;
     }
     showConfirm(`Eliminar ${group.cantidad}× ${group.nombre} de la Mesa ${selectedMesa.numero}?`, async () => {

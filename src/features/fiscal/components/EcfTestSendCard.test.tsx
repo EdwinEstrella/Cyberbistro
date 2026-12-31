@@ -44,7 +44,7 @@ describe("EcfTestSendView", () => {
 
   it("asks for the TesteCF certificate and disables sending without it", () => {
     const { text, buttons } = render({ certificateReady: false });
-    expect(text).toContain("Cargá tu certificado en el ambiente Pruebas (TesteCF) primero.");
+    expect(text).toContain("Carga tu certificado en el ambiente Pruebas (TesteCF) primero.");
     expect(buttons[0].disabled).toBe(true);
   });
 
@@ -81,7 +81,7 @@ describe("EcfTestSendView", () => {
   });
 
   it("shows the non-final notice after the polling cap", () => {
-    const { text } = render({ notice: "La DGII aún no responde. Tocá «Consultar estado» para volver a consultar." });
+    const { text } = render({ notice: "La DGII aún no responde. Toca «Consultar estado» para volver a consultar." });
     expect(text).toContain("La DGII aún no responde.");
   });
 

@@ -238,7 +238,7 @@ export function CartDrawer({
                 <div className="py-12 text-center space-y-2">
                   <p className="text-sm font-semibold text-[#fafafa]">Tu pedido está vacío</p>
                   <p className="text-xs text-[#adaaaa]">
-                    Elegí platos del menú para armar tu pedido.
+                    Elige platos del menú para armar tu pedido.
                   </p>
                 </div>
               ) : (
@@ -443,7 +443,7 @@ export function CartDrawer({
               </button>
               {isTableMode && partySize === null && cart.length > 0 && (
                 <p className="text-[10px] text-amber-400 text-center font-medium">
-                  Elegí la cantidad de personas para continuar
+                  Elige la cantidad de personas para continuar
                 </p>
               )}
 

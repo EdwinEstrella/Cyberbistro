@@ -306,10 +306,10 @@ export function Compras() {
     try {
       const selectedPeriod = periodMode606 === "month" ? period606 : from606.slice(0, 7);
       if (periodMode606 === "range" && (from606.slice(0, 7) !== to606.slice(0, 7) || from606 > to606)) {
-        throw new Error("El Formato 606 se presenta por mes. Elegí fechas dentro del mismo mes.");
+        throw new Error("El Formato 606 se presenta por mes. Elige fechas dentro del mismo mes.");
       }
       const [year, month] = selectedPeriod.split("-");
-      if (!year || !month) throw new Error("Seleccioná un período válido.");
+      if (!year || !month) throw new Error("Selecciona un período válido.");
       const start = periodMode606 === "range" ? from606 : `${year}-${month}-01`;
       const end = periodMode606 === "range"
         ? new Date(`${to606}T00:00:00Z`).getTime() + 24 * 60 * 60 * 1000
@@ -341,7 +341,7 @@ export function Compras() {
       }
 
       if (!/^[0-9]{9,11}$/.test(emitterRnc)) {
-        throw new Error("Falta el RNC de tu negocio. Configurá el RNC o cédula de tu restaurante (el emisor del reporte) en la pantalla de Ajustes antes de exportar.");
+        throw new Error("Falta el RNC de tu negocio. Configura el RNC o cédula de tu restaurante (el emisor del reporte) en la pantalla de Ajustes antes de exportar.");
       }
       const exportData = soloFiscales ? filterRecordsWithNcf(fiscalData) : fiscalData;
       const text = generateFormato606(emitterRnc, `${year}${month}`, exportData, format);
@@ -637,7 +637,7 @@ export function Compras() {
               {proveedores.length === 0 ? (
                 <div className="bg-[#131313] border border-[rgba(72,72,71,0.18)] rounded-[16px] p-12 text-center">
                   <p className="font-['Inter',sans-serif] text-[#6b7280] text-[13px]">
-                    No tenés proveedores registrados en el catálogo.
+                    No tienes proveedores registrados en el catálogo.
                   </p>
                 </div>
               ) : (

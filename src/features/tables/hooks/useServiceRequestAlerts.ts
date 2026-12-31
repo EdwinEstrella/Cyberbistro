@@ -194,7 +194,7 @@ export function useServiceRequestAlerts({
           .select("id");
 
         if (updateError) {
-          setError("No se pudo marcar como atendida. Intentá de nuevo.");
+          setError("No se pudo marcar como atendida. Intenta de nuevo.");
           return;
         }
 
@@ -207,7 +207,7 @@ export function useServiceRequestAlerts({
         }
       } catch (err) {
         console.error("[useServiceRequestAlerts] Attend request failed:", err);
-        setError("No se pudo marcar como atendida. Intentá de nuevo.");
+        setError("No se pudo marcar como atendida. Intenta de nuevo.");
       } finally {
         setAttendingId(null);
       }

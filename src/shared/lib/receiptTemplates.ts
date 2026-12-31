@@ -434,7 +434,7 @@ export async function buildFacturaReceiptHtml(
         <div class="center" style="margin: 12px 0 8px">
           <img src="${qrDataUrl}" style="width: 120px; height: 120px;" />
           <div style="font-size:11px;margin-top:4px;word-wrap:break-word;padding:0 10px;">
-            ¡Escaneá para ver nuestro Menú!
+            ¡Escanea para ver nuestro Menú!
           </div>
         </div>
       `;

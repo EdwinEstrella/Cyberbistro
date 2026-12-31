@@ -230,7 +230,7 @@ export function Tables() {
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between px-3 sm:px-8 py-3 sm:py-6 gap-3 sm:gap-4 shrink-0 border-b border-black/5 dark:border-white/5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
           <h1 className="font-['Space_Grotesk'] font-bold text-foreground text-2xl sm:text-3xl">Plano de Mesas</h1>
-          {mergeMode && <div className="bg-primary/10 border border-primary/20 rounded-full px-3 sm:px-4 py-1 text-primary text-[9px] sm:text-[10px] font-bold uppercase tracking-widest animate-pulse">Seleccioná una mesa al lado para unir</div>}
+          {mergeMode && <div className="bg-primary/10 border border-primary/20 rounded-full px-3 sm:px-4 py-1 text-primary text-[9px] sm:text-[10px] font-bold uppercase tracking-widest animate-pulse">Selecciona una mesa al lado para unir</div>}
         </div>
         <div className="flex flex-wrap gap-2 sm:gap-4 items-center">
           <ServiceAlertsBellContainer onPendingMesasChange={setPendingAlertMesas} />

@@ -69,7 +69,7 @@ export async function executeFormato607Export(
 
   const period = selectedMonth.replace("-", "");
   if (!/^\d{6}$/.test(period)) {
-    throw new Error("Seleccioná un mes válido para exportar.");
+    throw new Error("Selecciona un mes válido para exportar.");
   }
 
   const load = deps.loadData ?? loadFormato607Data;

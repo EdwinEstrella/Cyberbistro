@@ -294,7 +294,7 @@ describe("buildDebtMessage", () => {
     expect(result).toEqual({
       title: "Servicio deshabilitado",
       message:
-        "El servicio de Bistro Central está deshabilitado por pago pendiente (RD$ 5,000.00). Contactá a soporte para reactivarlo.",
+        "El servicio de Bistro Central está deshabilitado por pago pendiente (RD$ 5,000.00). Contacta a soporte para reactivarlo.",
     });
   });
 
@@ -323,7 +323,7 @@ describe("buildDebtMessage", () => {
       expect(result).toEqual({
         title: "Servicio deshabilitado",
         message:
-          "El servicio de tu negocio está deshabilitado por pago pendiente (US$ 50.00). Contactá a soporte para reactivarlo.",
+          "El servicio de tu negocio está deshabilitado por pago pendiente (US$ 50.00). Contacta a soporte para reactivarlo.",
       });
     });
 

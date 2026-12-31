@@ -223,7 +223,7 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
       onUpdateNotAvailable: () => {
         if (manualCheckRef.current) {
           manualCheckRef.current = false;
-          toast.success("Ya tenés la última versión.");
+          toast.success("Ya tienes la última versión.");
         }
         if (phase !== "ready" && phase !== "downloading") {
           setPhaseState("idle", { percent: 0 });

@@ -47,7 +47,7 @@ export type TenantAccessResolution =
   | { status: 'cardinality_error' };
 
 export const BLOCKED_ACCOUNT_MESSAGE =
-  'Tu cuenta está bloqueada. Contactá al administrador del sistema para recuperar el acceso.';
+  'Tu cuenta está bloqueada. Contacta al administrador del sistema para recuperar el acceso.';
 export const UNLINKED_ACCOUNT_MESSAGE =
   'Esta cuenta no está vinculada a ningún negocio. El administrador debe darte acceso desde Soporte.';
 import {

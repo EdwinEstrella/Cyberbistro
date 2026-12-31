@@ -69,31 +69,31 @@ export const RUN_COPY: Record<RunType, RunCopy> = {
   test_set: {
     title: "Set de Pruebas de la DGII (.xlsx)",
     description:
-      "Descargá el Excel del Set de Pruebas desde el portal de la DGII y cargalo aquí. Cloudix arma cada e-CF y RFCE, los firma con tu certificado y los envía a la DGII en el orden correcto.",
+      "Descarga el Excel del Set de Pruebas desde el portal de la DGII y cárgalo aquí. Cloudix arma cada e-CF y RFCE, los firma con tu certificado y los envía a la DGII en el orden correcto.",
     setName: "Set de Pruebas",
     unsupportedEnvironment:
-      "El Set de Pruebas se ejecuta en los ambientes de Pruebas (TesteCF) o Certificación (CerteCF). Cambiá el ambiente en el paso Ambiente y certificado.",
-    sentAll: "Todos los documentos fueron enviados. Consultá el estado hasta que la DGII termine de procesarlos.",
+      "El Set de Pruebas se ejecuta en los ambientes de Pruebas (TesteCF) o Certificación (CerteCF). Cambia el ambiente en el paso Ambiente y certificado.",
+    sentAll: "Todos los documentos fueron enviados. Consulta el estado hasta que la DGII termine de procesarlos.",
     loaded: (count) => `Set de Pruebas cargado: ${count} documentos listos para enviar.`,
   },
   commercial_approval: {
     title: "Set de Aprobaciones Comerciales de la DGII (.xlsx)",
     description:
-      "Descargá el set de datos del Paso 3 en el portal de la DGII y cargalo aquí. Cloudix genera cada aprobación comercial (ACECF), la firma con tu certificado y la envía a la DGII.",
+      "Descarga el set de datos del Paso 3 en el portal de la DGII y cárgalo aquí. Cloudix genera cada aprobación comercial (ACECF), la firma con tu certificado y la envía a la DGII.",
     setName: "Set de Aprobaciones Comerciales",
     unsupportedEnvironment:
-      "Las Aprobaciones Comerciales se envían en los ambientes de Pruebas (TesteCF) o Certificación (CerteCF). Cambiá el ambiente en el paso Ambiente y certificado.",
-    sentAll: "Todas las aprobaciones comerciales fueron enviadas. Revisá el estado de cada una en la tabla.",
+      "Las Aprobaciones Comerciales se envían en los ambientes de Pruebas (TesteCF) o Certificación (CerteCF). Cambia el ambiente en el paso Ambiente y certificado.",
+    sentAll: "Todas las aprobaciones comerciales fueron enviadas. Revisa el estado de cada una en la tabla.",
     loaded: (count) => `Set de Aprobaciones Comerciales cargado: ${count} aprobaciones listas para enviar.`,
   },
   simulation: {
     title: "Simulación e-CF (Paso 4 de la DGII)",
     description:
-      "Cargá el mismo Excel del Set de Pruebas (Paso 2). Cloudix genera la simulación con secuencias nuevas y la fecha de hoy (excepto documentos con impuestos adicionales, que conservan la fecha del Excel para que la DGII acepte sus tasas), la firma con tu certificado y la envía a la DGII. Las facturas de consumo menores a 250 mil se descargan para subirlas al portal.",
+      "Carga el mismo Excel del Set de Pruebas (Paso 2). Cloudix genera la simulación con secuencias nuevas y la fecha de hoy (excepto documentos con impuestos adicionales, que conservan la fecha del Excel para que la DGII acepte sus tasas), la firma con tu certificado y la envía a la DGII. Las facturas de consumo menores a 250 mil se descargan para subirlas al portal.",
     setName: "Set de Pruebas",
     unsupportedEnvironment:
-      "La Simulación e-CF se ejecuta en los ambientes de Pruebas (TesteCF) o Certificación (CerteCF). Cambiá el ambiente en el paso Ambiente y certificado.",
-    sentAll: "Todos los documentos de la simulación fueron enviados. Consultá el estado hasta que la DGII termine de procesarlos.",
+      "La Simulación e-CF se ejecuta en los ambientes de Pruebas (TesteCF) o Certificación (CerteCF). Cambia el ambiente en el paso Ambiente y certificado.",
+    sentAll: "Todos los documentos de la simulación fueron enviados. Consulta el estado hasta que la DGII termine de procesarlos.",
     loaded: (count) => `Simulación generada: ${count} documentos con secuencias nuevas listos para enviar.`,
   },
 };
@@ -104,7 +104,7 @@ export function isRunType(value: unknown): value is RunType {
 
 /** Returns a user-facing error (Spanish) or null when the selected file looks acceptable. */
 export function validateTestSetFile(file: { name: string; size: number }, runType: RunType = "test_set"): string | null {
-  if (!/\.xlsx$/i.test(file.name)) return `Seleccioná el archivo .xlsx del ${RUN_COPY[runType].setName}.`;
+  if (!/\.xlsx$/i.test(file.name)) return `Selecciona el archivo .xlsx del ${RUN_COPY[runType].setName}.`;
   if (file.size <= 0) return "El archivo está vacío.";
   if (file.size > TEST_SET_MAX_BYTES) return "El archivo es demasiado grande (máximo 2 MB).";
   return null;
@@ -149,23 +149,23 @@ export function buildAuthCheckRequest(environment: TestSetEnvironment, tenantId?
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
-  UNAUTHENTICATED: "Tu sesión venció. Iniciá sesión de nuevo e intentá otra vez.",
+  UNAUTHENTICATED: "Tu sesión venció. Inicia sesión de nuevo e intenta otra vez.",
   FORBIDDEN: "Solo un administrador del negocio puede ejecutar el Set de Pruebas.",
   PAYLOAD_TOO_LARGE: "El archivo es demasiado grande (máximo 2 MB).",
   INVALID_TEST_SET: "El archivo no es un Set de Pruebas válido de la DGII.",
-  RNC_MISMATCH: "El RNC del Set de Pruebas no coincide con el RNC de tu negocio. Descargá el archivo de la empresa correcta.",
-  CERTIFICATE_NOT_READY: "No hay un certificado digital validado para este ambiente. Cargalo y validalo en el paso Ambiente y certificado.",
-  NOT_CONFIGURED: "El servicio de certificación no está configurado todavía. Contactá a soporte.",
-  RUN_NOT_FOUND: "No encontramos esa ejecución del Set de Pruebas. Cargá el archivo de nuevo.",
+  RNC_MISMATCH: "El RNC del Set de Pruebas no coincide con el RNC de tu negocio. Descarga el archivo de la empresa correcta.",
+  CERTIFICATE_NOT_READY: "No hay un certificado digital validado para este ambiente. Cárgalo y valídalo en el paso Ambiente y certificado.",
+  NOT_CONFIGURED: "El servicio de certificación no está configurado todavía. Contacta a soporte.",
+  RUN_NOT_FOUND: "No encontramos esa ejecución del Set de Pruebas. Carga el archivo de nuevo.",
   NOT_READY: "Ese documento todavía no está firmado.",
-  DGII_AUTH_REJECTED: "La DGII no aceptó la autenticación con tu certificado. Verificá que sea el certificado registrado en el portal.",
-  DGII_TIMEOUT: "La DGII no respondió a tiempo. Intentá de nuevo en unos minutos.",
-  DGII_UNAVAILABLE: "No se pudo conectar con la DGII. Intentá de nuevo en unos minutos.",
-  DGII_ERROR: "La DGII respondió con un error. Intentá de nuevo en unos minutos.",
-  CONCURRENT_BATCH: "Otro envío del Set de Pruebas está en curso. Esperá a que termine.",
-  SEQUENCE_CONFLICT: "Una de las secuencias e-NCF ya fue usada. Cargá el archivo de nuevo para asignar secuencias nuevas.",
-  INVALID_REQUEST: "La solicitud no es válida. Intentá de nuevo.",
-  INTERNAL: "No se pudo procesar el Set de Pruebas. Intentá de nuevo en unos minutos.",
+  DGII_AUTH_REJECTED: "La DGII no aceptó la autenticación con tu certificado. Verifica que sea el certificado registrado en el portal.",
+  DGII_TIMEOUT: "La DGII no respondió a tiempo. Intenta de nuevo en unos minutos.",
+  DGII_UNAVAILABLE: "No se pudo conectar con la DGII. Intenta de nuevo en unos minutos.",
+  DGII_ERROR: "La DGII respondió con un error. Intenta de nuevo en unos minutos.",
+  CONCURRENT_BATCH: "Otro envío del Set de Pruebas está en curso. Espera a que termine.",
+  SEQUENCE_CONFLICT: "Una de las secuencias e-NCF ya fue usada. Carga el archivo de nuevo para asignar secuencias nuevas.",
+  INVALID_REQUEST: "La solicitud no es válida. Intenta de nuevo.",
+  INTERNAL: "No se pudo procesar el Set de Pruebas. Intenta de nuevo en unos minutos.",
 };
 
 const FALLBACK_MESSAGE = "No se pudo procesar el Set de Pruebas.";
@@ -174,10 +174,10 @@ const FALLBACK_MESSAGE = "No se pudo procesar el Set de Pruebas.";
 const COMMERCIAL_MESSAGES: Record<string, string> = {
   FORBIDDEN: "Solo un administrador del negocio puede ejecutar las Aprobaciones Comerciales.",
   INVALID_TEST_SET: "El archivo no es un Set de Aprobaciones Comerciales válido de la DGII.",
-  RNC_MISMATCH: "El RNC comprador del set no coincide con el RNC de tu negocio. Descargá el archivo de la empresa correcta.",
-  RUN_NOT_FOUND: "No encontramos esa ejecución de Aprobaciones Comerciales. Cargá el archivo de nuevo.",
-  CONCURRENT_BATCH: "Otro envío de Aprobaciones Comerciales está en curso. Esperá a que termine.",
-  INTERNAL: "No se pudo procesar el Set de Aprobaciones Comerciales. Intentá de nuevo en unos minutos.",
+  RNC_MISMATCH: "El RNC comprador del set no coincide con el RNC de tu negocio. Descarga el archivo de la empresa correcta.",
+  RUN_NOT_FOUND: "No encontramos esa ejecución de Aprobaciones Comerciales. Carga el archivo de nuevo.",
+  CONCURRENT_BATCH: "Otro envío de Aprobaciones Comerciales está en curso. Espera a que termine.",
+  INTERNAL: "No se pudo procesar el Set de Aprobaciones Comerciales. Intenta de nuevo en unos minutos.",
 };
 const COMMERCIAL_FALLBACK = "No se pudo procesar el Set de Aprobaciones Comerciales.";
 
@@ -185,9 +185,9 @@ const COMMERCIAL_FALLBACK = "No se pudo procesar el Set de Aprobaciones Comercia
 const SIMULATION_MESSAGES: Record<string, string> = {
   FORBIDDEN: "Solo un administrador del negocio puede ejecutar la Simulación e-CF.",
   INVALID_TEST_SET: "El archivo no es el Set de Pruebas (Paso 2) de la DGII.",
-  RUN_NOT_FOUND: "No encontramos esa Simulación e-CF. Cargá el archivo de nuevo.",
-  CONCURRENT_BATCH: "Otro envío de la Simulación e-CF está en curso. Esperá a que termine.",
-  INTERNAL: "No se pudo procesar la Simulación e-CF. Intentá de nuevo en unos minutos.",
+  RUN_NOT_FOUND: "No encontramos esa Simulación e-CF. Carga el archivo de nuevo.",
+  CONCURRENT_BATCH: "Otro envío de la Simulación e-CF está en curso. Espera a que termine.",
+  INTERNAL: "No se pudo procesar la Simulación e-CF. Intenta de nuevo en unos minutos.",
 };
 const SIMULATION_FALLBACK = "No se pudo procesar la Simulación e-CF.";
 

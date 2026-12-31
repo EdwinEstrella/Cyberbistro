@@ -1165,12 +1165,12 @@ function AppLayoutContent() {
                   }}
                   title={
                      visiblePendingOrdersCount > 0
-                       ? `Tenés ${visiblePendingOrdersCount} pedido(s) pendiente(s)`
+                       ? `Tienes ${visiblePendingOrdersCount} pedido(s) pendiente(s)`
                       : "Notificaciones"
                   }
                   aria-label={
                      visiblePendingOrdersCount > 0
-                       ? `Tenés ${visiblePendingOrdersCount} pedido(s) pendiente(s). Tocá para ver detalles.`
+                       ? `Tienes ${visiblePendingOrdersCount} pedido(s) pendiente(s). Toca para ver detalles.`
                       : "Notificaciones"
                   }
                   className="relative w-[16px] h-[20px] shrink-0 border-none bg-transparent p-0 cursor-pointer"
@@ -1262,7 +1262,7 @@ function AppLayoutContent() {
               <p className="font-['Inter',sans-serif] text-[#adaaaa] text-[13.5px] leading-relaxed">
                 {upsellType === "plan_superior" && (
                   <>
-                    Para acceder a esta funcionalidad necesitás subir a un plan superior al actual. Subí de nivel y desbloqueá herramientas de gestión avanzadas.
+                    Para acceder a esta funcionalidad necesitas subir a un plan superior al actual. Sube de nivel y desbloquea herramientas de gestión avanzadas.
                   </>
                 )}
                 {upsellType === "inventario" && (

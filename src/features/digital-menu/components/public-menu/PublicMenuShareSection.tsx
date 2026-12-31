@@ -61,7 +61,7 @@ export function PublicMenuShareSection({
 
       <a
         href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
-          `¡Hola! Acá te comparto nuestro menú digital:\n${qrUrl}`
+          `¡Hola! Aquí te comparto nuestro menú digital:\n${qrUrl}`
         )}`}
         target="_blank"
         rel="noopener noreferrer"

@@ -131,10 +131,10 @@ describe("usePublicMenuSettings helpers", () => {
       const res = validatePublicMenuSettingsForm(baseForm);
       expect(res.valid).toBe(false);
       expect(res.contactErrors.whatsapp).toBe(
-        "Ingresá un número de WhatsApp válido con código de país (entre 8 y 15 dígitos)."
+        "Ingresa un número de WhatsApp válido con código de país (entre 8 y 15 dígitos)."
       );
       expect(res.firstError).toBe(
-        "Ingresá un número de WhatsApp válido con código de país (entre 8 y 15 dígitos)."
+        "Ingresa un número de WhatsApp válido con código de país (entre 8 y 15 dígitos)."
       );
     });
 

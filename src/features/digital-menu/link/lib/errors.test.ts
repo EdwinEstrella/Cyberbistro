@@ -46,19 +46,19 @@ describe("mapLinkOrderError", () => {
 
   it("maps EMPLOYEE_NOT_AUTHORIZED to expected message", () => {
     expect(mapLinkOrderError("EMPLOYEE_NOT_AUTHORIZED")).toBe(
-      "No encontramos ese nombre o cédula en la lista de la empresa. Verificá o consultá con tu empresa."
+      "No encontramos ese nombre o cédula en la lista de la empresa. Verifica o consulta con tu empresa."
     );
   });
 
   it("maps CREDIT_LIMIT_EXCEEDED to expected message", () => {
     expect(mapLinkOrderError("CREDIT_LIMIT_EXCEEDED")).toBe(
-      "Este pedido supera el crédito disponible de la empresa. Consultá con tu empresa."
+      "Este pedido supera el crédito disponible de la empresa. Consulta con tu empresa."
     );
   });
 
   it("maps CREDIT_LIMIT_REACHED to expected message", () => {
     expect(mapLinkOrderError("CREDIT_LIMIT_REACHED")).toBe(
-      "El menú de tu empresa está pausado temporalmente. Consultá con tu empresa."
+      "El menú de tu empresa está pausado temporalmente. Consulta con tu empresa."
     );
   });
 
@@ -112,7 +112,7 @@ describe("mapLinkOrderError", () => {
 describe("mapMenuUnavailableReason", () => {
   it("maps CREDIT_LIMIT_REACHED to friendly notice", () => {
     expect(mapMenuUnavailableReason("CREDIT_LIMIT_REACHED")).toBe(
-      "El menú de tu empresa está pausado temporalmente. Consultá con tu empresa."
+      "El menú de tu empresa está pausado temporalmente. Consulta con tu empresa."
     );
   });
 

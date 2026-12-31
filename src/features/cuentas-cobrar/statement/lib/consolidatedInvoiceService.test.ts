@@ -39,7 +39,7 @@ describe("consolidatedInvoiceService", () => {
 
     it("maps TOTAL_MISMATCH", () => {
       expect(mapConsolidatedInvoiceError("TOTAL_MISMATCH")).toBe(
-        "No se pudo emitir: el total no coincide con la deuda. Contactá a soporte."
+        "No se pudo emitir: el total no coincide con la deuda. Contacta a soporte."
       );
     });
 
@@ -66,13 +66,13 @@ describe("consolidatedInvoiceService", () => {
 
     it("maps ORDER_ALREADY_INVOICED", () => {
       expect(mapConsolidatedInvoiceError("ORDER_ALREADY_INVOICED")).toBe(
-        "Este pedido ya fue facturado; para corregirlo emití una nota de crédito."
+        "Este pedido ya fue facturado; para corregirlo emite una nota de crédito."
       );
     });
 
     it("maps network errors", () => {
       expect(mapConsolidatedInvoiceError(new TypeError("Failed to fetch"))).toBe(
-        "Sin conexión con la nube. Revisá tu conexión e intentá de nuevo."
+        "Sin conexión con la nube. Revisa tu conexión e intenta de nuevo."
       );
     });
   });

@@ -45,7 +45,7 @@ export async function uploadTenantLogoFile(
   if (!ALLOWED_TYPES.has(file.type)) {
     return {
       ok: false,
-      message: "Formato no permitido. Usá PNG, JPG, WebP o SVG.",
+      message: "Formato no permitido. Usa PNG, JPG, WebP o SVG.",
     };
   }
 

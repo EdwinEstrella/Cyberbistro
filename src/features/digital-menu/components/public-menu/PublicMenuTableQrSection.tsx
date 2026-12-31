@@ -35,7 +35,7 @@ export function PublicMenuTableQrSection({
           Códigos QR por mesa
         </h3>
         <p className="text-xs text-muted-foreground">
-          Configurá la cantidad de mesas en Ajustes para generar los QR.
+          Configura la cantidad de mesas en Ajustes para generar los QR.
         </p>
       </div>
     );

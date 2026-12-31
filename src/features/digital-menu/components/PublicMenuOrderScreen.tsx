@@ -235,7 +235,7 @@ export function PublicMenuOrderScreen({
                 className="flex w-full items-center gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/10 p-3.5 text-xs text-amber-300 shadow-md"
               >
                 <AlertTriangle className="size-5 shrink-0 text-amber-400" />
-                <span>El QR de esta mesa no es válido; podés pedir para llevar.</span>
+                <span>El QR de esta mesa no es válido; puedes pedir para llevar.</span>
               </div>
             </div>
           )}

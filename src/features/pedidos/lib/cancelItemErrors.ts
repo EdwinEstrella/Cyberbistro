@@ -16,7 +16,7 @@ export function mapCancelItemError(error: unknown): string {
         String(error);
 
   if (message.includes('ORDER_ALREADY_INVOICED')) {
-    return 'Este pedido ya fue facturado; para corregirlo emití una nota de crédito.';
+    return 'Este pedido ya fue facturado; para corregirlo emite una nota de crédito.';
   }
   if (message.includes('PAYMENT_EXCEEDS_TOTAL')) {
     return 'La cuenta ya tiene pagos mayores al nuevo total';
@@ -28,7 +28,7 @@ export function mapCancelItemError(error: unknown): string {
     return 'El pedido no se puede editar en su estado actual.';
   }
   if (message.includes('UNAUTHORIZED')) {
-    return 'No tenés permisos para modificar este pedido.';
+    return 'No tienes permisos para modificar este pedido.';
   }
   if (message.includes('ITEM_NOT_FOUND')) {
     return 'El ítem no fue encontrado.';
@@ -42,7 +42,7 @@ export function mapCancelItemError(error: unknown): string {
     message.toLowerCase().includes('offline') ||
     message.toLowerCase().includes('timeout')
   ) {
-    return 'Error de conexión al cancelar el ítem. Verificá tu internet.';
+    return 'Error de conexión al cancelar el ítem. Verifica tu internet.';
   }
 
   return message;

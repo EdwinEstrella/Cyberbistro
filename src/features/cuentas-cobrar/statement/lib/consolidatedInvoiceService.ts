@@ -41,15 +41,15 @@ export interface IssueConsolidatedInvoiceResult {
 
 const ERROR_MESSAGES: ReadonlyArray<readonly [string, string]> = [
   ["ITBIS_NOT_INCLUDED_UNSUPPORTED", "La factura consolidada requiere que los precios incluyan ITBIS (Ajustes → Facturación → ITBIS incluido en precio). Así el total de la factura coincide con lo que debe la empresa."],
-  ["TOTAL_MISMATCH", "No se pudo emitir: el total no coincide con la deuda. Contactá a soporte."],
+  ["TOTAL_MISMATCH", "No se pudo emitir: el total no coincide con la deuda. Contacta a soporte."],
   ["PLAN_REQUIRED", "La facturación consolidada (e-CF) está disponible únicamente en el plan Corporativo."],
   ["BUYER_RNC_INVALID", "El RNC/Cédula del cliente no es válido. Debe tener 9 u 11 dígitos numéricos y un nombre registrado."],
   ["NOTHING_TO_INVOICE", "No hay pedidos pendientes de facturar para este cliente en el rango de fechas seleccionado."],
-  ["ORDER_ALREADY_INVOICED", "Este pedido ya fue facturado; para corregirlo emití una nota de crédito."],
+  ["ORDER_ALREADY_INVOICED", "Este pedido ya fue facturado; para corregirlo emite una nota de crédito."],
   ["CUSTOMER_NOT_FOUND", "El cliente no fue encontrado."],
-  ["UNAUTHORIZED", "No tenés permisos para emitir facturas consolidadas."],
-  ["insufficient_privilege", "No tenés permisos para realizar esta operación."],
-  ["ECF_RANGE_NOT_CONFIGURED", "No hay un rango de secuencias E31 configurado. Contactá a soporte."],
+  ["UNAUTHORIZED", "No tienes permisos para emitir facturas consolidadas."],
+  ["insufficient_privilege", "No tienes permisos para realizar esta operación."],
+  ["ECF_RANGE_NOT_CONFIGURED", "No hay un rango de secuencias E31 configurado. Contacta a soporte."],
   ["ECF_RANGE_EXHAUSTED", "Se agotó el rango de secuencias E31 autorizado por la DGII."],
   ["NCF fiscal no esta activo", "El NCF fiscal no está activo para este negocio."],
 ];
@@ -70,9 +70,9 @@ export function mapConsolidatedInvoiceError(error: unknown): string {
     if (text.includes(needle)) return msg;
   }
   if (/failed to fetch|networkerror|network request failed|offline|timeout|abort/i.test(text)) {
-    return "Sin conexión con la nube. Revisá tu conexión e intentá de nuevo.";
+    return "Sin conexión con la nube. Revisa tu conexión e intenta de nuevo.";
   }
-  return text || "No se pudo emitir la factura consolidada. Intentá de nuevo.";
+  return text || "No se pudo emitir la factura consolidada. Intenta de nuevo.";
 }
 
 export function formatRdCurrency(amount: number): string {

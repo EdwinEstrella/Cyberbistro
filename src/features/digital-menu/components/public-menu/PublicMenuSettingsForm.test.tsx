@@ -42,7 +42,7 @@ describe("PublicMenuSettingsForm", () => {
     onSubmit: vi.fn(),
   };
 
-  it("renders all general fields and 9 contact fields with exact labels and placeholders", () => {
+  it("renders all general fields and 8 contact fields with exact labels and placeholders", () => {
     const html = renderToStaticMarkup(<PublicMenuSettingsForm {...baseProps} />);
 
     // General fields
@@ -56,7 +56,7 @@ describe("PublicMenuSettingsForm", () => {
     // Section title
     expect(html).toContain("Información para tus clientes");
 
-    // All 9 contact fields
+    // All 8 contact fields
     expect(html).toContain("Nombre del WiFi");
     expect(html).toContain("Ej. CyberBistro_Clientes");
 
@@ -77,19 +77,21 @@ describe("PublicMenuSettingsForm", () => {
     expect(html).toContain("Enlace de Google Maps (cómo llegar)");
     expect(html).toContain("https://maps.google.com/?q=...");
 
-    expect(html).toContain("Correo para recibir sugerencias");
-    expect(html).toContain("sugerencias@mirestaurante.com");
-    expect(html).toContain(
-      "Si lo dejas vacío, las sugerencias se guardan en el sistema pero no se envían por correo."
-    );
   });
 
-  it("includes autoComplete='off' on wifi password and suggestion email inputs", () => {
+  it("keeps the paused suggestions email hidden", () => {
+    const html = renderToStaticMarkup(<PublicMenuSettingsForm {...baseProps} />);
+
+    expect(html).not.toContain("Correo para recibir sugerencias");
+    expect(html).not.toContain("sugerencias@cyberbistro.com");
+  });
+
+  it("includes autoComplete='off' on the wifi password input", () => {
     const html = renderToStaticMarkup(<PublicMenuSettingsForm {...baseProps} />);
 
     // Look for autocomplete="off" on the rendered markup
     const autocompleteMatches = html.match(/autocomplete="off"/gi);
-    expect(autocompleteMatches?.length).toBeGreaterThanOrEqual(2);
+    expect(autocompleteMatches?.length).toBeGreaterThanOrEqual(1);
   });
 
   it("renders inline error messages for contact fields", () => {
@@ -104,7 +106,6 @@ describe("PublicMenuSettingsForm", () => {
         tiktok: "Usuario o enlace de TikTok inválido.",
         google_review_url: "El enlace de Google Reviews debe comenzar con https://",
         maps_url: "El enlace de Google Maps debe comenzar con https://",
-        suggestion_email: "Correo electrónico inválido.",
       },
     };
 
@@ -118,7 +119,6 @@ describe("PublicMenuSettingsForm", () => {
     expect(html).toContain("Usuario o enlace de TikTok inválido.");
     expect(html).toContain("El enlace de Google Reviews debe comenzar con https://");
     expect(html).toContain("El enlace de Google Maps debe comenzar con https://");
-    expect(html).toContain("Correo electrónico inválido.");
   });
 
   it("reflects saving state in the submit button", () => {

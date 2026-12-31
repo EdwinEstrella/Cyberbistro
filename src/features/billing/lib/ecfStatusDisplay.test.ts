@@ -165,6 +165,6 @@ describe("isEcfDocumentDelayed", () => {
   });
 
   it("exposes the expected Spanish hint text", () => {
-    expect(ECF_DELAY_HINT_TEXT).toBe("Demorada: si sigue así avisá a soporte");
+    expect(ECF_DELAY_HINT_TEXT).toBe("Demorada: si sigue así avisa a soporte");
   });
 });

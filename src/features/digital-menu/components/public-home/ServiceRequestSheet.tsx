@@ -116,7 +116,7 @@ export function ServiceRequestSheet({
                 }`}
               />
               <p className="text-[11px] text-[#adaaaa]">
-                Ingresá el código de 4 dígitos que está en tu mesa
+                Ingresa el código de 4 dígitos que está en tu mesa
               </p>
               {codeError && (
                 <p

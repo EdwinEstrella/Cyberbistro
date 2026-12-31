@@ -62,10 +62,10 @@ export function parseServiceRequestResult(data: unknown): ServiceRequestResult |
 }
 
 export const INCORRECT_TABLE_CODE_MESSAGE =
-  "Código incorrecto. Verificá el código en la mesa.";
+  "Código incorrecto. Verifica el código en la mesa.";
 
 export const GENERIC_SERVICE_REQUEST_ERROR_MESSAGE =
-  "No se pudo enviar la solicitud. Por favor, intentá nuevamente.";
+  "No se pudo enviar la solicitud. Por favor, intenta nuevamente.";
 
 export interface ServiceRequestMappedError {
   field: "code" | "general";

@@ -11,7 +11,7 @@ export interface LockedTabPanelProps {
 export function LockedTabPanel({
   title = "Función Exclusiva",
   subtitle = "Plan Superior Requerido",
-  description = "Para acceder a esta opción se necesita un plan mayor al actual. Mejorá tu cuenta para habilitar todas las herramientas de gestión avanzada.",
+  description = "Para acceder a esta opción se necesita un plan mayor al actual. Mejora tu cuenta para habilitar todas las herramientas de gestión avanzada.",
   ctaLabel = "Subir de Plan por WhatsApp",
 }: LockedTabPanelProps) {
   return (

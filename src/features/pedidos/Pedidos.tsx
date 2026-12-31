@@ -333,7 +333,7 @@ export function Pedidos() {
     return <div className="p-8 text-muted-foreground">Cargando pedidos...</div>;
 
   if (!activeSucursalId)
-    return <div className="p-8 text-muted-foreground">Seleccioná una sucursal para ver los pedidos.</div>;
+    return <div className="p-8 text-muted-foreground">Selecciona una sucursal para ver los pedidos.</div>;
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-background p-4 sm:p-8">

@@ -179,7 +179,7 @@ export function validateEcfExpiry(
 
   if (requiresExpiry && !rawVence) {
     return {
-      error: `${type}: indicá la fecha de vencimiento de la secuencia (la DGII la exige).`,
+      error: `${type}: indica la fecha de vencimiento de la secuencia (la DGII la exige).`,
       warning: null,
     };
   }
@@ -192,8 +192,8 @@ export function validateEcfExpiry(
   if (!parsed) {
     return {
       error: requiresExpiry
-        ? `${type}: indicá la fecha de vencimiento de la secuencia (la DGII la exige).`
-        : `${type}: la fecha de vencimiento no es válida. Usá el formato dd-MM-yyyy.`,
+        ? `${type}: indica la fecha de vencimiento de la secuencia (la DGII la exige).`
+        : `${type}: la fecha de vencimiento no es válida. Usa el formato dd-MM-yyyy.`,
       warning: null,
     };
   }
@@ -204,7 +204,7 @@ export function validateEcfExpiry(
 
   if (diffDays < 0) {
     return {
-      error: `${type}: la secuencia venció el ${rawVence}. Solicitá un nuevo rango a la DGII.`,
+      error: `${type}: la secuencia venció el ${rawVence}. Solicita un nuevo rango a la DGII.`,
       warning: null,
     };
   }
@@ -213,7 +213,7 @@ export function validateEcfExpiry(
     const daysText = diffDays === 0 ? "hoy" : `en ${diffDays} ${diffDays === 1 ? "día" : "días"}`;
     return {
       error: null,
-      warning: `${type}: la secuencia vence el ${rawVence} (${daysText}). Solicitá un nuevo rango pronto.`,
+      warning: `${type}: la secuencia vence el ${rawVence} (${daysText}). Solicita un nuevo rango pronto.`,
     };
   }
 
@@ -242,9 +242,9 @@ export function validateRangeBounds(type: string, range: EcfRange): EcfRangeVali
   } else if (!Number.isInteger(range.used) || range.used < 0 || next > range.end + 1) {
     errors.push(`${type}: el siguiente número queda fuera del rango autorizado.`);
   } else if (next > range.end) {
-    errors.push(`${type}: el rango está agotado. Solicitá un nuevo rango a la DGII.`);
+    errors.push(`${type}: el rango está agotado. Solicita un nuevo rango a la DGII.`);
   } else if (remaining < total * ECF_LOW_REMAINING_RATIO) {
-    warnings.push(`${type}: quedan ${remaining} comprobantes (menos del 10% del rango). Solicitá un nuevo rango pronto.`);
+    warnings.push(`${type}: quedan ${remaining} comprobantes (menos del 10% del rango). Solicita un nuevo rango pronto.`);
   }
 
   return { valid: errors.length === 0, errors, warnings, next, remaining };

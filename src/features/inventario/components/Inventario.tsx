@@ -372,7 +372,7 @@ export function Inventario() {
     }
     const cantNum = Number(cantidad_usada);
     if (!cantNum || cantNum <= 0) {
-      setMessage("Ingresá un volumen válido en ml o gramos");
+      setMessage("Ingresa un volumen válido en ml o gramos");
       return;
     }
 
@@ -472,7 +472,7 @@ export function Inventario() {
             Inventario <Layers className="size-[20px] text-[#ff906d]" />
           </span>
           <span className="font-['Inter',sans-serif] text-[#6b7280] text-[12px]">
-            Comprá, controlá existencias y definí qué se descuenta en cada venta.
+            Compra, controla existencias y define qué se descuenta en cada venta.
           </span>
         </div>
         <button
@@ -568,7 +568,7 @@ export function Inventario() {
                    className="text-left rounded-[14px] border border-[rgba(255,144,109,0.24)] bg-[rgba(255,144,109,0.06)] p-4 cursor-pointer transition-colors hover:bg-[rgba(255,144,109,0.1)]"
                  >
                    <span className="block font-['Space_Grotesk',sans-serif] font-bold text-[#ff906d] text-[13px]">Configurar una venta</span>
-                   <span className="mt-1 block font-['Inter',sans-serif] text-[#adaaaa] text-[11px]">Decí qué se descuenta al vender un plato, trago o shot.</span>
+                   <span className="mt-1 block font-['Inter',sans-serif] text-[#adaaaa] text-[11px]">Di qué se descuenta al vender un plato, trago o shot.</span>
                  </button>
                  <button
                    type="button"
@@ -583,13 +583,13 @@ export function Inventario() {
                      {insumosBajoMinimo.length > 0 ? `${insumosBajoMinimo.length} producto${insumosBajoMinimo.length === 1 ? '' : 's'} por reponer` : 'Todo bajo control'}
                    </span>
                    <span className="mt-1 block font-['Inter',sans-serif] text-[#adaaaa] text-[11px]">
-                     {insumosBajoMinimo.length > 0 ? 'Revisá existencias y registrá la compra cuando llegue.' : 'No tenés alertas de inventario por ahora.'}
+                     {insumosBajoMinimo.length > 0 ? 'Revisa existencias y registra la compra cuando llegue.' : 'No tienes alertas de inventario por ahora.'}
                    </span>
                  </button>
                </div>
                <div className="flex justify-between items-center">
                  <span className="font-['Space_Grotesk',sans-serif] font-bold text-white text-[15px] uppercase tracking-[0.5px]">
-                   Lo que tenés en existencia ({insumos.length})
+                   Lo que tienes en existencia ({insumos.length})
                 </span>
                 <button
                   type="button"
@@ -603,7 +603,7 @@ export function Inventario() {
               {insumos.length === 0 ? (
                 <div className="bg-[#131313] border border-[rgba(72,72,71,0.18)] rounded-[16px] p-12 text-center">
                   <p className="font-['Inter',sans-serif] text-[#6b7280] text-[13px]">
-                    Todavía no agregaste productos. Empezá con lo que comprás: aceite, carne, refrescos, botellas o cervezas.
+                    Todavía no agregaste productos. Empieza con lo que compras: aceite, carne, refrescos, botellas o cervezas.
                   </p>
                 </div>
               ) : (
@@ -691,10 +691,10 @@ export function Inventario() {
               <aside className="bg-[#131313] border border-[rgba(72,72,71,0.18)] rounded-[20px] p-4 flex flex-col gap-4">
                 <div className="flex flex-col gap-1">
                   <span className="font-['Space_Grotesk',sans-serif] font-bold text-white text-[15px] uppercase">
-                    Elegí lo que vendés
+                    Elige lo que vendes
                   </span>
                   <span className="font-['Inter',sans-serif] text-[#6b7280] text-[11px]">
-                    Elegí un plato, trago o shot y definí qué debe bajar del inventario cuando se vende.
+                    Elige un plato, trago o shot y define qué debe bajar del inventario cuando se vende.
                   </span>
                 </div>
 
@@ -932,7 +932,7 @@ export function Inventario() {
 
                 {movimientos.length === 0 ? (
                   <div className="bg-[#131313] border border-[rgba(72,72,71,0.18)] rounded-[20px] p-12 text-center text-[#6b7280] font-['Inter',sans-serif] text-[13px]">
-                    Todavía no hay registros. Usá esta pantalla solo para corregir existencias o anotar pérdidas.
+                    Todavía no hay registros. Usa esta pantalla solo para corregir existencias o anotar pérdidas.
                   </div>
                 ) : (
                   <div className="overflow-x-auto rounded-[16px] border border-[rgba(72,72,71,0.18)]">
@@ -990,7 +990,7 @@ export function Inventario() {
                     Registrar ajuste o pérdida
                   </span>
                   <span className="font-['Inter',sans-serif] text-[#6b7280] text-[11px]">
-                    Usalo si se perdió, venció o si el conteo físico no coincide. Las compras se registran en el módulo Compras.
+                    Úsalo si se perdió, venció o si el conteo físico no coincide. Las compras se registran en el módulo Compras.
                   </span>
                 </div>
 
@@ -1113,7 +1113,7 @@ export function Inventario() {
                     Registrar uso en cocina
                   </span>
                   <span className="font-['Inter',sans-serif] text-[#6b7280] text-[11px]">
-                    Usalo para aceite, freidora u otro insumo que se consume durante la jornada y no por cada venta.
+                    Úsalo para aceite, freidora u otro insumo que se consume durante la jornada y no por cada venta.
                   </span>
                 </div>
 

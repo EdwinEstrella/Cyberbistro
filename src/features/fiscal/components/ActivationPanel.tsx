@@ -487,7 +487,7 @@ export function ActivationPanel({ onNavigateToGeneral }: { onNavigateToGeneral: 
           </div>
           <div>
             <h1 className="font-['Space_Grotesk',sans-serif] text-2xl font-bold text-foreground sm:text-3xl">Activación e-CF</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Configurá el ambiente DGII y prepará tu negocio para emitir comprobantes electrónicos.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Configura el ambiente DGII y prepara tu negocio para emitir comprobantes electrónicos.</p>
           </div>
         </header>
 
@@ -571,7 +571,7 @@ export function ActivationPanel({ onNavigateToGeneral }: { onNavigateToGeneral: 
                 <>
                   <span className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Paso {WIZARD_STEP.certification}</span>
                   <h2 className="mt-2 font-['Space_Grotesk',sans-serif] text-2xl font-bold text-foreground">Certificación DGII</h2>
-                  <p className="mt-2 text-sm text-muted-foreground">Completá los hitos requeridos antes de solicitar la habilitación para producción.</p>
+                  <p className="mt-2 text-sm text-muted-foreground">Completa los hitos requeridos antes de solicitar la habilitación para producción.</p>
                 </>
               )}
 
@@ -653,11 +653,11 @@ export function ActivationPanel({ onNavigateToGeneral }: { onNavigateToGeneral: 
                   ) : (
                     <ol className="mt-3 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">
                       {certificationStep === 2 ? (
-                        <li>Descargá el Set de Pruebas ECF y RFCE desde el portal y preparalo para cargarlo.</li>
+                        <li>Descarga el Set de Pruebas ECF y RFCE desde el portal y prepáralo para cargarlo.</li>
                       ) : certificationStep === 3 ? (
-                        <li>Descargá el set de datos de Aprobación Comercial (Paso {displayStepNumber(3)}) desde el portal de certificación y cargalo para enviarlo.</li>
+                        <li>Descarga el set de datos de Aprobación Comercial (Paso {displayStepNumber(3)}) desde el portal de certificación y cárgalo para enviarlo.</li>
                       ) : (
-                        <li>Completá y documentá el hito con la DGII antes de avanzar al siguiente paso.</li>
+                        <li>Completa y documenta el hito con la DGII antes de avanzar al siguiente paso.</li>
                       )}
                     </ol>
                   )}
@@ -677,7 +677,7 @@ export function ActivationPanel({ onNavigateToGeneral }: { onNavigateToGeneral: 
                       environment={environment}
                       documentType="postulacion"
                       title="Firmar postulación XML"
-                      helperText="Descargá el XML de postulación desde el portal de la DGII, firmalo aquí con tu certificado y subí el archivo firmado al portal."
+                      helperText="Descarga el XML de postulación desde el portal de la DGII, fírmalo aquí con tu certificado y sube el archivo firmado al portal."
                     />
                   </div>
                 )}
@@ -714,7 +714,7 @@ export function ActivationPanel({ onNavigateToGeneral }: { onNavigateToGeneral: 
                       rows={certificationStep <= 9 ? documentRows(receivedEvidence.docs) : approvalRows(receivedEvidence.approvals)}
                       loading={receivedLoading}
                       error={receivedEvidence.error}
-                      emptyText={certificationStep <= 9 ? "Aún no llegó ningún e-CF. Presioná \"Inicio envío de pruebas\" en el portal DGII para que envíen los comprobantes." : "Aún no llegó ninguna aprobación comercial. Presioná el inicio de la prueba de aprobación comercial en el portal DGII."}
+                      emptyText={certificationStep <= 9 ? "Aún no llegó ningún e-CF. Presiona \"Inicio envío de pruebas\" en el portal DGII para que envíen los comprobantes." : "Aún no llegó ninguna aprobación comercial. Presiona el inicio de la prueba de aprobación comercial en el portal DGII."}
                       onRefresh={() => void refreshReceivedEvidence()}
                     />
 
@@ -751,7 +751,7 @@ export function ActivationPanel({ onNavigateToGeneral }: { onNavigateToGeneral: 
                       environment={environment}
                       documentType="declaracion_jurada"
                       title="Firmar declaración jurada XML"
-                      helperText="Descargá la declaración jurada desde el portal de la DGII, firmala aquí con tu certificado digital y subí el archivo firmado al portal. Este paso no envía nada automáticamente."
+                      helperText="Descarga la declaración jurada desde el portal de la DGII, fírmala aquí con tu certificado digital y sube el archivo firmado al portal. Este paso no envía nada automáticamente."
                     />
 
                     <button type="button" onClick={openCertificationPortal} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-800 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-slate-900 dark:bg-slate-800 dark:hover:bg-slate-700">
@@ -779,7 +779,7 @@ export function ActivationPanel({ onNavigateToGeneral }: { onNavigateToGeneral: 
             <div>
               <span className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Paso {WIZARD_STEP.environment}</span>
               <h2 className="mt-2 font-['Space_Grotesk',sans-serif] text-2xl font-bold text-foreground">Ambiente de la DGII</h2>
-              <p className="mt-2 text-sm text-muted-foreground">Elegí dónde vas a operar antes de cargar y validar el certificado digital.</p>
+              <p className="mt-2 text-sm text-muted-foreground">Elige dónde vas a operar antes de cargar y validar el certificado digital.</p>
 
               <div className="mt-6 grid gap-3 md:grid-cols-3">
                 {environments.map((item) => {
@@ -893,7 +893,7 @@ export function ActivationPanel({ onNavigateToGeneral }: { onNavigateToGeneral: 
                   );
                 })}
               </div>
-              {enabledTypes.length === 0 && <p className="mt-4 text-sm text-muted-foreground">Seleccioná al menos un tipo de comprobante e-CF.</p>}
+              {enabledTypes.length === 0 && <p className="mt-4 text-sm text-muted-foreground">Selecciona al menos un tipo de comprobante e-CF.</p>}
             </div>
           )}
           {step === WIZARD_STEP.activation && (
@@ -902,7 +902,7 @@ export function ActivationPanel({ onNavigateToGeneral }: { onNavigateToGeneral: 
               <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
                   <h2 className="font-['Space_Grotesk',sans-serif] text-2xl font-bold text-foreground">Activación</h2>
-                  <p className="mt-2 text-sm text-muted-foreground">Revisá el estado de tu configuración antes de habilitar la emisión electrónica.</p>
+                  <p className="mt-2 text-sm text-muted-foreground">Revisa el estado de tu configuración antes de habilitar la emisión electrónica.</p>
                 </div>
                 <button type="button" onClick={() => void verifyConfiguration()} className="rounded-xl border border-border px-4 py-2.5 text-xs font-bold text-foreground transition-colors hover:bg-muted">
                   Verificar configuración
@@ -910,7 +910,7 @@ export function ActivationPanel({ onNavigateToGeneral }: { onNavigateToGeneral: 
               </div>
 
               <div className="mt-6 grid gap-3 md:grid-cols-3">
-                <ActivationStatus label="Empresa" detail={companyReady ? `${company.name} · ${company.rnc}` : (issuerValidation.message || "Completá los datos fiscales del emisor")} ready={companyReady} />
+                <ActivationStatus label="Empresa" detail={companyReady ? `${company.name} · ${company.rnc}` : (issuerValidation.message || "Completa los datos fiscales del emisor")} ready={companyReady} />
                 <ActivationStatus label="Certificado digital" detail={certificateReady ? "Validado y listo para firmar" : "Pendiente de cargar"} ready={certificateReady} />
                 <ActivationStatus label="Secuencias e-CF" detail={enabledTypes.length > 0 ? `${enabledTypes.length} tipo(s) configurado(s)` : "Pendiente de configurar"} ready={enabledTypes.length > 0} />
               </div>

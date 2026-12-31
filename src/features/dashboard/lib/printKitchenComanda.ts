@@ -100,7 +100,7 @@ export async function printKitchenComanda(tid: string, comanda: Record<string, u
 
 ${printError}
 
-Revisá que esté encendida, conectada por cable y sin trabajos pausados.`
+Revisa que esté encendida, conectada por cable y sin trabajos pausados.`
       );
     }
   }

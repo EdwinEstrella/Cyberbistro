@@ -71,6 +71,8 @@ interface ContactFieldConfig {
   maxLength?: number;
   autoComplete?: string;
   helperText?: string;
+  /** Paused feature: the stored value is kept, but the field is not shown. */
+  hidden?: boolean;
 }
 
 const contactFieldConfigs: ContactFieldConfig[] = [
@@ -145,6 +147,8 @@ const contactFieldConfigs: ContactFieldConfig[] = [
     valueKey: "suggestionEmail",
     changeKey: "onSuggestionEmailChange",
     errorKey: "suggestion_email",
+    // Paused: customers have no suggestions form in the menu yet.
+    hidden: true,
     label: "Correo para recibir sugerencias",
     placeholder: "sugerencias@mirestaurante.com",
     maxLength: 254,
@@ -282,7 +286,7 @@ export function PublicMenuSettingsForm(props: PublicMenuSettingsFormProps) {
             </p>
           </div>
 
-          {contactFieldConfigs.map((cfg) => {
+          {contactFieldConfigs.filter((cfg) => !cfg.hidden).map((cfg) => {
             const val = props[cfg.valueKey];
             const onChange = props[cfg.changeKey];
             const err = contactErrors[cfg.errorKey];

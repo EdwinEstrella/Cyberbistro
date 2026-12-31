@@ -180,7 +180,7 @@ export function Clientes() {
         document_id: business.rnc,
         name: business.tradeName || business.legalName,
       }));
-      setRncLookupMessage(`Encontramos: ${business.legalName}${business.status ? ` (${business.status})` : ""}. Revisá y creá el cliente.`);
+      setRncLookupMessage(`Encontramos: ${business.legalName}${business.status ? ` (${business.status})` : ""}. Revisa y crea el cliente.`);
     } finally {
       setRncLookupLoading(false);
     }

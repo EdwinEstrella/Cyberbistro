@@ -74,19 +74,19 @@ describe("normalizePublicContact", () => {
     it("rejects phone numbers with fewer than 8 digits or more than 15 digits", () => {
       const shortRes = normalizePublicContact({ whatsapp: "1234567" });
       expect(shortRes.errors.whatsapp).toBe(
-        "Ingresá un número de WhatsApp válido con código de país (entre 8 y 15 dígitos)."
+        "Ingresa un número de WhatsApp válido con código de país (entre 8 y 15 dígitos)."
       );
 
       const longRes = normalizePublicContact({ whatsapp: "1234567890123456" });
       expect(longRes.errors.whatsapp).toBe(
-        "Ingresá un número de WhatsApp válido con código de país (entre 8 y 15 dígitos)."
+        "Ingresa un número de WhatsApp válido con código de país (entre 8 y 15 dígitos)."
       );
     });
 
     it("rejects letters and special characters in whatsapp", () => {
       const result = normalizePublicContact({ whatsapp: "1809555abcd" });
       expect(result.errors.whatsapp).toBe(
-        "Ingresá un número de WhatsApp válido con código de país (entre 8 y 15 dígitos)."
+        "Ingresa un número de WhatsApp válido con código de país (entre 8 y 15 dígitos)."
       );
     });
   });
@@ -107,11 +107,11 @@ describe("normalizePublicContact", () => {
       const badHandles = ["cyber bistro", "bad/handle", "cyber@bistro", "http://instagram.com/foo"];
       for (const bad of badHandles) {
         const res = normalizePublicContact({ instagram: bad });
-        expect(res.errors.instagram).toBe("Ingresá un usuario o enlace válido de Instagram.");
+        expect(res.errors.instagram).toBe("Ingresa un usuario o enlace válido de Instagram.");
       }
 
       const wrongDomain = normalizePublicContact({ instagram: "https://notinstagram.com/user" });
-      expect(wrongDomain.errors.instagram).toBe("Ingresá un usuario o enlace válido de Instagram.");
+      expect(wrongDomain.errors.instagram).toBe("Ingresa un usuario o enlace válido de Instagram.");
     });
 
     it("stores facebook handle stripped of @ or valid https URL", () => {
@@ -129,7 +129,7 @@ describe("normalizePublicContact", () => {
       const badInputs = ["fb user with space", "http://facebook.com/user", "https://other.com/fb"];
       for (const bad of badInputs) {
         const res = normalizePublicContact({ facebook: bad });
-        expect(res.errors.facebook).toBe("Ingresá un usuario o enlace válido de Facebook.");
+        expect(res.errors.facebook).toBe("Ingresa un usuario o enlace válido de Facebook.");
       }
     });
 
@@ -145,7 +145,7 @@ describe("normalizePublicContact", () => {
       const badInputs = ["tiktok with space", "http://tiktok.com/@user", "https://fake-tiktok.com/@user"];
       for (const bad of badInputs) {
         const res = normalizePublicContact({ tiktok: bad });
-        expect(res.errors.tiktok).toBe("Ingresá un usuario o enlace válido de TikTok.");
+        expect(res.errors.tiktok).toBe("Ingresa un usuario o enlace válido de TikTok.");
       }
     });
   });
@@ -173,12 +173,12 @@ describe("normalizePublicContact", () => {
       for (const badUrl of xssCases) {
         const reviewRes = normalizePublicContact({ google_review_url: badUrl });
         expect(reviewRes.errors.google_review_url).toBe(
-          "Ingresá un enlace válido que comience con https:// para la reseña de Google."
+          "Ingresa un enlace válido que comience con https:// para la reseña de Google."
         );
 
         const mapsRes = normalizePublicContact({ maps_url: badUrl });
         expect(mapsRes.errors.maps_url).toBe(
-          "Ingresá un enlace válido que comience con https:// para Google Maps."
+          "Ingresa un enlace válido que comience con https:// para Google Maps."
         );
       }
     });
@@ -211,13 +211,13 @@ describe("normalizePublicContact", () => {
 
       for (const bad of invalidEmails) {
         const res = normalizePublicContact({ suggestion_email: bad });
-        expect(res.errors.suggestion_email).toBe("Ingresá un correo electrónico válido para recibir sugerencias.");
+        expect(res.errors.suggestion_email).toBe("Ingresa un correo electrónico válido para recibir sugerencias.");
       }
 
       const longLocalPart = "a".repeat(245);
       const longEmail = `${longLocalPart}@example.com`; // > 254
       const longRes = normalizePublicContact({ suggestion_email: longEmail });
-      expect(longRes.errors.suggestion_email).toBe("Ingresá un correo electrónico válido para recibir sugerencias.");
+      expect(longRes.errors.suggestion_email).toBe("Ingresa un correo electrónico válido para recibir sugerencias.");
     });
   });
 

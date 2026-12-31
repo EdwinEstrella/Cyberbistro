@@ -1653,7 +1653,7 @@ export function Nomina() {
                 {paymentContext && paymentContext.pendingCents <= 0 && (
                   <div className="p-3 rounded-[10px] bg-[rgba(89,238,80,0.1)] border border-[rgba(89,238,80,0.3)] text-[#59ee50] text-[12px] flex items-center gap-2">
                     <CheckCircle className="size-4 shrink-0" />
-                    <span>Este período ya fue liquidado en su totalidad. Para corregir o rehacer el pago, podés anular el recibo en la pestaña <b>Recibos de Nómina</b>.</span>
+                    <span>Este período ya fue liquidado en su totalidad. Para corregir o rehacer el pago, puedes anular el recibo en la pestaña <b>Recibos de Nómina</b>.</span>
                   </div>
                 )}
 

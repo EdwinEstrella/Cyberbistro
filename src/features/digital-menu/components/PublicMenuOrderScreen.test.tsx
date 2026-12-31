@@ -168,7 +168,7 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
       />
     );
 
-    expect(html).toContain("El QR de esta mesa no es válido; podés pedir para llevar.");
+    expect(html).toContain("El QR de esta mesa no es válido; puedes pedir para llevar.");
   });
 
   it("does not render invalid QR notice in takeout mode when invalidMesa is false", () => {
@@ -200,7 +200,7 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
       />
     );
 
-    expect(html).not.toContain("El QR de esta mesa no es válido; podés pedir para llevar.");
+    expect(html).not.toContain("El QR de esta mesa no es válido; puedes pedir para llevar.");
   });
 
   it("shows 'Mesa 3' in the top bar in table mode", () => {

@@ -71,5 +71,5 @@ export async function resolveNcfForNewInvoice(
   }
 
   // e-CF must come from the atomic RPC so the authorized range is always enforced.
-  throw new Error("No se pudo reservar el e-NCF. Intentá de nuevo.");
+  throw new Error("No se pudo reservar el e-NCF. Intenta de nuevo.");
 }

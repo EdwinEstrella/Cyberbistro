@@ -50,7 +50,7 @@ export function FeatureGuard({ feature, children }: FeatureGuardProps) {
           </div>
 
           <p className="font-['Inter',sans-serif] text-[#adaaaa] text-[13.5px] leading-relaxed z-10">
-            Para acceder a esta opción se necesita un plan mayor al actual. Mejorá tu cuenta para habilitar todas las herramientas de gestión avanzada.
+            Para acceder a esta opción se necesita un plan mayor al actual. Mejora tu cuenta para habilitar todas las herramientas de gestión avanzada.
           </p>
 
           <button

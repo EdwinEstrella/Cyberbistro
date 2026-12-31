@@ -63,7 +63,7 @@ export async function handleRequest(
 
   const rnc = normalizeRnc(isRecord(payload) ? payload.rnc : undefined);
   if (rnc.length !== 9) {
-    return json({ message: "Ingresá un RNC válido de 9 dígitos." }, 400);
+    return json({ message: "Ingresa un RNC válido de 9 dígitos." }, 400);
   }
 
   const controller = new AbortController();
@@ -97,7 +97,7 @@ export async function handleRequest(
       return json(
         {
           message:
-            "No pudimos consultar la DGII. Intentá de nuevo o completá los datos manualmente.",
+            "No pudimos consultar la DGII. Intenta de nuevo o completa los datos manualmente.",
         },
         502,
       );
@@ -114,8 +114,8 @@ export async function handleRequest(
     );
   } catch (error: unknown) {
     const message = isAbortError(error)
-      ? "La consulta tardó demasiado. Intentá de nuevo o completá los datos manualmente."
-      : "No pudimos conectar con la DGII. Intentá de nuevo o completá los datos manualmente.";
+      ? "La consulta tardó demasiado. Intenta de nuevo o completa los datos manualmente."
+      : "No pudimos conectar con la DGII. Intenta de nuevo o completa los datos manualmente.";
     return json({ message }, 502);
   } finally {
     clearTimeout(timeout);

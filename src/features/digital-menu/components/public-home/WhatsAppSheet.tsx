@@ -37,8 +37,8 @@ export function WhatsAppSheet({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Contactanos por WhatsApp"
-      description="Escribinos directamente o guardá nuestro contacto en tu teléfono."
+      title="Contáctanos por WhatsApp"
+      description="Escríbenos directamente o guarda nuestro contacto en tu teléfono."
     >
       <div className="space-y-2.5">
         {waUrl && (

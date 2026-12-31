@@ -32,7 +32,7 @@ export function resolveLicenseGateForOnlineSync(validation: {
 
   return {
     allowed: false,
-    message: validation.reason || "Licencia inválida. Reconectá para revalidar antes de sincronizar.",
+    message: validation.reason || "Licencia inválida. Reconecta para revalidar antes de sincronizar.",
   };
 }
 

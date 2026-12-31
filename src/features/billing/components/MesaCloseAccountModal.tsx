@@ -106,7 +106,7 @@ export interface MesaCloseAccountModalProps {
   onClose: () => void;
   tenantId: string | null;
   mesaNumero: number;
-  /** Por defecto 18% (`ITBIS`). Pasá `0` para facturar sin ITBIS (p. ej. desde Venta con ITBIS apagado). */
+  /** Por defecto 18% (`ITBIS`). Pasa `0` para facturar sin ITBIS (p. ej. desde Venta con ITBIS apagado). */
   itbisRate?: number;
   /** Cobra 10% de propina legal sobre el subtotal para este cobro. */
   propinaEnabled?: boolean;
@@ -313,7 +313,7 @@ export function MesaCloseAccountModal({
     }).catch(() => {
       if (cancelled) return;
       setLoading(false);
-      toast.error("No se pudo cargar la cuenta. Cerrá y volvé a abrir el cobro.");
+      toast.error("No se pudo cargar la cuenta. Cierra y vuelve a abrir el cobro.");
     });
     return () => {
       cancelled = true;
@@ -335,7 +335,7 @@ export function MesaCloseAccountModal({
     if (!rows || chargingRef.current || accountRef.current !== shown) return;
     if (accountKey(rows) === accountKey(shown)) return;
     setMesaConsumos(rows);
-    toast.info(`La cuenta de la mesa ${mesaNumero} cambió. Revisá el total.`);
+    toast.info(`La cuenta de la mesa ${mesaNumero} cambió. Revisa el total.`);
   };
   useLiveTables(tenantId, LIVE_TABLES, () => void refreshLiveAccount(), { enabled: open && !loading });
 
@@ -463,7 +463,7 @@ export function MesaCloseAccountModal({
       return null;
     }
     if (isFiado && amount >= total) {
-      alert("Si el monto cubre o supera el total, por favor seleccioná Efectivo u otro medio de pago.");
+      alert("Si el monto cubre o supera el total, por favor selecciona Efectivo u otro medio de pago.");
       return null;
     }
 
@@ -1059,7 +1059,7 @@ export function MesaCloseAccountModal({
       onClose();
     } else {
       alert(
-        `La factura se generó pero quedan ${restantes.length} consumo(s) sin marcar como pagado. Revisá la base de datos o intentá de nuevo.`
+        `La factura se generó pero quedan ${restantes.length} consumo(s) sin marcar como pagado. Revisa la base de datos o intenta de nuevo.`
       );
     }
   }
@@ -1140,7 +1140,7 @@ export function MesaCloseAccountModal({
                     <span className="font-['Space_Grotesk',sans-serif] font-bold text-white text-[15px]">Dividir cuenta</span>
                   </div>
                   <span className="text-zinc-500 text-[11px] font-['Inter',sans-serif]">
-                    Asigná consumos a diferentes personas (facturas independientes)
+                    Asigna consumos a diferentes personas (facturas independientes)
                   </span>
                 </div>
                 <button

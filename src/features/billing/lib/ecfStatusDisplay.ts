@@ -7,7 +7,7 @@ export interface EcfStatusPresentation {
 }
 
 export const ECF_DELAY_THRESHOLD_MS = 5 * 60 * 1000;
-export const ECF_DELAY_HINT_TEXT = "Demorada: si sigue así avisá a soporte";
+export const ECF_DELAY_HINT_TEXT = "Demorada: si sigue así avisa a soporte";
 
 export function getEcfStatusDisplay(status: string): EcfStatusPresentation {
   switch (status) {

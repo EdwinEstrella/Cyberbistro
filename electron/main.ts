@@ -141,7 +141,7 @@ type RncLookupResponse = {
 async function lookupBusinessRnc(rawRnc: unknown): Promise<RncLookupResponse> {
   const rnc = typeof rawRnc === 'string' ? rawRnc.replace(/\D/g, '') : ''
   if (rnc.length !== 9) {
-    return { data: null, error: 'Ingresá un RNC válido de 9 dígitos.' }
+    return { data: null, error: 'Ingresa un RNC válido de 9 dígitos.' }
   }
 
   const controller = new AbortController()
@@ -164,7 +164,7 @@ async function lookupBusinessRnc(rawRnc: unknown): Promise<RncLookupResponse> {
     }
 
     if (!response.ok || typeof payload?.nombre_razon_social !== 'string') {
-      return { data: null, error: 'No pudimos consultar la DGII. Intentá de nuevo.' }
+      return { data: null, error: 'No pudimos consultar la DGII. Intenta de nuevo.' }
     }
 
     return {
@@ -180,8 +180,8 @@ async function lookupBusinessRnc(rawRnc: unknown): Promise<RncLookupResponse> {
     return {
       data: null,
       error: error instanceof Error && error.name === 'AbortError'
-        ? 'La consulta tardó demasiado. Intentá de nuevo.'
-        : 'No pudimos conectar con la DGII. Intentá de nuevo.',
+        ? 'La consulta tardó demasiado. Intenta de nuevo.'
+        : 'No pudimos conectar con la DGII. Intenta de nuevo.',
     }
   } finally {
     clearTimeout(timeout)

@@ -200,7 +200,7 @@ describe("CartDrawer", () => {
       />
     );
     expect(htmlNull).toContain("¿Cuántos son?");
-    expect(htmlNull).toContain("Elegí la cantidad de personas para continuar");
+    expect(htmlNull).toContain("Elige la cantidad de personas para continuar");
     expect(htmlNull).toContain('disabled=""');
 
     // 2. partySize 4 -> button enabled + helper gone
@@ -232,7 +232,7 @@ describe("CartDrawer", () => {
         currencyFormatter={formatCurrency}
       />
     );
-    expect(htmlSet).not.toContain("Elegí la cantidad de personas para continuar");
+    expect(htmlSet).not.toContain("Elige la cantidad de personas para continuar");
     expect(htmlSet).not.toContain('disabled=""');
   });
 

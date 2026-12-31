@@ -163,19 +163,19 @@ describe("validateEcfRange", () => {
   it("rejects E31 without vence", () => {
     const v = validateEcfRange("E31", { start: 1, end: 1000, used: 10 }, TEST_TODAY);
     expect(v.valid).toBe(false);
-    expect(v.errors).toContain("E31: indicá la fecha de vencimiento de la secuencia (la DGII la exige).");
+    expect(v.errors).toContain("E31: indica la fecha de vencimiento de la secuencia (la DGII la exige).");
   });
 
   it("rejects E31 with invalid vence", () => {
     const v = validateEcfRange("E31", { start: 1, end: 1000, used: 10, vence: "31-02-2027" }, TEST_TODAY);
     expect(v.valid).toBe(false);
-    expect(v.errors).toContain("E31: indicá la fecha de vencimiento de la secuencia (la DGII la exige).");
+    expect(v.errors).toContain("E31: indica la fecha de vencimiento de la secuencia (la DGII la exige).");
   });
 
   it("rejects a past expiry date", () => {
     const v = validateEcfRange("E31", { start: 1, end: 1000, used: 10, vence: "16-10-2026" }, TEST_TODAY);
     expect(v.valid).toBe(false);
-    expect(v.errors).toContain("E31: la secuencia venció el 16-10-2026. Solicitá un nuevo rango a la DGII.");
+    expect(v.errors).toContain("E31: la secuencia venció el 16-10-2026. Solicita un nuevo rango a la DGII.");
   });
 
   it("warns when expiry is within 30 days", () => {
@@ -205,7 +205,7 @@ describe("validateRangeBounds", () => {
 describe("validateEcfExpiry", () => {
   it("rejects when E31 is missing expiry", () => {
     const res = validateEcfExpiry("E31", undefined, TEST_TODAY);
-    expect(res.error).toBe("E31: indicá la fecha de vencimiento de la secuencia (la DGII la exige).");
+    expect(res.error).toBe("E31: indica la fecha de vencimiento de la secuencia (la DGII la exige).");
     expect(res.warning).toBeNull();
   });
 
@@ -217,20 +217,20 @@ describe("validateEcfExpiry", () => {
 
   it("rejects when expiry date is in the past", () => {
     const res = validateEcfExpiry("E31", "16-10-2026", TEST_TODAY);
-    expect(res.error).toBe("E31: la secuencia venció el 16-10-2026. Solicitá un nuevo rango a la DGII.");
+    expect(res.error).toBe("E31: la secuencia venció el 16-10-2026. Solicita un nuevo rango a la DGII.");
     expect(res.warning).toBeNull();
   });
 
   it("warns when expiry is within 30 days", () => {
     const res = validateEcfExpiry("E31", "01-11-2026", TEST_TODAY);
     expect(res.error).toBeNull();
-    expect(res.warning).toBe("E31: la secuencia vence el 01-11-2026 (en 15 días). Solicitá un nuevo rango pronto.");
+    expect(res.warning).toBe("E31: la secuencia vence el 01-11-2026 (en 15 días). Solicita un nuevo rango pronto.");
   });
 
   it("warns with (hoy) when expiry is exactly today", () => {
     const res = validateEcfExpiry("E31", "17-10-2026", TEST_TODAY);
     expect(res.error).toBeNull();
-    expect(res.warning).toBe("E31: la secuencia vence el 17-10-2026 (hoy). Solicitá un nuevo rango pronto.");
+    expect(res.warning).toBe("E31: la secuencia vence el 17-10-2026 (hoy). Solicita un nuevo rango pronto.");
   });
 
   it("produces neither error nor warning when expiry is 31 days ahead", () => {

@@ -52,15 +52,15 @@ export function mapLinkOrderError(codeOrMessage?: string | null): string {
   }
 
   if (upper.includes("EMPLOYEE_NOT_AUTHORIZED")) {
-    return "No encontramos ese nombre o cédula en la lista de la empresa. Verificá o consultá con tu empresa.";
+    return "No encontramos ese nombre o cédula en la lista de la empresa. Verifica o consulta con tu empresa.";
   }
 
   if (upper.includes("CREDIT_LIMIT_EXCEEDED")) {
-    return "Este pedido supera el crédito disponible de la empresa. Consultá con tu empresa.";
+    return "Este pedido supera el crédito disponible de la empresa. Consulta con tu empresa.";
   }
 
   if (upper.includes("CREDIT_LIMIT_REACHED")) {
-    return "El menú de tu empresa está pausado temporalmente. Consultá con tu empresa.";
+    return "El menú de tu empresa está pausado temporalmente. Consulta con tu empresa.";
   }
 
   if (upper.includes("TOO_MANY_PENDING_ORDERS")) {
@@ -94,7 +94,7 @@ export function mapMenuUnavailableReason(reason?: string | null): string {
     return "Este restaurante no está trabajando en este momento. Por favor, vuelva en horario laboral.";
   }
   if (upper.includes("CREDIT_LIMIT_REACHED")) {
-    return "El menú de tu empresa está pausado temporalmente. Consultá con tu empresa.";
+    return "El menú de tu empresa está pausado temporalmente. Consulta con tu empresa.";
   }
   if (upper.includes("LINK_DISABLED")) {
     return "Este enlace de menú ha sido desactivado.";

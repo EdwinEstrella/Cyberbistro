@@ -92,7 +92,7 @@ describe("evaluateEcfActivationReadiness", () => {
     const result = evaluateEcfActivationReadiness(readyInput({ certificate: { ...base.certificate, valid_until: "2026-10-01T00:00:00Z" } }));
     expect(result.missing.map((m) => m.code)).toEqual(["CERTIFICATE"]);
     expect(result.missing[0].message).toMatch(/vencido/);
-    expect(result.missing[0].message).toMatch(/Solicitá un certificado nuevo/);
+    expect(result.missing[0].message).toMatch(/Solicita un certificado nuevo/);
   });
 
   it("blocks a certificate from another environment", () => {

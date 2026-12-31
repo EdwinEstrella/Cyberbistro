@@ -141,11 +141,11 @@ describe("formato607Data", () => {
 
   it("throws the standard missing-RNC error when emitter RNC is empty or invalid", () => {
     expect(() => assembleFormato607Data([rawInvoiceSupabase], "", validPeriod)).toThrow(
-      "Falta el RNC de tu negocio. Configurá el RNC o cédula de tu restaurante (el emisor del reporte) en la pantalla de Ajustes antes de exportar."
+      "Falta el RNC de tu negocio. Configura el RNC o cédula de tu restaurante (el emisor del reporte) en la pantalla de Ajustes antes de exportar."
     );
 
     expect(() => assembleFormato607Data([rawInvoiceSupabase], "12345", validPeriod)).toThrow(
-      "Falta el RNC de tu negocio. Configurá el RNC o cédula de tu restaurante (el emisor del reporte) en la pantalla de Ajustes antes de exportar."
+      "Falta el RNC de tu negocio. Configura el RNC o cédula de tu restaurante (el emisor del reporte) en la pantalla de Ajustes antes de exportar."
     );
   });
 
@@ -185,7 +185,7 @@ describe("formato607Data", () => {
     const mockFailingRnc = vi
       .fn()
       .mockRejectedValue(
-        new Error("No se pudo leer el RNC de tu negocio. Verificá tu conexión e intentá de nuevo.")
+        new Error("No se pudo leer el RNC de tu negocio. Verifica tu conexión e intenta de nuevo.")
       );
 
     await expect(
@@ -194,7 +194,7 @@ describe("formato607Data", () => {
         getEmitterRnc: mockFailingRnc,
       })
     ).rejects.toThrow(
-      "No se pudo leer el RNC de tu negocio. Verificá tu conexión e intentá de nuevo."
+      "No se pudo leer el RNC de tu negocio. Verifica tu conexión e intenta de nuevo."
     );
   });
 

@@ -40,8 +40,8 @@ export function WifiSheet({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Conectate al Wi-Fi"
-      description="Copiá el nombre de red o la clave para conectarte rápidamente."
+      title="Conéctate al Wi-Fi"
+      description="Copia el nombre de red o la clave para conectarte rápidamente."
     >
       <div className="space-y-3">
         {/* Network Name (SSID) */}

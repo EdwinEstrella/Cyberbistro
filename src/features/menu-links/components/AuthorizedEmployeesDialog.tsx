@@ -229,7 +229,7 @@ export function AuthorizedEmployeesDialog({
                 </span>
               </div>
               <p className="text-xs text-amber-200/90 mt-1 leading-relaxed">
-                El control de empleados autorizados por cédula o nombre está disponible exclusivamente en el plan Corporativo. Actualizá tu plan para activar esta función y restringir pedidos solo al personal autorizado.
+                El control de empleados autorizados por cédula o nombre está disponible exclusivamente en el plan Corporativo. Actualiza tu plan para activar esta función y restringir pedidos solo al personal autorizado.
               </p>
             </div>
           </div>
@@ -468,7 +468,7 @@ export function AuthorizedEmployeesDialog({
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-foreground mb-1">
-                  Pegá líneas con formato &quot;Nombre, Cédula&quot; (cédula opcional):
+                  Pega líneas con formato &quot;Nombre, Cédula&quot; (cédula opcional):
                 </label>
                 <textarea
                   rows={6}

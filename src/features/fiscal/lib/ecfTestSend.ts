@@ -28,24 +28,24 @@ export function buildTestStatusRequest(trackId: string, tenantId?: string | null
   return { action: "test-status", environment: "test", trackId, ...withTenant(tenantId) };
 }
 
-export const NO_TEST_CERTIFICATE_MESSAGE = "Cargá tu certificado en el ambiente Pruebas (TesteCF) primero.";
+export const NO_TEST_CERTIFICATE_MESSAGE = "Carga tu certificado en el ambiente Pruebas (TesteCF) primero.";
 
 const ERROR_MESSAGES: Record<string, string> = {
-  UNAUTHENTICATED: "Tu sesión venció. Iniciá sesión de nuevo e intentá otra vez.",
+  UNAUTHENTICATED: "Tu sesión venció. Inicia sesión de nuevo e intenta otra vez.",
   FORBIDDEN: "Solo un administrador del negocio puede enviar la factura de prueba.",
   CERTIFICATE_NOT_READY: NO_TEST_CERTIFICATE_MESSAGE,
-  ISSUER_INCOMPLETE: "Faltan datos del emisor (RNC, razón social o dirección fiscal). Completalos en el Paso 1.",
+  ISSUER_INCOMPLETE: "Faltan datos del emisor (RNC, razón social o dirección fiscal). Complétalos en el Paso 1.",
   TEST_ENVIRONMENT_ONLY: "La factura de prueba solo se puede enviar al ambiente Pruebas (TesteCF).",
-  NOT_CONFIGURED: "El servicio de certificación no está configurado todavía. Contactá a soporte.",
-  DGII_REJECTED: "La DGII rechazó la factura de prueba. Revisá los mensajes de la DGII.",
-  DGII_AUTH_REJECTED: "La DGII no aceptó la autenticación con tu certificado. Verificá que sea el certificado registrado en el portal.",
-  DGII_TIMEOUT: "La DGII no respondió a tiempo. Intentá de nuevo en unos minutos.",
-  DGII_UNAVAILABLE: "No se pudo conectar con la DGII. Intentá de nuevo en unos minutos.",
-  DGII_ERROR: "La DGII respondió con un error. Intentá de nuevo en unos minutos.",
-  INVALID_REQUEST: "La solicitud no es válida. Intentá de nuevo.",
+  NOT_CONFIGURED: "El servicio de certificación no está configurado todavía. Contacta a soporte.",
+  DGII_REJECTED: "La DGII rechazó la factura de prueba. Revisa los mensajes de la DGII.",
+  DGII_AUTH_REJECTED: "La DGII no aceptó la autenticación con tu certificado. Verifica que sea el certificado registrado en el portal.",
+  DGII_TIMEOUT: "La DGII no respondió a tiempo. Intenta de nuevo en unos minutos.",
+  DGII_UNAVAILABLE: "No se pudo conectar con la DGII. Intenta de nuevo en unos minutos.",
+  DGII_ERROR: "La DGII respondió con un error. Intenta de nuevo en unos minutos.",
+  INVALID_REQUEST: "La solicitud no es válida. Intenta de nuevo.",
 };
 
-export const TEST_SEND_FALLBACK = "No se pudo enviar la factura de prueba. Intentá de nuevo en unos minutos.";
+export const TEST_SEND_FALLBACK = "No se pudo enviar la factura de prueba. Intenta de nuevo en unos minutos.";
 
 export function describeTestSendError(code: string | undefined): string {
   return (code && ERROR_MESSAGES[code]) || TEST_SEND_FALLBACK;
@@ -123,7 +123,7 @@ export function formatDgiiMessages(messages: DgiiMessageView[]): string {
 /** Backoff between automatic status checks of a TesteCF submission; the last delay repeats. */
 export const TEST_POLL_DELAYS_MS = [2000, 3000, 5000] as const;
 export const TEST_POLL_MAX_TOTAL_MS = 180_000;
-export const TEST_POLL_TIMEOUT_MESSAGE = "La DGII aún no responde. Tocá «Consultar estado» para volver a consultar.";
+export const TEST_POLL_TIMEOUT_MESSAGE = "La DGII aún no responde. Toca «Consultar estado» para volver a consultar.";
 
 export type TestPollStep = { action: "done" } | { action: "wait"; delayMs: number } | { action: "give-up" };
 

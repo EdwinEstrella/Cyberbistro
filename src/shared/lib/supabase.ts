@@ -99,7 +99,7 @@ export function getSupabaseResolvedBaseUrl(): string {
 }
 
 export const SUPABASE_CONNECTIVITY_MESSAGE =
-  'No se pudo conectar con Supabase. Comprobá tu conexión a internet o el estado del backend.';
+  'No se pudo conectar con Supabase. Comprueba tu conexión a internet o el estado del backend.';
 
 function readErrorName(error: unknown): string {
   if (

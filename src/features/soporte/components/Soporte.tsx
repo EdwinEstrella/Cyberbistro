@@ -152,7 +152,7 @@ function UsuariosPanel() {
         });
         if (signInError || !signInData.user?.id) {
           const signInConn = signInError ? formatSupabaseConnectivityError(signInError) : null;
-          setError(signInConn ?? `El correo ${staffEmail} ya está registrado en el sistema. Verificá la contraseña ingresada.`);
+          setError(signInConn ?? `El correo ${staffEmail} ya está registrado en el sistema. Verifica la contraseña ingresada.`);
           setCreating(false);
           return;
         }
@@ -171,7 +171,7 @@ function UsuariosPanel() {
         });
         if (signInError || !signInData.user?.id) {
           const signInConn = signInError ? formatSupabaseConnectivityError(signInError) : null;
-          setError(signInConn ?? `El correo ${staffEmail} ya está registrado en el sistema. Verificá la contraseña ingresada.`);
+          setError(signInConn ?? `El correo ${staffEmail} ya está registrado en el sistema. Verifica la contraseña ingresada.`);
           setCreating(false);
           return;
         }
