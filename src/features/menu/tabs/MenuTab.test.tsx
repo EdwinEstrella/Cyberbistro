@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { TooltipProvider } from "../../../shared/ui/tooltip";
 import type { ModifierCatalog } from "../lib/modifierTypes";
 import { MenuTab } from "./MenuTab";
 
@@ -58,11 +57,13 @@ describe("MenuTab plan gate", () => {
     };
 
     const html = renderToStaticMarkup(
-      <TooltipProvider>
         <MenuTab
           catalog={{
             platos: [plato],
             menuCategories: [
+              { id: "c1", tenant_id: "t1", nombre: "Mofongos", color: "#eab308", sort_order: 0 },
+            ],
+            allCategories: [
               { id: "c1", tenant_id: "t1", nombre: "Mofongos", color: "#eab308", sort_order: 0 },
             ],
             loading: false,
@@ -101,6 +102,7 @@ describe("MenuTab plan gate", () => {
             openEdit: vi.fn(),
             closeEditor: vi.fn(),
             handleSave: vi.fn(async () => plato),
+            updateDish: vi.fn(async () => true),
             handleDelete: vi.fn(async () => true),
             startEditCategory: vi.fn(),
             resetCategoryForm: vi.fn(),
@@ -111,19 +113,9 @@ describe("MenuTab plan gate", () => {
           }}
           formatMoney={(n) => `RD$ ${n.toFixed(2)}`}
           currencySymbol="RD$"
-          canUseDigitalMenu={false}
           canUseModifiers={false}
           modifierCatalog={sampleCatalogWithModifiers}
-          menuItems={[]}
-          uploadingImage={false}
-          onImageUpload={vi.fn(async () => null)}
-          onSaveDigitalCustomFields={vi.fn(async () => {})}
-          onToggleDigitalVisibility={vi.fn(async () => {})}
-          assignedMenuId={null}
-          onOpenHorariosTab={vi.fn()}
-          onNavigateToMenuEditor={vi.fn()}
         />
-      </TooltipProvider>
     );
 
     expect(html).toContain("Sin opciones");

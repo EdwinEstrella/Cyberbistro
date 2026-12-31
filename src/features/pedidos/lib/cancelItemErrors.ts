@@ -1,8 +1,8 @@
 export function getCancelItemConfirmMessage(itemName: string, isCompanyOrder: boolean): string {
   if (isCompanyOrder) {
-    return `¿Cancelar ${itemName}? Se descuenta del total y de la cuenta por cobrar.`;
+    return `¿Quitar ${itemName}? Se descuenta del total y de la cuenta por cobrar.`;
   }
-  return `¿Cancelar ${itemName}? Se descuenta del total.`;
+  return `¿Quitar ${itemName}? Se descuenta del total.`;
 }
 
 export function mapCancelItemError(error: unknown): string {

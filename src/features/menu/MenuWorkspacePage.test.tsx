@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { DigitalMenuPage } from "./DigitalMenuPage";
+import { resolveDigitalMenuTab } from "./lib/digitalMenuTabs";
 import { MenuWorkspacePage, resolveMenuWorkspaceTab } from "./MenuWorkspacePage";
 import type { Plan } from "../../shared/lib/planFeatures";
 
@@ -63,8 +65,13 @@ const mockAdminData = vi.hoisted(() => ({
         active: true,
       },
     ],
-    platos: [],
-    menuItems: [],
+    platos: [
+      { id: 1, nombre: "Mofongo Clásico", precio: 350, categoria: "Mofongos", disponible: true, va_a_cocina: true },
+      { id: 2, nombre: "Jugo Natural", precio: 100, categoria: "Bebidas", disponible: false, va_a_cocina: false },
+    ],
+    menuItems: [
+      { id: "mi-1", tenant_id: "tenant-1", plato_id: 1, visible: true, display_name: "Mofongo de la casa", image_url: "https://cdn.example.com/m.jpg" },
+    ],
     tableCount: 6,
   },
 }));
@@ -97,6 +104,7 @@ vi.mock("./hooks/useDishCatalog", () => ({
   useDishCatalog: () => ({
     platos: mockCatalogState.platos,
     menuCategories: mockCatalogState.menuCategories,
+    allCategories: mockCatalogState.menuCategories,
     loading: false,
     saving: false,
     error: "",
@@ -133,6 +141,7 @@ vi.mock("./hooks/useDishCatalog", () => ({
     openEdit: vi.fn(),
     closeEditor: vi.fn(),
     handleSave: vi.fn(),
+    updateDish: vi.fn(),
     handleDelete: vi.fn(),
     startEditCategory: vi.fn(),
     resetCategoryForm: vi.fn(),
@@ -154,12 +163,15 @@ vi.mock("../menu-links/components/MenuLinksList", () => ({
 function renderAt(url: string) {
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={[url]}>
-      <MenuWorkspacePage />
+      <Routes>
+        <Route path="/carta" element={<MenuWorkspacePage />} />
+        <Route path="/menu-links" element={<DigitalMenuPage />} />
+      </Routes>
     </MemoryRouter>
   );
 }
 
-describe("MenuWorkspacePage", () => {
+describe("Menú (local) and Menú digital", () => {
   beforeEach(() => {
     mockAuth.tenantId = "tenant-1";
     mockAuth.plan = "basico";
@@ -167,125 +179,99 @@ describe("MenuWorkspacePage", () => {
     mockAdminData.data.tableCount = 6;
   });
 
-  it("resolves default tab to 'menu' when query param is missing or unknown", () => {
+  it("resolves tabs of each screen and falls back to its first one", () => {
     expect(resolveMenuWorkspaceTab(null)).toBe("menu");
-    expect(resolveMenuWorkspaceTab("unknown")).toBe("menu");
-    expect(resolveMenuWorkspaceTab("resumen")).toBe("resumen");
+    expect(resolveMenuWorkspaceTab("horarios")).toBe("menu");
     expect(resolveMenuWorkspaceTab("opciones")).toBe("opciones");
-    expect(resolveMenuWorkspaceTab("horarios")).toBe("horarios");
-    expect(resolveMenuWorkspaceTab("apariencia")).toBe("apariencia");
-    expect(resolveMenuWorkspaceTab("enlace")).toBe("enlace");
-    expect(resolveMenuWorkspaceTab("pedidos")).toBe("pedidos");
+    expect(resolveDigitalMenuTab(null)).toBe("resumen");
+    expect(resolveDigitalMenuTab("unknown")).toBe("resumen");
+    for (const tab of ["platos", "horarios", "apariencia", "enlace", "pedidos"]) {
+      expect(resolveDigitalMenuTab(tab)).toBe(tab);
+    }
   });
 
-  it("renders default 'menu' tab on basico plan with workspace header, dish catalog, and editor tabs, hiding DishDigitalFields, plus lock badges on gated tabs", () => {
-    mockAuth.plan = "basico";
+  it("local menu shows dishes and options only, on every plan", () => {
+    for (const plan of ["basico", "profesional"] as Plan[]) {
+      mockAuth.plan = plan;
+      const html = renderAt("/carta");
+
+      expect(html).toContain("Platos y categorías");
+      expect(html).toContain('placeholder="Buscar plato u opción…"');
+      expect(html).toContain("+ Plato");
+      expect(html).toContain("+ Categoría");
+      expect(html).toContain("Mofongo Clásico");
+      expect(html).toContain("El cliente paga");
+      for (const digital of ["Vista previa", "Enlace y QR", "Apariencia", "Horarios", "Foto del Plato"]) {
+        expect(html).not.toContain(digital);
+      }
+    }
+  });
+
+  it("locks Opciones on basico and opens it on profesional", () => {
+    const locked = renderAt("/carta?tab=opciones");
+    expect(locked).toContain("Plan Superior Requerido");
+    expect(locked).toContain("Bloqueado");
+
+    mockAuth.plan = "profesional";
+    const open = renderAt("/carta?tab=opciones");
+    expect(open).toContain("+ Grupo");
+    expect(open).not.toContain("Plan Superior Requerido");
+  });
+
+  it("digital menu requires its plan", () => {
+    const html = renderAt("/menu-links");
+    expect(html).toContain("Plan Superior Requerido");
+    expect(html).not.toContain("Enlace y QR");
+  });
+
+  it("digital summary counts what customers see", () => {
+    mockAuth.plan = "profesional";
     const html = renderAt("/menu-links");
 
-    expect(html).toContain("Platos, opciones y menú digital");
-    expect(html).toContain('role="tablist"');
-    expect(html).toContain('placeholder="Buscar plato u opción…"');
-    expect(html).toContain("Vista previa");
-    expect(html).toContain("disabled");
-    expect(html).toContain("+ Plato");
-    expect(html).toContain("+ Categoría");
-    expect(html).toContain("bg-card border border-border font-semibold");
-    expect(html).not.toContain("Arrastrá para ordenar");
-    expect(html).toContain("Con opciones");
-    expect(html).toContain("Agotados");
-    expect(html).toContain("Mofongo Clásico");
-    expect(html).toContain("Sin opciones");
-    expect(html).toContain("● Activo");
-    expect(html).toContain("○ No disponible");
-    expect(html).toContain("El cliente paga");
-    expect(html).toContain("Detalles");
-    expect(html).toContain("Opciones");
-    expect(html).toContain("Receta");
-    expect(html).toContain("Disponibilidad");
-    expect(html).toContain("Bloqueado");
-    expect(html).not.toContain("Plan Superior Requerido");
-    expect(html).not.toContain("Personalización en menú digital");
-    expect(html).not.toContain("Foto del Plato");
-  });
-
-  it("renders enabled Vista previa button and DishDigitalFields on Detalles tab when plan has digital_menu and public menu is enabled", () => {
-    mockAuth.plan = "profesional";
-    const html = renderAt("/menu-links?tab=menu");
-
-    expect(html).toContain("Vista previa");
-    expect(html).not.toContain("Disponible desde el plan Profesional");
-    expect(html).toContain("Personalización en menú digital");
-    expect(html).toContain("Nombre Público");
-    expect(html).toContain("Descripción del Plato");
-    expect(html).toContain("Foto del Plato");
-  });
-
-  it("renders resumen tab with counts and quick links", () => {
-    mockAuth.plan = "profesional";
-    const html = renderAt("/menu-links?tab=resumen");
-
-    expect(html).toContain("Platos activos");
-    expect(html).toContain("Agotados");
-    expect(html).toContain("Categorías");
-    expect(html).toContain("Grupos de opciones");
+    expect(html).toContain("Lo que ven tus clientes");
+    expect(html).toContain("Visibles");
+    expect(html).toContain("Sin foto");
+    expect(html).toContain("Agotados hoy");
     expect(html).toContain("Menú público activo:");
     expect(html).toContain("Accesos rápidos");
   });
 
-  it("shows upgrade UI when opening gated tabs on basico plan", () => {
-    mockAuth.plan = "basico";
+  it("digital dishes tab shows public name, photo and visibility", () => {
+    mockAuth.plan = "profesional";
+    const html = renderAt("/menu-links?tab=platos");
 
-    const opcionesHtml = renderAt("/menu-links?tab=opciones");
-    expect(opcionesHtml).toContain("Función Exclusiva");
-    expect(opcionesHtml).toContain("Plan Superior Requerido");
-    expect(opcionesHtml).toContain("Subir de Plan por WhatsApp");
-    expect(opcionesHtml).not.toContain("Biblioteca de grupos de opciones");
-
-    const horariosHtml = renderAt("/menu-links?tab=horarios");
-    expect(horariosHtml).toContain("Plan Superior Requerido");
-    expect(horariosHtml).not.toContain("Calendario del Menú Público");
+    expect(html).toContain("Mofongo de la casa");
+    expect(html).toContain("https://cdn.example.com/m.jpg");
+    expect(html).toContain("Mostrar Jugo Natural en el menú digital");
+    expect(html).toContain("Marcar agotados de hoy");
   });
 
-  it("renders loading spinner on digital tabs while usePublicMenuAdminData is loading", () => {
+  it("renders loading spinner on digital tabs while data loads", () => {
     mockAuth.plan = "profesional";
     mockAdminData.loading = true;
-
-    const aparienciaHtml = renderAt("/menu-links?tab=apariencia");
-    expect(aparienciaHtml).toContain("Cargando configuración del menú digital...");
-    expect(aparienciaHtml).not.toContain("Datos del Menú Público");
-
-    const enlaceHtml = renderAt("/menu-links?tab=enlace");
-    expect(enlaceHtml).toContain("Cargando configuración del menú digital...");
-    expect(enlaceHtml).not.toContain("Código QR y Enlace Público");
+    const html = renderAt("/menu-links?tab=apariencia");
+    expect(html).toContain("Cargando configuración del menú digital...");
+    expect(html).not.toContain("Datos del Menú Público");
   });
 
-  it("shows gated tab composition on profesional plan (opciones, horarios, apariencia, enlace, pedidos)", () => {
+  it("composes horarios, apariencia, enlace and pedidos", () => {
     mockAuth.plan = "profesional";
 
-    const opcionesHtml = renderAt("/menu-links?tab=opciones");
-    expect(opcionesHtml).toContain("Grupos reutilizables: carnes, adicionales, bebidas de combo");
-    expect(opcionesHtml).toContain("+ Grupo");
-    expect(opcionesHtml).toContain("Sin grupos de opciones");
-    expect(opcionesHtml).not.toContain("Plan Superior Requerido");
+    const horarios = renderAt("/menu-links?tab=horarios");
+    expect(horarios).toContain("Calendario del Menú Público");
+    expect(horarios).toContain("Menú Ejecutivo");
 
-    const horariosHtml = renderAt("/menu-links?tab=horarios");
-    expect(horariosHtml).toContain("Calendario del Menú Público");
-    expect(horariosHtml).toContain("Menús guardados");
-    expect(horariosHtml).toContain("Menú Ejecutivo");
-    expect(horariosHtml).not.toContain("Plan Superior Requerido");
+    const apariencia = renderAt("/menu-links?tab=apariencia");
+    expect(apariencia).toContain("Datos del Menú Público");
+    expect(apariencia).toContain("Información para tus clientes");
 
-    const aparienciaHtml = renderAt("/menu-links?tab=apariencia");
-    expect(aparienciaHtml).toContain("Datos del Menú Público");
-    expect(aparienciaHtml).toContain("Información para tus clientes");
+    const enlace = renderAt("/menu-links?tab=enlace");
+    expect(enlace).toContain("Código QR y Enlace Público");
+    expect(enlace).toContain("6 mesas");
+    expect(enlace).toContain("Links de empresa");
 
-    const enlaceHtml = renderAt("/menu-links?tab=enlace");
-    expect(enlaceHtml).toContain("Código QR y Enlace Público");
-    expect(enlaceHtml).toContain("Códigos QR por mesa");
-    expect(enlaceHtml).toContain("6 mesas");
-    expect(enlaceHtml).toContain("Links de empresa");
-
-    const pedidosHtml = renderAt("/menu-links?tab=pedidos");
-    expect(pedidosHtml).toContain("Pedidos online y entrega a domicilio");
-    expect(pedidosHtml).toContain("Ir a Pedidos entrantes");
+    const pedidos = renderAt("/menu-links?tab=pedidos");
+    expect(pedidos).toContain("Pedidos online y entrega a domicilio");
+    expect(pedidos).toContain("Ir a Pedidos entrantes");
   });
 });

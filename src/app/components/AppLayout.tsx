@@ -48,6 +48,7 @@ import {
 } from "../../shared/lib/tenantDebtAvailability";
 import { tenantRealtimeSubscriptionManager } from "../../shared/lib/tenantRealtimeSubscriptionManager";
 import { canCommitTenantAsyncState } from "../../shared/lib/tenantAccessGuard";
+import { IncomingOrderPrompt } from "../../features/pedidos/components/IncomingOrderPrompt";
 import { useWaiterPresencePublisher } from "../../features/digital-menu/hooks/useWaiterPresencePublisher";
 
 import { canUseFeature, type Feature } from "../../shared/lib/planFeatures";
@@ -55,7 +56,7 @@ import { canUseFeature, type Feature } from "../../shared/lib/planFeatures";
 type SidebarItem = {
   readonly label: string;
   readonly path?: string;
-  readonly customIcon?: "gastos" | "cocina" | "entregas" | "mesas" | "cierre" | "venta" | "clientes" | "camarera" | "inventario" | "compras" | "cxp" | "cxc" | "pedidos" | "fiscal" | "nomina" | "notacredito" | "menulinks";
+  readonly customIcon?: "gastos" | "cocina" | "entregas" | "mesas" | "cierre" | "venta" | "clientes" | "camarera" | "inventario" | "compras" | "cxp" | "cxc" | "pedidos" | "fiscal" | "nomina" | "notacredito" | "carta" | "menulinks";
   readonly icon?: string;
   readonly viewBox?: string;
   readonly feature?: Feature;
@@ -75,7 +76,8 @@ const sidebarSections: readonly SidebarSection[] = [
     items: [
       { label: "Venta", customIcon: "venta", path: "/dashboard" },
       { label: "Pedidos", customIcon: "pedidos", path: "/pedidos", feature: "digital_menu" },
-      { label: "Menú", customIcon: "menulinks", path: "/menu-links" },
+      { label: "Menú", customIcon: "carta", path: "/carta" },
+      { label: "Menú digital", customIcon: "menulinks", path: "/menu-links", feature: "digital_menu" },
       { label: "Camarera", customIcon: "camarera", path: "/camarera" },
       { label: "Mesas", customIcon: "mesas", path: "/tables" },
       { label: "Cocina", customIcon: "cocina", path: "/cocina" },
@@ -126,6 +128,7 @@ const routePrefetchers: Record<string, () => Promise<unknown>> = {
   "/cocina": () => import("../../features/cocina"),
   "/entregas": () => import("../../features/entregas"),
   "/camarera": () => import("../../features/camarera"),
+  "/carta": () => import("../../features/menu"),
   "/menu-links": () => import("../../features/menu"),
   "/soporte": () => import("../../features/soporte"),
   "/ajustes": () => import("../../features/ajustes"),
@@ -204,7 +207,7 @@ function filterMainNavForRol(rol: string | null, salesAccessGranted = false): re
   return filtered.filter((section) => section.items.length > 0);
 }
 
-function SidebarCustomIcon({ name }: { name: "gastos" | "cocina" | "entregas" | "mesas" | "cierre" | "venta" | "clientes" | "camarera" | "inventario" | "compras" | "cxp" | "cxc" | "pedidos" | "fiscal" | "nomina" | "historial" | "notacredito" | "menulinks" }) {
+function SidebarCustomIcon({ name }: { name: "gastos" | "cocina" | "entregas" | "mesas" | "cierre" | "venta" | "clientes" | "camarera" | "inventario" | "compras" | "cxp" | "cxc" | "pedidos" | "fiscal" | "nomina" | "historial" | "notacredito" | "carta" | "menulinks" }) {
   if (name === "notacredito") {
     return (
       <svg className="shrink-0 size-[20px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -225,6 +228,14 @@ function SidebarCustomIcon({ name }: { name: "gastos" | "cocina" | "entregas" | 
     return (
       <svg className="shrink-0 size-[20px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+      </svg>
+    );
+  }
+
+  if (name === "carta") {
+    return (
+      <svg className="shrink-0 size-[20px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5Zm0 0v13" />
       </svg>
     );
   }
@@ -1190,6 +1201,20 @@ function AppLayoutContent() {
           </div>
         </div>
       </div>
+      {routerLocation.pathname === "/dashboard" &&
+        tenantId &&
+        tenantAccessValidated &&
+        activeSucursalId &&
+        !isDebtLocked &&
+        hasSalesAccess(rol, salesAccessGranted) &&
+        canUseFeature(plan, "digital_menu") && (
+          <IncomingOrderPrompt
+            key={`${tenantId}:${activeSucursalId}`}
+            tenantId={tenantId}
+            sucursalId={activeSucursalId}
+            onOpenPedidos={() => navigate("/pedidos")}
+          />
+        )}
       {upsellType !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-all duration-300">
           <div className="bg-[#131313] border border-[rgba(255,144,109,0.3)] rounded-[20px] shadow-[0px_0px_40px_rgba(255,144,109,0.25)] max-w-[400px] w-full p-7 relative overflow-hidden">

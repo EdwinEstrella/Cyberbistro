@@ -4,38 +4,29 @@ import {
   Palette,
   QrCode,
   ShoppingBag,
-  Sliders,
   UtensilsCrossed,
 } from "lucide-react";
-import type { MenuWorkspaceTabId } from "../MenuWorkspacePage";
+import type { DigitalMenuTabId } from "../lib/digitalMenuTabs";
+import type { WebDish } from "../lib/webDishes";
 
 export interface ResumenTabProps {
-  activeDishCount: number;
-  soldOutDishCount: number;
-  categoryCount: number;
-  modifierGroupCount: number;
-  canUseDigitalMenu: boolean;
+  dishes: readonly WebDish[];
   digitalMenuEnabled: boolean;
-  onSelectTab: (tabId: MenuWorkspaceTabId) => void;
+  onSelectTab: (tabId: DigitalMenuTabId) => void;
+  onOpenLocalMenu: () => void;
 }
 
 const QUICK_ACCESS_CARDS: ReadonlyArray<{
-  tab: MenuWorkspaceTabId;
+  tab: DigitalMenuTabId;
   title: string;
   desc: string;
   icon: typeof UtensilsCrossed;
 }> = [
   {
-    tab: "menu",
-    title: "Catálogo de platos",
-    desc: "Crea y organiza platos, precios y categorías.",
+    tab: "platos",
+    title: "Fotos y visibilidad",
+    desc: "Foto, nombre público y qué platos se muestran.",
     icon: UtensilsCrossed,
-  },
-  {
-    tab: "opciones",
-    title: "Opciones y adicionales",
-    desc: "Grupos reutilizables de modificadores.",
-    icon: Sliders,
   },
   {
     tab: "horarios",
@@ -64,49 +55,31 @@ const QUICK_ACCESS_CARDS: ReadonlyArray<{
 ];
 
 export function ResumenTab({
-  activeDishCount,
-  soldOutDishCount,
-  categoryCount,
-  modifierGroupCount,
-  canUseDigitalMenu,
+  dishes,
   digitalMenuEnabled,
   onSelectTab,
+  onOpenLocalMenu,
 }: ResumenTabProps) {
+  const stats = [
+    { label: "Visibles", value: dishes.filter((dish) => dish.visible).length },
+    { label: "Ocultos", value: dishes.filter((dish) => !dish.visible).length },
+    { label: "Sin foto", value: dishes.filter((dish) => !dish.imageUrl).length },
+    { label: "Agotados hoy", value: dishes.filter((dish) => dish.soldOutToday).length },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Platos activos
+        {stats.map((stat) => (
+          <div key={stat.label} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              {stat.label}
+            </div>
+            <div className="mt-1 font-['Space_Grotesk'] text-2xl font-bold text-foreground tabular-nums">
+              {stat.value}
+            </div>
           </div>
-          <div className="mt-1 font-['Space_Grotesk'] text-2xl font-bold text-foreground tabular-nums">
-            {activeDishCount}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Agotados
-          </div>
-          <div className="mt-1 font-['Space_Grotesk'] text-2xl font-bold text-foreground tabular-nums">
-            {soldOutDishCount}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Categorías
-          </div>
-          <div className="mt-1 font-['Space_Grotesk'] text-2xl font-bold text-foreground tabular-nums">
-            {categoryCount}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Grupos de opciones
-          </div>
-          <div className="mt-1 font-['Space_Grotesk'] text-2xl font-bold text-foreground tabular-nums">
-            {modifierGroupCount}
-          </div>
-        </div>
+        ))}
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
@@ -120,16 +93,12 @@ export function ResumenTab({
             </span>
             <span
               className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                canUseDigitalMenu && digitalMenuEnabled
+                digitalMenuEnabled
                   ? "bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20"
                   : "bg-muted text-muted-foreground border-border"
               }`}
             >
-              {canUseDigitalMenu
-                ? digitalMenuEnabled
-                  ? "Sí"
-                  : "No"
-                : "No (Plan Profesional+)"}
+              {digitalMenuEnabled ? "Sí" : "No"}
             </span>
           </div>
         </div>
@@ -142,6 +111,18 @@ export function ResumenTab({
           <ArrowRight className="size-3.5" />
         </button>
       </div>
+
+      <p className="text-xs text-muted-foreground">
+        Los platos, precios y categorías se crean en{" "}
+        <button
+          type="button"
+          onClick={onOpenLocalMenu}
+          className="text-xs text-primary font-semibold hover:underline cursor-pointer"
+        >
+          Menú
+        </button>{" "}
+        y aparecen aquí solos.
+      </p>
 
       <div className="space-y-3">
         <h2 className="font-['Space_Grotesk'] text-sm font-bold text-foreground uppercase tracking-wider">

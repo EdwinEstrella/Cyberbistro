@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { MenuWorkspacePage } from "../menu/MenuWorkspacePage";
+import { DigitalMenuPage } from "../menu/DigitalMenuPage";
 import { canUseFeature, type Plan } from "../../shared/lib/planFeatures";
 import { getMenuLinkLimit } from "./lib/menuLinkLimits";
 
@@ -114,7 +114,7 @@ vi.mock("./components/MenuLinksList", () => ({
 function renderEnlaceTab() {
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={["/menu-links?tab=enlace"]}>
-      <MenuWorkspacePage />
+      <DigitalMenuPage />
     </MemoryRouter>
   );
 }
@@ -152,7 +152,7 @@ describe("Menú Workspace Enlace y QR - Plan Gating & Section Visibility", () =>
     it("renders login prompt when tenantId is null", () => {
       mockAuth.tenantId = null;
       const html = renderEnlaceTab();
-      expect(html).toContain("Inicia sesión para administrar el menú.");
+      expect(html).toContain("Inicia sesión para administrar el menú digital.");
     });
 
     it("on Profesional plan: renders QR/share section, and Links de empresa section is locked with upsell to Empresarial", () => {
