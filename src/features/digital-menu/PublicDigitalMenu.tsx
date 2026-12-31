@@ -263,6 +263,8 @@ export function PublicDigitalMenu() {
       }
       if (msg.toLowerCase().includes("código de mesa incorrecto")) {
         setMesaCodeError("Código incorrecto. Verifica el código en la mesa.");
+      } else if (msg.toLowerCase().includes("un pedido activo")) {
+        setError("Ya tienes un pedido activo. Pide ayuda al personal para agregar más.");
       } else {
         setError(msg);
       }
