@@ -616,7 +616,7 @@ export function Cierre() {
     }
 
     if (pend.length) {
-      setPrintMsg(`No se puede cerrar el ciclo: tenés ${pend.length} consumo(s) pendiente(s) por cobrar en las mesas.`);
+      setPrintMsg(`No se puede cerrar el ciclo: tienes ${pend.length} consumo(s) pendiente(s) por cobrar en las mesas.`);
       setPrinting(false);
       return;
     }
@@ -655,11 +655,12 @@ export function Cierre() {
     const cxcCiclo = (cxcAll as any[]) ?? [];
     const totalGastosCiclo = gastosCiclo.reduce((s, gasto) => s + Number(gasto.monto), 0);
     const totalGastosEfectivoCiclo = sumCashExpenses(gastosCiclo);
-    const pag = facturasCiclo.filter((f: any) => f.estado === "pagada");
+    const resumenCiclo = summarizeCycleSales(facturasCiclo, cxcCiclo);
 
-    if (pag.length === 0 && cxcCiclo.length === 0) {
+    // Discarding a cycle would leave its credit sales and expenses without one.
+    if (resumenCiclo.cantidadVentas === 0 && cxcCiclo.length === 0 && gastosCiclo.length === 0) {
       await writeCycleDiscard({ tenantId, cycleId: currentCycle.id });
-      setPrintMsg(`Ciclo #${currentCycle.cycle_number} descartado porque no tuvo ventas. Puedes iniciarlo de nuevo.`);
+      setPrintMsg(`Ciclo #${currentCycle.cycle_number} descartado porque no tuvo ventas ni gastos. Puedes iniciarlo de nuevo.`);
       triggerImmediateSync();
       setPrinting(false);
       await cargar();
@@ -682,25 +683,19 @@ export function Cierre() {
     }
 
     if (tenantData) {
-      const cxcCiclo = (cxcAll as any[]) ?? [];
-      const totalCxcCiclo = cxcCiclo.reduce((s, p) => s + Number(p.monto), 0);
-      const totalPag = pag.reduce((s: number, f: any) => s + Number(f.total), 0) + totalCxcCiclo;
-
-      const metMap = new Map<string, any>();
-      for (const f of pag) { const k = f.metodo_pago || "otro"; const cur = metMap.get(k) ?? { etiqueta: etiquetaMetodo(k), cantidad: 0, total: 0 }; cur.cantidad++; cur.total += Number(f.total); metMap.set(k, cur); }
-      for (const p of cxcCiclo) { const k = p.metodo_pago || "otro"; const cur = metMap.get(k) ?? { etiqueta: etiquetaMetodo(k), cantidad: 0, total: 0 }; cur.cantidad++; cur.total += Number(p.monto); metMap.set(k, cur); }
-
+      const porMetodo = resumenCiclo.porMetodo.map(({ metodo, ...v }) => ({ etiqueta: etiquetaMetodo(metodo), ...v }));
       const { paperWidthMm } = getThermalPrintSettings();
       const html = buildCierreDiaReceiptHtml(tenantData as any, {
         fechaOperacion: ymdToLongLabel(fecha), cicloNumero: currentCycle.cycle_number, generadoEn: formatCycleDateTime(now), generadoAtIso: now, abiertoAtIso: getCycleStartIso(currentCycle), cerradoAtIso: now,
-        facturasPagadas: facturasCiclo.length,
-        totalPagado: totalPag, subtotalPagado: facturasCiclo.reduce((s: number, f: any) => s + Number(f.subtotal), 0), itbisPagado: facturasCiclo.reduce((s: number, f: any) => s + Number(f.itbis), 0), propinaPagado: facturasCiclo.reduce((s: number, f: any) => s + Number(f.propina ?? 0), 0),
-        porMetodo: [...metMap.values()].sort((a, b) => b.total - a.total),
-        gastosTotal: totalGastosCiclo, gastosCantidad: gastosCiclo.length, netoOperativo: totalPag - totalGastosCiclo,
+        facturasPagadas: resumenCiclo.cantidadVentas,
+        totalPagado: resumenCiclo.totalPagado, subtotalPagado: resumenCiclo.subtotalPagado, itbisPagado: resumenCiclo.itbisPagado, propinaPagado: resumenCiclo.propinaPagado,
+        totalCredito: resumenCiclo.totalCredito,
+        porMetodo,
+        gastosTotal: totalGastosCiclo, gastosCantidad: gastosCiclo.length, netoOperativo: resumenCiclo.totalPagado - totalGastosCiclo,
         efectivoInicial: Number(currentCycle.efectivo_inicial ?? 0),
         cajaEsperada: calculateExpectedCashDrawer({
           efectivoInicial: Number(currentCycle.efectivo_inicial ?? 0),
-          efectivoVentas: [...metMap.values()].find((m: any) => m.etiqueta === "Efectivo")?.total ?? 0,
+          efectivoVentas: porMetodo.find((m) => m.etiqueta === "Efectivo")?.total ?? 0,
           efectivoGastos: totalGastosEfectivoCiclo,
         }),
       }, paperWidthMm);
@@ -714,7 +709,7 @@ export function Cierre() {
         // dialog, no printer, or a driver error). Say so explicitly — printed_at
         // stays NULL on purpose, and silence would look like a sync failure.
         setPrintWarn(true);
-        setPrintMsg(`Ciclo cerrado, pero la impresión NO se completó${res.error ? `: ${res.error}` : " (cancelada o sin impresora)"}. El ciclo quedó sin marcar como impreso; podés reimprimir el reporte Z.`);
+        setPrintMsg(`Ciclo cerrado, pero la impresión NO se completó${res.error ? `: ${res.error}` : " (cancelada o sin impresora)"}. El ciclo quedó sin marcar como impreso; puedes reimprimirlo en Analíticas.`);
       }
     }
     setPrinting(false); await cargar();
@@ -780,11 +775,12 @@ export function Cierre() {
            </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-7 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               { label: "Total Cobrado", val: RD(resumen.totalPagado), color: "text-green-600 dark:text-green-400" },
-              { label: "Facturas", val: resumen.facturas.length, color: "text-foreground" },
+              { label: "Facturas", val: resumen.cantidadVentas, color: "text-foreground" },
                { label: "Gastos", val: RD(resumenGastos.total), color: "text-primary" },
+              { label: "Vendido a crédito", val: RD(resumen.totalCredito), color: "text-foreground" },
               { label: "Propina legal", val: RD(resumen.propinaPagado), color: "text-foreground" },
               { label: "Neto", val: RD(resumenGastos.neto), color: resumenGastos.neto >= 0 ? "text-green-600 dark:text-green-400" : "text-destructive" },
               { label: "Efectivo inicial", val: RD(efectivoInicial), color: "text-foreground" },

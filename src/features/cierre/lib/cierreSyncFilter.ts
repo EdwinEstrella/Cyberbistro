@@ -3,6 +3,7 @@ export const CIERRE_RELEVANT_TABLES = [
   'consumos',
   'facturas',
   'gastos',
+  'cxc_pagos',
   'gasto_categorias',
   'mesas_estado',
   'comandas',

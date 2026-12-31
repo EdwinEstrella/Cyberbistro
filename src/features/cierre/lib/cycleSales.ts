@@ -16,11 +16,14 @@ export interface CycleCxcPayment {
 }
 
 /**
- * Sales summary of a cash cycle. Credit notes (E34) reverse a sale and the refund is booked as an
- * expense, so they are excluded from every sales figure but kept in the returned list.
+ * Sales summary of a cash cycle, the same one for the screen and the printed report.
+ * Only money that came in counts as collected: paid invoices plus what credit customers paid.
+ * A credit sale (pendiente) is reported apart, and counted when it is collected. Credit notes (E34)
+ * reverse a sale and the refund is booked as an expense, so they never count as a sale.
  */
 export function summarizeCycleSales<T extends CycleSaleInvoice>(facturas: T[], cxcPagos: CycleCxcPayment[]) {
-  const sales = facturas.filter(isSaleInvoice);
+  const sales = facturas.filter((f) => isSaleInvoice(f) && f.estado === "pagada");
+  const credit = facturas.filter((f) => isSaleInvoice(f) && f.estado === "pendiente");
   const totalFacturas = sales.reduce((s, f) => s + Number(f.total), 0);
   const subtotal = sales.reduce((s, f) => s + Number(f.subtotal), 0);
   const itbis = sales.reduce((s, f) => s + Number(f.itbis), 0);
@@ -43,7 +46,8 @@ export function summarizeCycleSales<T extends CycleSaleInvoice>(facturas: T[], c
     byMethod.set(k, cur);
   }
   return {
-    facturas,
+    cantidadVentas: sales.length + credit.length,
+    totalCredito: credit.reduce((s, f) => s + Number(f.total), 0),
     totalPagado: totalFacturas + totalCxc,
     subtotalPagado: subtotal,
     itbisPagado: itbis,

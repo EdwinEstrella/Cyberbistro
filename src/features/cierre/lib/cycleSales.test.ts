@@ -29,8 +29,17 @@ describe("summarizeCycleSales", () => {
     expect(withNote.porMetodo).toEqual([{ metodo: "efectivo", cantidad: 1, total: 128 }]);
   });
 
-  it("keeps the credit note in the returned list so lists still show it", () => {
-    const note = sale({ id: "nc", estado: "nota_credito" });
-    expect(summarizeCycleSales([sale(), note], []).facturas).toHaveLength(2);
+  it("counts a credit sale when it is collected, not when it is sold", () => {
+    const credit = sale({ id: "cr", estado: "pendiente", metodo_pago: "fiado", total: 500 });
+    const sold = summarizeCycleSales([sale(), credit], []);
+    expect(sold).toMatchObject({ totalPagado: 128, totalCredito: 500, cantidadVentas: 2, subtotalPagado: 100 });
+    expect(sold.porMetodo).toEqual([{ metodo: "efectivo", cantidad: 1, total: 128 }]);
+    const collected = summarizeCycleSales([sale(), credit], [{ metodo_pago: "transferencia", monto: 500 }]);
+    expect(collected.totalPagado).toBe(628);
+  });
+
+  it("ignores cancelled invoices and credit notes in the number of sales", () => {
+    const rows = [sale(), sale({ id: "x", estado: "cancelada" }), sale({ id: "nc", estado: "nota_credito" })];
+    expect(summarizeCycleSales(rows, [])).toMatchObject({ cantidadVentas: 1, totalPagado: 128 });
   });
 });

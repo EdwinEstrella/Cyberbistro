@@ -18,13 +18,12 @@ export interface PaymentInput {
   notas?: string;
 }
 
-/** Cash needs an open cycle, because it goes into the drawer. Other methods carry no cycle. */
+/** Every collection belongs to the open cycle. Cash requires one, because it goes into the drawer. */
 async function cashCycleId(
   tenantId: string,
   sucursalId: string | null,
   metodoPago: PaymentInput["metodoPago"]
 ): Promise<string> {
-  if (metodoPago !== "efectivo") return "";
   const cycles = await readLocalMirror<{
     id: string;
     closed_at: string | null;
@@ -37,6 +36,7 @@ async function cashCycleId(
     .sort((a, b) => b.opened_at.localeCompare(a.opened_at))[0];
 
   if (!active) {
+    if (metodoPago !== "efectivo") return "";
     throw new Error("No hay un ciclo operativo abierto para registrar un pago en efectivo.");
   }
   return active.id;

@@ -98,6 +98,8 @@ describe("accountsReceivableService", () => {
     );
     expect(payCall).toBeDefined();
     expect((payCall?.[0] as any)?.payload?.monto).toBe(20.00);
+    // A transfer is not in the drawer, but the cycle report must show it.
+    expect((payCall?.[0] as any)?.payload?.cycle_id).toBe("cycle-active-456");
 
     // Check debt update
     const debtCall = vi.mocked(enqueueLocalWrite).mock.calls.find(
