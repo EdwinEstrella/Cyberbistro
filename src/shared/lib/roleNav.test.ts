@@ -98,6 +98,14 @@ describe("invoice permissions by role", () => {
 });
 
 describe("app route permissions by role", () => {
+  it("lets sales open every screen their menu shows", () => {
+    for (const path of ["/pedidos", "/clientes", "/cuentas-cobrar", "/cuentas-pagar"]) {
+      expect(isAppRouteAllowed("cajera", path)).toBe(true);
+      expect(isAppRouteAllowed("mesero", path)).toBe(false);
+      expect(isAppRouteAllowed("cocina", path)).toBe(false);
+    }
+  });
+
   it("allows contabilidad and cajera to access /historial and legacy /fiscal", () => {
     expect(isAppRouteAllowed("cajera", "/historial")).toBe(true);
     expect(isAppRouteAllowed("cajera", "/fiscal")).toBe(true);

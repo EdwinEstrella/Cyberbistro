@@ -65,6 +65,10 @@ const SALES_PATHS: readonly string[] = [
   GASTOS_PATH,
   NOMINA_PATH,
   BILLING_PATH,
+  "/pedidos",
+  "/clientes",
+  "/cuentas-cobrar",
+  "/cuentas-pagar",
   HISTORIAL_PATH,
   "/fiscal",
 ];
