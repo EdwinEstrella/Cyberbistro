@@ -529,18 +529,16 @@ export function Dashboard() {
     return () => { cancelled = true; };
   }, [authLoading, tenantId, activeSucursalId, sucursalLoading]);
 
+  // Once per navigation: loading the account updates `mesas`, which must not select (and clear) it again.
+  const handledNavigationRef = useRef<string | null>(null);
   useEffect(() => {
-    if (mesas.length > 0 && location.state && (location.state as any).selectMesaNumero) {
-      const mesaToSelect = mesas.find((m) => m.numero === (location.state as any).selectMesaNumero);
-      if (mesaToSelect) {
-        setMesaConsumos([]);
-        setMesaAccountLoading(true);
-        setSelectedMesa(mesaToSelect);
-        // Clear state so it doesn't re-trigger
-        window.history.replaceState({}, document.title);
-      }
-    }
-  }, [mesas, location.state]);
+    const mesaNumero = (location.state as { selectMesaNumero?: number } | null)?.selectMesaNumero;
+    if (!mesaNumero || handledNavigationRef.current === location.key) return;
+    const mesaToSelect = mesas.find((m) => m.numero === mesaNumero);
+    if (!mesaToSelect) return;
+    handledNavigationRef.current = location.key;
+    setSelectedMesa(mesaToSelect);
+  }, [mesas, location.state, location.key]);
 
   const categoryOrder = menuCategories.map((category) => category.nombre);
   const categoryColorMap = useMemo(
@@ -2030,6 +2028,7 @@ export function Dashboard() {
             <button
               onClick={openPaymentModal}
               disabled={
+                sending ||
                 !billingReady ||
                 (selectedMesa
                   ? mesaAccountLoading || mesaConsumos.length === 0
