@@ -616,6 +616,7 @@ export function Cierre() {
     }
 
     if (pend.length) {
+      setPrintWarn(true);
       setPrintMsg(`No se puede cerrar el ciclo: tienes ${pend.length} consumo(s) pendiente(s) por cobrar en las mesas.`);
       setPrinting(false);
       return;
@@ -644,6 +645,7 @@ export function Cierre() {
     } catch (err) {
       // Never close on missing data: an empty result would discard a cycle that did have sales.
       console.error("Error cargando los datos del ciclo:", err);
+      setPrintWarn(true);
       setPrintMsg("No se cerró el ciclo: no se pudieron cargar todas las ventas. Revisa la conexión e inténtalo de nuevo.");
       setPrinting(false);
       return;
@@ -846,9 +848,9 @@ export function Cierre() {
                     </div>
                  )}
                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="bg-primary/5 border border-primary/20 p-4 rounded-xl"><div className="text-[10px] font-bold text-primary uppercase mb-1">Mesas con deuda</div><div className="text-primary font-bold text-lg">{resumenCuentasAbiertas.mesasDistintas} mesas</div></div>
-                    <div className="bg-muted/50 p-4 rounded-xl border border-border"><div className="text-[10px] font-bold text-muted-foreground uppercase mb-1">Subtotal</div><div className="text-foreground font-bold text-lg">{RD(resumenCuentasAbiertas.subtotal)}</div></div>
-                    <div className="bg-muted/50 p-4 rounded-xl border border-border"><div className="text-[10px] font-bold text-muted-foreground uppercase mb-1">Total est.</div><div className="text-foreground font-bold text-lg">{RD(resumenCuentasAbiertas.totalEst)}</div></div>
+                    <div className="bg-primary/5 border border-primary/20 p-4 rounded-xl"><div className="text-[10px] font-bold text-primary uppercase mb-1">Mesas con deuda</div><div className="text-primary font-bold text-lg">{resumenCuentasAbiertas.mesasDistintas} {resumenCuentasAbiertas.mesasDistintas === 1 ? "mesa" : "mesas"}</div></div>
+                    <div className="bg-muted/50 p-4 rounded-xl border border-border"><div className="text-[10px] font-bold text-muted-foreground uppercase mb-1">Sin ITBIS</div><div className="text-foreground font-bold text-lg">{RD(resumenCuentasAbiertas.subtotal)}</div></div>
+                    <div className="bg-muted/50 p-4 rounded-xl border border-border"><div className="text-[10px] font-bold text-muted-foreground uppercase mb-1">Con ITBIS</div><div className="text-foreground font-bold text-lg">{RD(resumenCuentasAbiertas.totalEst)}</div></div>
                  </div>
                  <div className="space-y-2">
                     <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest ml-1">Detalle por mesa</div>
