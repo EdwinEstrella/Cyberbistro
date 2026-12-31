@@ -1163,7 +1163,7 @@ export function MesaCloseAccountModal({
         <div className="flex-1 overflow-y-auto md:overflow-hidden p-6 relative z-10 grid grid-cols-1 md:grid-cols-12 gap-6 min-h-0">
           
           {/* Left Column: Items, Split breakdown, and Totals */}
-          <div className="md:col-span-7 flex flex-col gap-4 md:overflow-hidden h-full">
+          <div className="md:col-span-7 flex flex-col gap-4 md:overflow-y-auto custom-scrollbar h-full">
             {/* Split Account Switcher */}
             {mesaConsumos.length > 1 && (
               <div className="flex items-center justify-between bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4 transition-all hover:border-zinc-800 shrink-0">
@@ -1243,7 +1243,8 @@ export function MesaCloseAccountModal({
             )}
 
             {/* Items List Wrapper */}
-            <div className="flex-1 flex flex-col min-h-0">
+            {/* Al dividir, la lista conserva su alto y la columna se desplaza: ahí se elige quién paga cada plato. */}
+            <div className={`flex-1 flex flex-col ${splitMode ? "min-h-[230px]" : "min-h-0"}`}>
               <span className="text-white font-['Space_Grotesk',sans-serif] font-bold text-[11px] uppercase tracking-[1px] mb-3 px-1">
                 Detalle del Consumo
               </span>
