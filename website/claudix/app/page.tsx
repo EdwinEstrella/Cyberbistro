@@ -27,6 +27,7 @@ import {
   Users2,
   Building2
 } from "lucide-react";
+import Link from "next/link";
 import { HeroSection } from "./components/HeroSection";
 import { FeatureCard } from "./components/FeatureCard";
 import { PricingCard } from "./components/PricingCard";
@@ -48,6 +49,7 @@ export default function LandingPage() {
             <a href="#features" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Funciones</a>
             <a href="#pricing" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Planes</a>
             <a href="#plan-details" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Detalle de Planes</a>
+            <Link href="/videos" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Videos</Link>
             <a href="https://wa.me/18095968986" target="_blank" rel="noopener noreferrer" className="contents">
               <button className="gradient-primary text-primary-foreground px-6 py-2.5 text-sm font-semibold rounded-full hover:shadow-lg hover:shadow-primary/25 hover:scale-105 transition-all duration-300 border-none cursor-pointer">
                 Solicitar Demo
@@ -397,6 +399,7 @@ export default function LandingPage() {
             <div className="flex flex-col gap-6">
               <h5 className="text-xs font-bold text-primary tracking-[2px] uppercase">Empresa</h5>
               <span className="text-base text-muted-foreground">@azokiallc</span>
+              <Link href="/videos" className="text-base text-muted-foreground hover:text-foreground transition-colors">Videos tutoriales</Link>
               <a href="https://azokia.com" className="flex items-center gap-3 text-base text-muted-foreground hover:text-foreground transition-colors group">
                 <Globe size={18} className="text-primary/50 group-hover:text-primary transition-colors" />
                 azokia.com
