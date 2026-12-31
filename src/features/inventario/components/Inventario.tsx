@@ -80,6 +80,12 @@ function formatDateTime(iso: string): string {
   return dateTimeFormatter.format(new Date(iso));
 }
 
+/** Sales are stored with the fixed reason "Sale" by the server and the desktop app. */
+function movementReason(row: MovimientoRow): string {
+  if (row.tipo === "salida" && row.motivo === "Sale") return "Venta";
+  return row.motivo || row.referencia || "-";
+}
+
 export function Inventario() {
   const { tenantId, user, plan, loading: authLoading } = useAuth();
   const { activeSucursalId } = useSucursal();
@@ -960,13 +966,13 @@ export function Inventario() {
                                 </span>
                               </td>
                               <td className="px-4 py-2.5 font-['Space_Grotesk',sans-serif] font-bold">
-                                {row.tipo === 'entrada' ? '+' : '-'}{row.cantidad}
+                                {Number(row.stock_despues) >= Number(row.stock_antes) ? '+' : '-'}{row.cantidad}
                               </td>
                               <td className="px-4 py-2.5 text-[#adaaaa] font-['Space_Grotesk',sans-serif]">
                                 {row.stock_despues} {insumo?.unidad_base}
                               </td>
-                              <td className="px-4 py-2.5 text-[#adaaaa] truncate max-w-[200px]" title={row.motivo || ""}>
-                                {row.motivo || row.referencia || "-"}
+                              <td className="px-4 py-2.5 text-[#adaaaa] truncate max-w-[200px]" title={movementReason(row)}>
+                                {movementReason(row)}
                               </td>
                             </tr>
                           );
