@@ -314,7 +314,7 @@ export function Tables() {
             <div className="p-6 border-b border-border flex justify-between items-center shrink-0">
               <div>
                 <h2 className="text-xl font-bold font-['Space_Grotesk'] text-foreground">Códigos de Mesas</h2>
-                <p className="text-xs text-muted-foreground mt-1">Imprimi estos códigos para las mesas físicas.</p>
+                <p className="text-xs text-muted-foreground mt-1">Imprime estos códigos para las mesas físicas.</p>
               </div>
               <button onClick={() => setShowCodes(false)} className="text-muted-foreground hover:text-foreground text-2xl font-bold p-2 cursor-pointer bg-transparent border-none">×</button>
             </div>

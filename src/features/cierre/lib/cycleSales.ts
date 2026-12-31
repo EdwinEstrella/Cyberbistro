@@ -18,8 +18,8 @@ export interface CycleCxcPayment {
 /**
  * Sales summary of a cash cycle, the same one for the screen and the printed report.
  * Only money that came in counts as collected: paid invoices plus what credit customers paid.
- * A credit sale (pendiente) is reported apart, and counted when it is collected. Credit notes (E34)
- * reverse a sale and the refund is booked as an expense, so they never count as a sale.
+ * A credit sale (pendiente) is reported apart, and counted when it is collected. A credit note (E34)
+ * cancels its original sale, so neither of the two counts.
  */
 export function summarizeCycleSales<T extends CycleSaleInvoice>(facturas: T[], cxcPagos: CycleCxcPayment[]) {
   const sales = facturas.filter((f) => isSaleInvoice(f) && f.estado === "pagada");

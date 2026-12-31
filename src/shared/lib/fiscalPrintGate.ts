@@ -9,7 +9,7 @@ import { readLocalInvoices } from "../../features/billing/lib/invoicesLocal";
 
 export const FISCAL_GATE_WAITING_MESSAGE = "Esperando aprobación DGII…";
 export const FISCAL_GATE_PENDING_CONFIRMATION_MESSAGE =
-  "El comprobante se imprimirá cuando la DGII lo confirme. Podés reimprimirlo desde Historial / Notas de crédito.";
+  "El comprobante se imprimirá cuando la DGII lo confirme. Puedes reimprimirlo desde Historial / Notas de crédito.";
 
 /** Foreground wait for DGII at checkout: 30 s in total. After that the job moves to the background queue. */
 export const DEFAULT_POLL_DELAYS = [2000, 3000, 5000, 5000, 5000, 5000, 5000];
