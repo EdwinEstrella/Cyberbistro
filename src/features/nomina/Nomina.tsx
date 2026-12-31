@@ -307,7 +307,7 @@ export function Nomina() {
       periodo: previewPayment.period,
       frecuencia: previewPayment.frequency,
       fechaPagoIso: paymentDateIso,
-      salarioBase: previewPayment.baseSalaryCents / 100,
+      salarioBase: previewPayment.periodSalaryCents / 100,
       adicionales: previewPayment.adjustmentsDeltaCents > 0 ? previewPayment.adjustmentsDeltaCents / 100 : 0,
       deducciones: previewPayment.adjustmentsDeltaCents < 0 ? Math.abs(previewPayment.adjustmentsDeltaCents) / 100 : 0,
       totalDebido: previewPayment.totalDueCents / 100,
