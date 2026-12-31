@@ -1741,7 +1741,7 @@ export function Billing() {
                                <div className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-4">Por Método de Pago</div>
                                <div className="space-y-3">
                                   {entry.methodBreakdown.length > 0 ? entry.methodBreakdown.map((met, idx) => {
-                                    const percent = entry.totalSold > 0 ? (met.total / entry.totalSold) * 100 : 0;
+                                    const percent = entry.totalCollected > 0 ? (met.total / entry.totalCollected) * 100 : 0;
                                     return (
                                       <div key={idx} className="p-3.5 rounded-xl border border-black/5 dark:border-white/5 bg-muted/20 flex flex-col gap-2">
                                         <div className="flex justify-between items-start">

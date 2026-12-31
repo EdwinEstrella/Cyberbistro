@@ -178,7 +178,7 @@ export function NotasCredito() {
         <header className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold">Notas de crédito</h1>
-            <p className="text-sm text-muted-foreground">Anulá facturas e-CF aceptadas (E31/E32) dentro de los 30 días.</p>
+            <p className="text-sm text-muted-foreground">Anula facturas e-CF aceptadas (E31/E32) dentro de los 30 días.</p>
           </div>
           <button type="button" onClick={() => void reload()} aria-label="Actualizar" className="size-10 rounded-lg bg-muted flex items-center justify-center">
             <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
