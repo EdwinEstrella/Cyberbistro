@@ -2381,9 +2381,9 @@ export function Dashboard() {
                         value={takeoutCustomer}
                         onChange={(customer) => {
                           setTakeoutCustomer(customer);
-                          if (customer) setTakeoutCustomerName(customer.name);
+                          setTakeoutCustomerName(customer?.name ?? orderToCharge?.customerName ?? "");
                         }}
-                        onQueryChange={setTakeoutCustomerName}
+                        onQueryChange={(query) => setTakeoutCustomerName(query || (orderToCharge?.customerName ?? ""))}
                         compact
                       />
                     </div>
@@ -2393,7 +2393,9 @@ export function Dashboard() {
                       </div>
                     )}
                     <p className="px-1 text-[11px] font-['Inter',sans-serif] text-zinc-500">
-                      Si no seleccionás un cliente, el nombre escrito se imprimirá sin crear un registro nuevo.
+                      {orderToCharge && !takeoutCustomer
+                        ? `La factura sale a nombre de ${takeoutCustomerName}. Elige un cliente solo si quieres cambiarlo.`
+                        : "Si no seleccionás un cliente, el nombre escrito se imprimirá sin crear un registro nuevo."}
                     </p>
                   </div>
 
