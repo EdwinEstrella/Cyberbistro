@@ -232,7 +232,7 @@ export function DishEditor({
                 : "bg-amber-500/12 text-amber-600 dark:text-amber-400"
             }`}
           >
-            {form.disponible ? "Activo" : "Inactivo"}
+            {form.disponible ? "Activo" : "Apagado"}
           </span>
           <button
             type="button"
@@ -371,9 +371,9 @@ export function DishEditor({
 
             <div className="flex items-center justify-between rounded-[12px] border border-border bg-background/60 px-3.5 py-2.5">
               <div>
-                <div className="text-xs font-semibold text-foreground">Disponible</div>
+                <div className="text-xs font-semibold text-foreground">Activo</div>
                 <div className="text-[11px] text-muted-foreground">
-                  Se puede vender en caja y mesas
+                  Apagado no sale en caja, en mesas ni en la web
                 </div>
               </div>
               <button

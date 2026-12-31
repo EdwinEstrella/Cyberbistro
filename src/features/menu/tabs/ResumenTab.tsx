@@ -11,6 +11,8 @@ import type { DigitalMenuTabId } from "../lib/digitalMenuTabs";
 import type { WebDish } from "../lib/webDishes";
 
 export interface ResumenTabProps {
+  /** Active dishes of the local menu: what tables see. */
+  tableDishCount: number;
   dishes: readonly WebDish[];
   digitalMenuEnabled: boolean;
   onSelectTab: (tabId: DigitalMenuTabId) => void;
@@ -31,14 +33,14 @@ const QUICK_ACCESS_CARDS: ReadonlyArray<{
   },
   {
     tab: "platos",
-    title: "Platos y precios",
-    desc: "Qué platos se ofrecen en línea, con su foto y descripción.",
+    title: "Platos",
+    desc: "Foto, nombre y descripción de cada plato.",
     icon: UtensilsCrossed,
   },
   {
     tab: "horarios",
     title: "Horarios y calendarios",
-    desc: "Asigna menús por día de la semana.",
+    desc: "Qué platos se piden cada día con envío o para recoger.",
     icon: Calendar,
   },
   {
@@ -62,21 +64,21 @@ const QUICK_ACCESS_CARDS: ReadonlyArray<{
 ];
 
 export function ResumenTab({
+  tableDishCount,
   dishes,
   digitalMenuEnabled,
   onSelectTab,
   onOpenLocalMenu,
 }: ResumenTabProps) {
   const stats = [
-    { label: "Visibles", value: dishes.filter((dish) => dish.visible).length },
-    { label: "Ocultos", value: dishes.filter((dish) => !dish.visible).length },
+    { label: "En la mesa", value: tableDishCount },
+    { label: "Con envío", value: dishes.filter((dish) => dish.plato.disponible).length },
     { label: "Sin foto", value: dishes.filter((dish) => !dish.imageUrl).length },
-    { label: "Agotados hoy", value: dishes.filter((dish) => dish.soldOutToday).length },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-3 gap-4">
         {stats.map((stat) => (
           <div key={stat.label} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
             <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">

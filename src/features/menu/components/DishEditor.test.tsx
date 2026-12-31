@@ -150,14 +150,14 @@ describe("DishEditor", () => {
     expect(html).not.toContain("Disponibilidad");
   });
 
-  it("shows price range in footer when modifier groups are linked and Inactivo pill when unavailable", () => {
+  it("shows price range in footer when modifier groups are linked and Apagado pill when unavailable", () => {
     const html = renderEditor({
       canUseModifiers: true,
       dishGroups: sampleGroups,
       disponible: false,
     });
 
-    expect(html).toContain("Inactivo");
+    expect(html).toContain("Apagado");
     expect(html).toContain("El cliente paga");
     expect(html).toContain("RD$ 350.00 – RD$ 465.00");
   });

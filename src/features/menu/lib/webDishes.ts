@@ -9,8 +9,6 @@ export interface WebDish {
   /** What home delivery pays, before any area fee. The local price is `plato.precio`. */
   price: number;
   imageUrl: string;
-  visible: boolean;
-  soldOutToday: boolean;
 }
 
 const byCategoryAndName = (
@@ -22,7 +20,6 @@ const byCategoryAndName = (
 export function buildWebDishes(
   platos: readonly Plato[],
   menuItems: readonly DigitalMenuItem[],
-  soldOutTodayIds: ReadonlySet<number>,
   pricing: DeliveryPricing
 ): WebDish[] {
   const ownMenu = pricing === "menu";
@@ -38,8 +35,6 @@ export function buildWebDishes(
           name: item?.display_name || plato.nombre,
           price: Number((ownMenu ? item?.precio : null) ?? plato.precio),
           imageUrl: item?.image_url ?? "",
-          visible: item?.visible ?? true,
-          soldOutToday: soldOutTodayIds.has(plato.id),
         },
       ];
     })
@@ -74,7 +69,7 @@ export function parsePriceInput(text: string): number | null {
   return Number(clean);
 }
 
-export type WebDishFilter = "all" | "no_photo" | "hidden";
+export type WebDishFilter = "all" | "no_photo";
 
 export function filterWebDishes(
   dishes: readonly WebDish[],
@@ -84,7 +79,6 @@ export function filterWebDishes(
   const term = search.trim().toLowerCase();
   return dishes.filter((dish) => {
     if (filter === "no_photo" && dish.imageUrl) return false;
-    if (filter === "hidden" && dish.visible) return false;
     if (!term) return true;
     return [dish.name, dish.plato.nombre, dish.plato.categoria ?? ""].some((text) =>
       text.toLowerCase().includes(term)

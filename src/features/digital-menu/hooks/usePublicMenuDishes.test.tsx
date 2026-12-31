@@ -298,16 +298,6 @@ describe("usePublicMenuDishes own prices", () => {
     }
   });
 
-  it("does not lose the digital price when hiding a dish", async () => {
-    const { env, hook } = mount();
-    try {
-      await hook.handleToggleDishVisibility(1, false);
-      expect(vi.mocked(enqueueLocalWrite).mock.calls[0][0].payload).toMatchObject({ visible: false, precio: 275 });
-    } finally {
-      env.cleanup();
-    }
-  });
-
   it("reports a price that was not saved", async () => {
     const { env, hook } = mount();
     try {

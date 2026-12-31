@@ -94,7 +94,7 @@ export function usePublicMenuCalendar({
       const updated = await removePublicMenuCalendar(tenantId, sucursalId, settings);
       onSettingsUpdated(updated);
       toast.success(
-        "Calendario quitado. El menú público mostrará la lista de platos visibles."
+        "Calendario quitado. Tus platos se pueden pedir todos los días."
       );
     } catch (err: unknown) {
       const msg = mapCalendarError(err);

@@ -81,7 +81,7 @@ export function EnvioTab({
       <div>
         <h2 className="font-['Space_Grotesk'] text-base font-bold text-foreground">¿Cómo cobras el envío?</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          En la mesa y al recoger siempre se paga el precio del local.
+          En la mesa se ve siempre tu menú completo. En la mesa y al recoger se paga el precio del local.
         </p>
       </div>
 
@@ -157,8 +157,8 @@ export function EnvioTab({
 
       {pricing === "menu" && ownDishCount === 0 && (
         <p className="rounded-[10px] border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-          Tu menú de envío está vacío: después de guardar, copia tus platos ({missingCount}) en Platos y
-          precios. Hasta entonces no se puede pedir con envío ni para recoger.
+          Tu menú de envío está vacío: después de guardar, copia tus platos ({missingCount}) en Platos.
+          Hasta entonces no se puede pedir con envío ni para recoger.
         </p>
       )}
 
@@ -177,7 +177,7 @@ export function EnvioTab({
             onClick={onOpenDishes}
             className="cursor-pointer rounded-[10px] border border-border px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-muted"
           >
-            Ir a Platos y precios
+            Ir a Platos
           </button>
         )}
       </div>

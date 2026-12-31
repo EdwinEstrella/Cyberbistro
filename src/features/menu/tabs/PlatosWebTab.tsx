@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Copy, ImagePlus, Plus, Search } from "lucide-react";
-import { Switch } from "../../../shared/ui/switch";
 import { EditDishDialog } from "../../digital-menu/components/public-menu/EditDishDialog";
 import type { DishCustomFieldsInput, Plato } from "../../digital-menu/hooks/usePublicMenuDishes";
 import { AddDishesDialog } from "../components/AddDishesDialog";
@@ -10,7 +9,6 @@ import { filterWebDishes, type WebDish, type WebDishFilter } from "../lib/webDis
 const FILTERS: ReadonlyArray<{ id: WebDishFilter; label: string }> = [
   { id: "all", label: "Todos" },
   { id: "no_photo", label: "Sin foto" },
-  { id: "hidden", label: "Ocultos" },
 ];
 
 export interface PlatosWebTabProps {
@@ -29,8 +27,6 @@ export interface PlatosWebTabProps {
   uploadingImage: boolean;
   onImageUpload: (file: File, platoId: number) => Promise<string | null>;
   onSaveCustomFields: (plato: Plato, values: DishCustomFieldsInput) => Promise<void>;
-  onToggleVisibility: (platoId: number, visible: boolean) => Promise<void>;
-  onToggleSoldOutToday: (platoId: number, soldOut: boolean) => Promise<void>;
   onOpenLocalMenu: () => void;
 }
 
@@ -48,8 +44,6 @@ export function PlatosWebTab({
   uploadingImage,
   onImageUpload,
   onSaveCustomFields,
-  onToggleVisibility,
-  onToggleSoldOutToday,
   onOpenLocalMenu,
 }: PlatosWebTabProps) {
   const [search, setSearch] = useState("");
@@ -127,8 +121,8 @@ export function PlatosWebTab({
           {ownMenu
             ? "El precio que pones aquí lo paga solo el que pide con envío. En la mesa, en caja y al recoger se cobra el del Menú. "
             : "El menú digital usa los platos y precios de tu Menú. "}
-          Toca un plato para cambiar su foto, nombre o descripción. Si algo se acabó, toca Agotar
-          hoy: mañana vuelve solo. Lo que ocultas aquí se sigue viendo con el QR de la mesa.{" "}
+          Toca un plato para cambiar su foto, nombre o descripción. Para quitar uno de todos lados,
+          apágalo en el Menú.{" "}
           <button
             type="button"
             onClick={onOpenDelivery}
@@ -151,8 +145,8 @@ export function PlatosWebTab({
 
       {hasCalendar && (
         <p className="rounded-[10px] border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-          Tienes un menú por calendario activo: los platos de cada día salen de Horarios. Mostrar u
-          ocultar aquí solo aplica cuando no hay calendario.
+          Tienes un menú por calendario: con envío y para recoger salen los platos de cada día. En la
+          mesa se ve siempre el menú completo.
         </p>
       )}
 
@@ -196,14 +190,14 @@ export function PlatosWebTab({
           {visibleDishes.map((dish) => (
             <li
               key={dish.plato.id}
-              className="flex flex-wrap items-center gap-3 rounded-[12px] border border-border bg-card p-3"
+              className="flex items-center gap-3 rounded-[12px] border border-border bg-card p-3"
             >
               <button
                 type="button"
                 onClick={() => setEditingId(dish.plato.id)}
                 aria-label={`Personalizar ${dish.name}`}
-                className={`flex basis-full min-w-0 items-center gap-3 text-left cursor-pointer ${
-                  dish.visible ? "" : "opacity-55"
+                className={`flex flex-1 min-w-0 items-center gap-3 text-left cursor-pointer ${
+                  dish.plato.disponible ? "" : "opacity-55"
                 }`}
               >
                 <span className="size-14 rounded-[10px] bg-muted border border-border/60 shrink-0 overflow-hidden flex items-center justify-center text-muted-foreground">
@@ -232,31 +226,6 @@ export function PlatosWebTab({
                   onSave={(price) => onSavePrice(dish.plato, price)}
                 />
               )}
-              <button
-                type="button"
-                aria-pressed={dish.soldOutToday}
-                aria-label={
-                  dish.soldOutToday
-                    ? `Volver a ofrecer ${dish.name} hoy`
-                    : `Marcar ${dish.name} como agotado hoy`
-                }
-                title={dish.soldOutToday ? "Agotado hoy: toca para volver a ofrecerlo" : "Quitarlo del menú digital solo por hoy"}
-                onClick={() => void onToggleSoldOutToday(dish.plato.id, !dish.soldOutToday)}
-                className={`ml-auto shrink-0 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                  dish.soldOutToday
-                    ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                    : "border-border text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {dish.soldOutToday ? "Agotado hoy" : "Agotar hoy"}
-              </button>
-              <Switch
-                checked={dish.visible}
-                onCheckedChange={(checked) => void onToggleVisibility(dish.plato.id, checked)}
-                aria-label={`Mostrar ${dish.name} en el menú digital`}
-                title={dish.visible ? "Se ofrece con envío y para recoger" : "Solo se ve con el QR de la mesa"}
-                className="cursor-pointer"
-              />
             </li>
           ))}
         </ul>

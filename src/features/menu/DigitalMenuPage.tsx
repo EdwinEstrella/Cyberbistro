@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { ExternalLink, RefreshCw } from "lucide-react";
-import { toast } from "sonner";
 import { FeatureGuard } from "../../app/components/FeatureGuard";
 import { useSucursal } from "../../app/context/SucursalContext";
 import { useAuth } from "../../shared/hooks/useAuth";
@@ -13,12 +12,6 @@ import { usePublicMenuDishes } from "../digital-menu/hooks/usePublicMenuDishes";
 import { usePublicMenuSettings } from "../digital-menu/hooks/usePublicMenuSettings";
 import { usePublicMenuShare } from "../digital-menu/hooks/usePublicMenuShare";
 import { usePublicMenuTableQrs } from "../digital-menu/hooks/usePublicMenuTableQrs";
-import { getBusinessToday } from "../menu-links/lib/menuBusinessDate";
-import {
-  fetchSoldOutForDate,
-  normalizeRepoError,
-  togglePlatoSoldOut,
-} from "../menu-links/lib/menuLinksRepo";
 import { parseDeliveryPricing } from "../digital-menu/lib/deliveryPricing";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import { DIGITAL_MENU_TABS, resolveDigitalMenuTab, type DigitalMenuTabId } from "./lib/digitalMenuTabs";
@@ -55,9 +48,6 @@ function DigitalMenuWorkspace() {
   const { formatMoney } = useTenantCurrency();
   const activeTab = resolveDigitalMenuTab(searchParams.get("tab"));
 
-  const [soldOutTodayIds, setSoldOutTodayIds] = useState<ReadonlySet<number>>(() => new Set());
-  const [soldOutVersion, setSoldOutVersion] = useState(0);
-
   const adminData = usePublicMenuAdminData({
     tenantId: tenantId ?? "",
     sucursalId: activeSucursalId,
@@ -86,41 +76,10 @@ function DigitalMenuWorkspace() {
     businessName: settingsHook.form.title || "Restaurante",
   });
 
-  useEffect(() => {
-    let active = true;
-    if (!tenantId) return;
-    fetchSoldOutForDate(tenantId, getBusinessToday())
-      .then((ids) => {
-        if (active) setSoldOutTodayIds(new Set(ids));
-      })
-      .catch(() => {
-        if (active) setSoldOutTodayIds(new Set());
-      });
-    return () => {
-      active = false;
-    };
-  }, [tenantId, soldOutVersion]);
-
-  const handleToggleSoldOutToday = async (platoId: number, soldOut: boolean) => {
-    if (!tenantId) return;
-    try {
-      await togglePlatoSoldOut(tenantId, platoId, getBusinessToday(), soldOut);
-      setSoldOutTodayIds((prev) => {
-        const next = new Set(prev);
-        if (soldOut) next.add(platoId);
-        else next.delete(platoId);
-        return next;
-      });
-      toast.success(soldOut ? "Agotado por hoy. Mañana vuelve solo." : "Disponible otra vez.");
-    } catch (err) {
-      toast.error(normalizeRepoError(err, "No se pudo cambiar el agotado de hoy.").message);
-    }
-  };
-
   const pricing = parseDeliveryPricing(settingsHook.settings?.delivery_pricing);
   const webDishes = useMemo(
-    () => buildWebDishes(dishesHook.platos, dishesHook.menuItems, soldOutTodayIds, pricing),
-    [dishesHook.platos, dishesHook.menuItems, soldOutTodayIds, pricing]
+    () => buildWebDishes(dishesHook.platos, dishesHook.menuItems, pricing),
+    [dishesHook.platos, dishesHook.menuItems, pricing]
   );
 
   const missingDishes = useMemo(
@@ -154,6 +113,7 @@ function DigitalMenuWorkspace() {
       case "resumen":
         return (
           <ResumenTab
+            tableDishCount={dishesHook.platos.filter((plato) => plato.disponible).length}
             dishes={webDishes}
             digitalMenuEnabled={enabled}
             onSelectTab={setActiveTab}
@@ -188,8 +148,6 @@ function DigitalMenuWorkspace() {
             uploadingImage={dishesHook.uploadingImage}
             onImageUpload={dishesHook.handleImageUpload}
             onSaveCustomFields={dishesHook.handleUpdateDishCustomFields}
-            onToggleVisibility={dishesHook.handleToggleDishVisibility}
-            onToggleSoldOutToday={handleToggleSoldOutToday}
             onOpenLocalMenu={() => navigate("/carta")}
           />
         );
@@ -267,10 +225,7 @@ function DigitalMenuWorkspace() {
         tabs={DIGITAL_MENU_TABS}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        onReload={() => {
-          void adminData.loadData();
-          setSoldOutVersion((version) => version + 1);
-        }}
+        onReload={() => void adminData.loadData()}
         actions={
           <button
             type="button"

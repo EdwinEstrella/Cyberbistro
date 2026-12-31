@@ -161,7 +161,7 @@ describe("DishList & dish filtering", () => {
     expect(html).toContain("Sin opciones");
     expect(html).toContain("RD$ 150");
     expect(html).toContain("Activo");
-    expect(html).toContain("Agotado<");
+    expect(html).toContain("Apagado<");
     expect(html.match(/role="switch"/g)).toHaveLength(3);
     expect(html).toContain('draggable="true"');
     expect(html).toContain("border-primary");

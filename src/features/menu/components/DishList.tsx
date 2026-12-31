@@ -9,7 +9,7 @@ export type DishStatusFilter = "all" | "with_options" | "sold_out";
 const DISH_FILTER_PILLS: ReadonlyArray<{ id: DishStatusFilter; label: string }> = [
   { id: "all", label: "Todos" },
   { id: "with_options", label: "Con opciones" },
-  { id: "sold_out", label: "Agotados" },
+  { id: "sold_out", label: "Apagados" },
 ];
 
 export function formatDishGroupsSubtitle(groups: readonly ModifierGroup[]): string {
@@ -183,7 +183,7 @@ export function DishList({
                         : "text-amber-600 dark:text-amber-400"
                     }`}
                   >
-                    {plato.disponible ? "Activo" : "Agotado"}
+                    {plato.disponible ? "Activo" : "Apagado"}
                   </span>
                   <Switch
                     checked={plato.disponible}

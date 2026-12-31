@@ -2,7 +2,9 @@
 --   free  : same menu and prices everywhere, no charge.
 --   zones : same menu and prices, plus the fee of the area the customer picks.
 --   menu  : delivery has its own dish list and price per dish (digital_menu_items.precio).
--- Tables always see every active local dish at the local price, and pickup pays the local price.
+-- Tables always see every active local dish (platos.disponible) at the local price: nothing else can
+-- hide one there, not a calendar nor "sold out today". Pickup pays the local price.
+-- digital_menu_items.visible is no longer read: it repeated what those two already decide.
 -- Changing a delivery price never touches platos.precio.
 -- The old per-category surcharge is folded into the delivery price of the businesses that used it.
 -- delivery_surcharges stays as an unused column because installed apps still write it.
@@ -66,7 +68,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS digital_menu_items_tenant_plato_key
 DROP INDEX IF EXISTS public.digital_menu_items_plato_idx;
 
 -- Businesses with a surcharge keep their delivery totals with their own delivery menu. Dishes
--- without a digital row were offered too, so they enter with their price; hidden ones stay hidden.
+-- without a digital row were offered too, so they enter with their price; hidden ones stay out.
 UPDATE public.digital_menu_settings SET delivery_pricing = 'menu'
 WHERE delivery_surcharges <> '{}'::jsonb;
 
@@ -83,7 +85,7 @@ CROSS JOIN LATERAL (
   LIMIT 1
 ) s
 ON CONFLICT (tenant_id, plato_id) DO UPDATE SET precio = EXCLUDED.precio
-  WHERE digital_menu_items.precio IS NULL;
+  WHERE digital_menu_items.precio IS NULL AND digital_menu_items.visible;
 
 UPDATE public.digital_menu_settings SET delivery_surcharges = '{}'::jsonb
 WHERE delivery_surcharges <> '{}'::jsonb;
@@ -104,6 +106,7 @@ DECLARE
   v_today          date;
   v_isodow         smallint;
   v_public_contact jsonb;
+  v_today_ids      integer[] := '{}';
 BEGIN
   SELECT * INTO v_settings
   FROM public.digital_menu_settings
@@ -140,80 +143,54 @@ BEGIN
 
   v_today := public.menu_business_today(v_settings.tenant_id);
 
+  v_isodow := public.menu_business_isodow(v_settings.tenant_id, v_today);
   IF v_use_calendar THEN
-    v_isodow := public.menu_business_isodow(v_settings.tenant_id, v_today);
-
-    SELECT COALESCE(jsonb_agg(
-      jsonb_build_object(
-        'id',              mi.id,
-        'plato_id',        p.id,
-        'name',            COALESCE(NULLIF(trim(mi.display_name), ''), p.nombre),
-        'description',     NULLIF(trim(COALESCE(dmi.description, '')), ''),
-        'image_url',       NULLIF(trim(COALESCE(dmi.image_url, '')), ''),
-        'price',           p.precio,
-        'delivery_price',  CASE WHEN v_settings.delivery_pricing = 'menu' THEN COALESCE(dmi.precio, p.precio) ELSE p.precio END,
-        'online',          true,
-        'category',        COALESCE(NULLIF(trim(p.categoria), ''), 'General'),
-        'sort_order',      COALESCE(mi.sort_order, 0),
-        'modifier_groups', public.digital_menu_plato_modifier_groups(v_settings.tenant_id, p.id, v_tenant.plan)
-      )
-      ORDER BY
-        COALESCE(NULLIF(trim(p.categoria), ''), 'General'),
-        COALESCE(mi.sort_order, 0),
-        COALESCE(NULLIF(trim(mi.display_name), ''), p.nombre)
-    ), '[]'::jsonb)
-    INTO v_items
-    FROM public.menu_items mi
-    JOIN public.platos p ON p.id = mi.plato_id AND p.tenant_id = mi.tenant_id
-    LEFT JOIN LATERAL (
-      SELECT d.description, d.image_url, d.precio
-      FROM public.digital_menu_items d
-      WHERE d.plato_id = p.id AND d.tenant_id = p.tenant_id
-      ORDER BY d.updated_at DESC
-      LIMIT 1
-    ) dmi ON true
-    WHERE mi.menu_id = v_settings.menu_id
-      AND v_isodow = ANY(mi.weekdays)
-      AND p.id IN (
-        SELECT plato_id
-        FROM public.get_menu_today_plato_ids(v_settings.menu_id, v_settings.tenant_id, v_settings.sucursal_id)
-      );
-  ELSE
-    SELECT COALESCE(jsonb_agg(
-      jsonb_build_object(
-        'id',              COALESCE(dmi.id, gen_random_uuid()),
-        'plato_id',        p.id,
-        'name',            COALESCE(NULLIF(trim(dmi.display_name), ''), p.nombre),
-        'description',     NULLIF(trim(COALESCE(dmi.description, '')), ''),
-        'image_url',       NULLIF(trim(COALESCE(dmi.image_url, '')), ''),
-        'price',           p.precio,
-        'delivery_price',  CASE WHEN v_settings.delivery_pricing = 'menu' THEN COALESCE(dmi.precio, p.precio) ELSE p.precio END,
-        -- Offered to customers outside the restaurant. Tables see every active dish.
-        'online',          COALESCE(dmi.visible, true)
-                             AND (v_settings.delivery_pricing <> 'menu' OR dmi.precio IS NOT NULL),
-        'category',        COALESCE(NULLIF(trim(p.categoria), ''), 'General'),
-        'sort_order',      COALESCE(dmi.sort_order, 0),
-        'modifier_groups', public.digital_menu_plato_modifier_groups(v_settings.tenant_id, p.id, v_tenant.plan)
-      )
-      ORDER BY
-        COALESCE(NULLIF(trim(p.categoria), ''), 'General'),
-        COALESCE(dmi.sort_order, 0),
-        COALESCE(NULLIF(trim(dmi.display_name), ''), p.nombre)
-    ), '[]'::jsonb)
-    INTO v_items
-    FROM public.platos p
-    LEFT JOIN public.digital_menu_items dmi
-      ON p.id = dmi.plato_id AND p.tenant_id = dmi.tenant_id
-    WHERE p.tenant_id = v_settings.tenant_id
-      AND p.disponible IS TRUE
-      AND NOT EXISTS (
-        SELECT 1 FROM public.plato_sold_out so
-        WHERE so.tenant_id = v_settings.tenant_id
-          AND so.plato_id = p.id
-          AND so.sold_out_date = v_today
-      )
-      AND (v_settings.sucursal_id IS NULL OR p.sucursal_id IS NULL OR p.sucursal_id = v_settings.sucursal_id);
+    v_today_ids := ARRAY(
+      SELECT t.plato_id
+      FROM public.get_menu_today_plato_ids(v_settings.menu_id, v_settings.tenant_id, v_settings.sucursal_id) t
+    );
   END IF;
+
+  SELECT COALESCE(jsonb_agg(
+    jsonb_build_object(
+      'id',              COALESCE(dmi.id, gen_random_uuid()),
+      'plato_id',        p.id,
+      'name',            d.name,
+      'description',     NULLIF(trim(COALESCE(dmi.description, '')), ''),
+      'image_url',       NULLIF(trim(COALESCE(dmi.image_url, '')), ''),
+      'price',           p.precio,
+      'delivery_price',  CASE WHEN v_settings.delivery_pricing = 'menu' THEN COALESCE(dmi.precio, p.precio) ELSE p.precio END,
+      -- Offered to customers outside the restaurant. Tables see every active dish.
+      'online',          CASE
+                           WHEN v_use_calendar THEN p.id = ANY(v_today_ids)
+                           ELSE v_settings.delivery_pricing <> 'menu' OR dmi.precio IS NOT NULL
+                         END,
+      'category',        d.category,
+      'sort_order',      d.sort_order,
+      'modifier_groups', public.digital_menu_plato_modifier_groups(v_settings.tenant_id, p.id, v_tenant.plan)
+    )
+    ORDER BY d.category, d.sort_order, d.name
+  ), '[]'::jsonb)
+  INTO v_items
+  FROM public.platos p
+  LEFT JOIN public.digital_menu_items dmi
+    ON dmi.plato_id = p.id AND dmi.tenant_id = p.tenant_id
+  LEFT JOIN LATERAL (
+    SELECT m.display_name, m.sort_order
+    FROM public.menu_items m
+    WHERE v_use_calendar AND m.menu_id = v_settings.menu_id AND m.tenant_id = p.tenant_id
+      AND m.plato_id = p.id AND v_isodow = ANY(m.weekdays)
+    LIMIT 1
+  ) mi ON true
+  CROSS JOIN LATERAL (
+    SELECT
+      COALESCE(NULLIF(trim(mi.display_name), ''), NULLIF(trim(dmi.display_name), ''), p.nombre) AS name,
+      COALESCE(NULLIF(trim(p.categoria), ''), 'General') AS category,
+      COALESCE(mi.sort_order, dmi.sort_order, 0) AS sort_order
+  ) d
+  WHERE p.tenant_id = v_settings.tenant_id
+    AND p.disponible IS TRUE
+    AND (v_settings.sucursal_id IS NULL OR p.sucursal_id IS NULL OR p.sucursal_id = v_settings.sucursal_id);
 
   -- Resolve table count: prefer sucursal-level when the menu is sucursal-scoped
   IF v_settings.sucursal_id IS NOT NULL THEN
@@ -391,7 +368,9 @@ BEGIN
   END IF;
 
   v_use_calendar := (
-    v_settings.menu_id IS NOT NULL
+    -- The calendar is for orders from outside; tables order any active dish.
+    COALESCE(p_order_type, 'takeout') <> 'in_store'
+    AND v_settings.menu_id IS NOT NULL
     AND lower(trim(COALESCE(v_tenant_plan, ''))) IN ('profesional', 'empresarial', 'corporativo')
     -- An assigned calendar with no dishes yet must not blank the public menu.
     AND EXISTS (
@@ -553,16 +532,7 @@ BEGIN
       WHERE p.tenant_id   = v_settings.tenant_id
         AND p.id          = v_plato_id
         AND p.disponible IS TRUE
-        AND (
-          p_order_type = 'in_store'
-          OR (COALESCE(dmi.visible, true) AND (NOT v_own_delivery OR dmi.precio IS NOT NULL))
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM public.plato_sold_out so
-          WHERE so.tenant_id = v_settings.tenant_id
-            AND so.plato_id = p.id
-            AND so.sold_out_date = v_today
-        )
+        AND (p_order_type = 'in_store' OR NOT v_own_delivery OR dmi.precio IS NOT NULL)
         AND (v_settings.sucursal_id IS NULL OR p.sucursal_id IS NULL OR p.sucursal_id = v_settings.sucursal_id)
       LIMIT 1;
 

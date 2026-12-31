@@ -24,6 +24,7 @@ export interface DigitalMenuItem {
   id: string;
   tenant_id: string;
   plato_id: number;
+  /** Only read by older apps. */
   visible: boolean;
   /** Price in the delivery menu; null means the dish is not in it. */
   precio?: number | null;
@@ -106,16 +107,6 @@ export function usePublicMenuDishes({
     });
 
     setMenuItems((prev) => [...prev.filter((mi) => mi.plato_id !== platoId), payload]);
-  };
-
-  const handleToggleDishVisibility = async (platoId: number, visible: boolean) => {
-    if (!tenantId) return;
-    try {
-      await saveItem(platoId, { visible });
-    } catch (err) {
-      console.error("Error updating dish visibility:", err);
-      toast.error("No se pudo actualizar la visibilidad del plato.");
-    }
   };
 
   /** Changes the delivery price only; the local menu keeps its own. */
@@ -258,7 +249,6 @@ export function usePublicMenuDishes({
     dishSearch,
     setDishSearch,
     filteredPlatosList,
-    handleToggleDishVisibility,
     handleUpdateDishCustomFields,
     handleUpdateDishPrice,
     handleCopyFromLocalMenu,

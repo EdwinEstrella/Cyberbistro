@@ -3,21 +3,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { WebDish } from "../lib/webDishes";
 import { PlatosWebTab } from "./PlatosWebTab";
 
-const dish = (id: number, name: string, soldOutToday: boolean): WebDish => ({
+const dish = (id: number, name: string): WebDish => ({
   plato: { id, nombre: name, precio: 100, categoria: "Comidas", disponible: true } as WebDish["plato"],
   item: { id: `i-${id}`, tenant_id: "t", plato_id: id, visible: true, precio: 125 },
   name,
   price: 125,
   imageUrl: "",
-  visible: true,
-  soldOutToday,
 });
 
 const local = { id: 9, nombre: "Sancocho", precio: 300, categoria: "Comidas", disponible: true } as WebDish["plato"];
 
 const render = (
   hasCalendar: boolean,
-  dishes = [dish(1, "Costillas", true), dish(2, "Picaña", false)],
+  dishes = [dish(1, "Costillas"), dish(2, "Picaña")],
   missingDishes = [local],
   ownMenu = true
 ) =>
@@ -36,19 +34,9 @@ const render = (
       uploadingImage={false}
       onImageUpload={vi.fn()}
       onSaveCustomFields={vi.fn()}
-      onToggleVisibility={vi.fn()}
-      onToggleSoldOutToday={vi.fn()}
       onOpenLocalMenu={vi.fn()}
     />
   );
-
-describe("PlatosWebTab sold out today", () => {
-  it.each([false, true])("can be changed on every dish (calendar: %s)", (hasCalendar) => {
-    const html = render(hasCalendar);
-    expect(html).toContain("Volver a ofrecer Costillas hoy");
-    expect(html).toContain("Marcar Picaña como agotado hoy");
-  });
-});
 
 describe("PlatosWebTab own menu", () => {
   it("offers to copy the local menu when the digital menu is empty", () => {
@@ -70,5 +58,8 @@ describe("PlatosWebTab own menu", () => {
     expect(html).not.toContain("con envío\"");
     expect(html).not.toContain("Agregar platos");
     expect(html).toContain("RD$ 100");
+    // The active switch of the local menu is the only one.
+    expect(html).not.toContain('role="switch"');
+    expect(html).not.toContain("Agotar");
   });
 });

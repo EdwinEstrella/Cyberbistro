@@ -229,9 +229,9 @@ describe("Menú (local) and Menú digital", () => {
     const html = renderAt("/menu-links");
 
     expect(html).toContain("Lo que ven tus clientes");
-    expect(html).toContain("Visibles");
+    expect(html).toContain("En la mesa");
     expect(html).toContain("Sin foto");
-    expect(html).toContain("Agotados hoy");
+    expect(html).toContain("Con envío");
     expect(html).toContain("Menú público activo:");
     expect(html).toContain("Accesos rápidos");
   });
