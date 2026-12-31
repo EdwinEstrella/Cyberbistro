@@ -1063,6 +1063,11 @@ describe("localFirst", () => {
     else expect(failure).toBeNull();
   });
 
+  it("reconoce el acuse de tablas con id numérico, como platos", () => {
+    expect(getOutboxAcknowledgementFailure({ row_id: "-1236695961" }, { data: [{ id: -1236695961 }] })).toBeNull();
+    expect(getOutboxAcknowledgementFailure({ row_id: "-1236695961" }, { data: [{ id: 7 }] })).toContain("no confirmó");
+  });
+
   it("aplica backoff sólo a fallos transitorios y corta tras el máximo", () => {
     expect(resolveSyncFailureRetry({ message: "Forbidden", status: 403 }, 0)).toMatchObject({
       retryStatus: "not_retryable",

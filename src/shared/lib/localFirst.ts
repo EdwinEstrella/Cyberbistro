@@ -1670,7 +1670,8 @@ export function getOutboxAcknowledgementFailure(
 ): string | null {
   if (result?.error) return null;
   const rows = Array.isArray(result?.data) ? result.data : result?.data ? [result.data] : [];
-  const acknowledged = rows.some((row) => row && typeof row === "object" && (row as Record<string, unknown>)["id"] === entry.row_id);
+  // Algunas tablas (platos) tienen id numérico y row_id siempre es texto.
+  const acknowledged = rows.some((row) => row && typeof row === "object" && String((row as Record<string, unknown>)["id"]) === String(entry.row_id));
   return acknowledged ? null : `El servidor no confirmó la mutación de ${entry.row_id}; el registro se conserva para reintento.`;
 }
 
