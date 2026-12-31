@@ -5,6 +5,7 @@ import { useAuth } from "../../../shared/hooks/useAuth";
 import { normalizeTenantRol } from "../../../shared/lib/roleNav";
 import { readLocalConsumos, saveLocalConsumo, readLocalComandas } from "../../../shared/lib/ordersLocal";
 import { readLocalPlatos } from "../../soporte/lib/catalogLocal";
+import { formatOptionsSummary, parseOptionSnapshot } from "../../menu/lib/modifiers";
 
 
 interface MesaConPedido {
@@ -26,6 +27,7 @@ interface ItemEntrega {
   subtotal: number;
   va_a_cocina: boolean;
   comanda_estado?: string;
+  opciones: string;
 }
 
 const RD = (n: number) => "RD$ " + n.toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -77,7 +79,7 @@ export function Entregas() {
       if (!mesasMap.has(groupKey)) mesasMap.set(groupKey, { id: groupKey, numero: num, items: [], total: 0, pagada: false, created_at: row.created_at });
       const mesa = mesasMap.get(groupKey)!;
       const vaACocina = row.tipo === "cocina" && platoMap.get(row.plato_id) !== false;
-      mesa.items.push({ consumo_id: row.id, plato_id: row.plato_id, nombre: row.nombre, cantidad: row.cantidad, cantidad_entregada: (!vaACocina || row.estado === "entregado") ? row.cantidad : 0, precio_unitario: Number(row.precio_unitario), subtotal: Number(row.subtotal), va_a_cocina: vaACocina, comanda_estado: row.comanda_id ? comandaEstadoById.get(row.comanda_id) : undefined });
+      mesa.items.push({ consumo_id: row.id, plato_id: row.plato_id, nombre: row.nombre, cantidad: row.cantidad, cantidad_entregada: (!vaACocina || row.estado === "entregado") ? row.cantidad : 0, precio_unitario: Number(row.precio_unitario), subtotal: Number(row.subtotal), va_a_cocina: vaACocina, opciones: formatOptionsSummary(parseOptionSnapshot(row.opciones)), comanda_estado: row.comanda_id ? comandaEstadoById.get(row.comanda_id) : undefined });
       mesa.total += Number(row.subtotal);
     }
     setMesasConPedido(Array.from(mesasMap.values()).sort((a, b) => (a.numero === 0) ? 1 : (b.numero === 0 ? -1 : a.numero - b.numero)));
@@ -145,7 +147,7 @@ export function Entregas() {
                          return (
                            <div key={it.consumo_id} className={`p-3 rounded-xl border transition-all ${ent ? 'bg-green-500/5 border-green-500/10' : 'bg-muted/50 border-black/5 dark:border-white/10'}`}>
                               <div className="flex justify-between items-start gap-4 mb-2">
-                                 <div className="space-y-1"><div className={`text-[13px] font-bold leading-tight ${ent ? 'text-green-600 dark:text-green-400' : 'text-foreground'}`}>{it.cantidad}× {it.nombre}</div>{!ent && it.comanda_estado && <div className="text-[9px] font-bold uppercase text-primary/80 bg-primary/5 px-2 py-0.5 rounded w-fit">{it.comanda_estado}</div>}</div>
+                                 <div className="space-y-1"><div className={`text-[13px] font-bold leading-tight ${ent ? 'text-green-600 dark:text-green-400' : 'text-foreground'}`}>{it.cantidad}× {it.nombre}</div>{it.opciones && <div className="text-[11px] text-muted-foreground">{it.opciones}</div>}{!ent && it.comanda_estado && <div className="text-[9px] font-bold uppercase text-primary/80 bg-primary/5 px-2 py-0.5 rounded w-fit">{it.comanda_estado}</div>}</div>
                                  {!ent && it.va_a_cocina && <button onClick={() => marcarEntregado(it.consumo_id)} className="bg-green-600 text-white px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest border-none cursor-pointer hover:bg-green-700 transition-colors">Entregar</button>}
                               </div>
                            </div>

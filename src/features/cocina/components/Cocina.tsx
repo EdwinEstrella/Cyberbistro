@@ -8,9 +8,16 @@ import { printThermalHtml } from "../../../shared/lib/thermalPrint";
 import { readLocalMirror, shouldReadLocalFirst } from "../../../shared/lib/localFirst";
 import { readLocalCocinaEstado, saveLocalCocinaEstado, readLocalComandas, saveLocalComanda, deleteLocalComanda, readLocalConsumos, saveLocalConsumo } from "../../../shared/lib/ordersLocal";
 import { useSucursal } from "../../../app/context/SucursalContext";
+import { formatOptionsSummary, parseOptionSnapshot } from "../../menu/lib/modifiers";
 import { filterActiveComandas, comandaDedupKey, planAdvance, persistAdvance, KITCHEN_COLUMNS, type CocinaComanda } from "../lib/cocinaBoard";
 
 type Comanda = CocinaComanda;
+
+/** What the customer chose (doneness, extras): the cook needs it as much as the dish itself. */
+function DishOptions({ opciones }: { opciones: unknown }) {
+  const summary = formatOptionsSummary(parseOptionSnapshot(opciones));
+  return summary ? <span className="ml-4 text-[12px] font-bold text-primary">{summary}</span> : null;
+}
 
 export function Cocina() {
   const { tenantId, loading: authLoading, tenantAccessValidated } = useAuth();
@@ -191,7 +198,7 @@ export function Cocina() {
                        </div>
                        <div className="p-4 space-y-2">
                           {c.items.map((it, i) => (
-                             <div key={i} className="flex flex-col gap-0.5"><div className="flex justify-between text-[13px] font-medium text-foreground"><span>{it.cantidad}× {it.nombre}</span></div>{it.notas && <span className="text-[10px] text-muted-foreground/60 italic ml-4">↳ {it.notas}</span>}</div>
+                             <div key={i} className="flex flex-col gap-0.5"><div className="flex justify-between text-[13px] font-medium text-foreground"><span>{it.cantidad}× {it.nombre}</span></div><DishOptions opciones={it.opciones} />{it.notas && <span className="text-[10px] text-muted-foreground/60 italic ml-4">↳ {it.notas}</span>}</div>
                           ))}
                           {c.notas && <div className="mt-2 bg-primary/5 border border-primary/10 rounded-lg p-2.5 text-[11px] text-primary leading-relaxed">{c.notas}</div>}
                        </div>
