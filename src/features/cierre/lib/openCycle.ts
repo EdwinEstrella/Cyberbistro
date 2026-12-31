@@ -5,7 +5,7 @@ import { readLocalCierres } from "./cierresLocal";
 export const NO_OPEN_CYCLE_MESSAGE = "La caja está cerrada. Abre la caja en Cierre antes de mandar órdenes a una mesa.";
 export const CYCLE_UNKNOWN_MESSAGE = "No se pudo comprobar si la caja está abierta. Revisa la conexión e inténtalo de nuevo.";
 
-type CycleRow = { closed_at?: unknown; sucursal_id?: unknown };
+type CycleRow = { id?: unknown; closed_at?: unknown; sucursal_id?: unknown };
 
 function isOpenIn(sucursalId: string) {
   return (cycle: CycleRow) =>
@@ -13,12 +13,12 @@ function isOpenIn(sucursalId: string) {
     (cycle.sucursal_id === sucursalId || !cycle.sucursal_id || cycle.sucursal_id === "main-process-default");
 }
 
-/** Whether the branch has an open cycle. Throws when it cannot be known. */
-async function readOpenCycle(tenantId: string, sucursalId: string): Promise<boolean> {
+/** The open cycle of the branch, or null. Throws when it cannot be known. */
+async function readOpenCycle(tenantId: string, sucursalId: string): Promise<CycleRow | null> {
   try {
     const { status } = await getLocalFirstStatusSnapshot(tenantId);
     if (status === "history_complete" || status === "ready_history_syncing") {
-      return (await readLocalCierres(tenantId, { sucursalId })).some(isOpenIn(sucursalId));
+      return ((await readLocalCierres(tenantId, { sucursalId })) as CycleRow[]).find(isOpenIn(sucursalId)) ?? null;
     }
   } catch { /* fall through to online */ }
   const { data, error } = await supabase
@@ -27,16 +27,28 @@ async function readOpenCycle(tenantId: string, sucursalId: string): Promise<bool
     .eq("tenant_id", tenantId)
     .is("closed_at", null);
   if (error) throw new Error(error.message);
-  return ((data ?? []) as CycleRow[]).some(isOpenIn(sucursalId));
+  return ((data ?? []) as CycleRow[]).find(isOpenIn(sucursalId)) ?? null;
 }
 
 export async function hasOpenCycle(tenantId: string, sucursalId: string | null): Promise<boolean> {
   if (!sucursalId) return false;
   try {
-    return await readOpenCycle(tenantId, sucursalId);
+    return (await readOpenCycle(tenantId, sucursalId)) !== null;
   } catch (error) {
     console.warn("Error checking open cycle:", error);
     return false;
+  }
+}
+
+/** Id of the open cycle, for money that must land in its drawer. Null when closed or unknown. */
+export async function getOpenCycleId(tenantId: string, sucursalId: string | null): Promise<string | null> {
+  if (!sucursalId) return null;
+  try {
+    const cycle = await readOpenCycle(tenantId, sucursalId);
+    return cycle?.id ? String(cycle.id) : null;
+  } catch (error) {
+    console.warn("Error reading open cycle:", error);
+    return null;
   }
 }
 

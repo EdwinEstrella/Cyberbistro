@@ -1,6 +1,8 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import { toast } from "sonner";
 import { useLiveTables } from "../../../shared/hooks/useLiveTables";
+import { getOpenCycleId } from "../../cierre/lib/openCycle";
+import { buildCreditSaleWrites } from "../../cuentas-cobrar/lib/creditSale";
 import { supabase } from "../../../shared/lib/supabase";
 import { useAuth, ensureAuthSessionFresh } from "../../../shared/hooks/useAuth";
 import { buildFacturaReceiptHtml } from "../../../shared/lib/receiptTemplates";
@@ -888,6 +890,14 @@ export function MesaCloseAccountModal({
       return;
     }
 
+    const creditInitialPayment = isFiado ? Number(cashReceived.amount ?? 0) : 0;
+    const creditCycleId = creditInitialPayment > 0 ? await getOpenCycleId(tenantId, activeSucursalId) : null;
+    if (creditInitialPayment > 0 && !creditCycleId) {
+      alert("No se pudo comprobar la caja abierta para registrar el abono. Inténtalo de nuevo.");
+      setCharging(false);
+      return;
+    }
+
     const localFacturaId = crypto.randomUUID();
     const now = new Date().toISOString();
 
@@ -971,61 +981,18 @@ export function MesaCloseAccountModal({
     }];
 
     if (paymentMethod === "fiado" && selectedCustomer) {
-      const cxcId = crypto.randomUUID();
-      const dueDate = new Date();
-      dueDate.setDate(dueDate.getDate() + 30); // 30 days default
-      const initialCash = Number(cashReceived.amount ?? 0);
-      checkoutWrites.push({
+      checkoutWrites.push(...buildCreditSaleWrites({
         tenantId,
-        tableName: "cuentas_cobrar",
-        rowId: cxcId,
-        op: "insert",
-        payload: {
-          id: cxcId,
-          tenant_id: tenantId,
-          sucursal_id: activeSucursalId,
-          factura_id: localFacturaId,
-          customer_id: selectedCustomer.id,
-          monto_total: total,
-          monto_pagado: initialCash,
-          fecha_emision: now,
-          fecha_vencimiento: dueDate.toISOString(),
-          estado: "pendiente",
-          observacion: `Registrada automáticamente desde POS (Mesa ${mesaNumero}, Factura #${nextFacturaNumber})`,
-          created_at: now,
-          updated_at: now,
-        },
+        sucursalId: activeSucursalId,
+        facturaId: localFacturaId,
+        customerId: selectedCustomer.id,
+        total,
+        initialPayment: creditInitialPayment,
+        cycleId: creditCycleId,
+        nowIso: now,
+        observacion: `Registrada automáticamente desde POS (Mesa ${mesaNumero}, Factura #${nextFacturaNumber})`,
         deviceId,
-      });
-      // Record the fiado down-payment as a cxc_pago so the debt balance is a
-      // complete ledger. The cloud trigger recomputes monto_pagado from the SUM
-      // of cxc_pagos, so without this row a later collection would drop the
-      // down-payment from the balance. cycle_id is NULL on purpose: this cash is
-      // already part of the invoice, and the cierre attributes cash to a cycle by
-      // cxc_pagos.cycle_id — a cycle id here would double-count it in the drawer.
-      if (initialCash > 0) {
-        const initialPagoId = crypto.randomUUID();
-        checkoutWrites.push({
-          tenantId,
-          tableName: "cxc_pagos",
-          rowId: initialPagoId,
-          op: "insert",
-          payload: {
-            id: initialPagoId,
-            tenant_id: tenantId,
-            sucursal_id: activeSucursalId,
-            cuenta_cobrar_id: cxcId,
-            monto: initialCash,
-            metodo_pago: "efectivo",
-            fecha_pago: now,
-            cycle_id: null,
-            created_by_auth_user_id: null,
-            notas: "Adelanto inicial recibido con la factura",
-            created_at: now,
-          },
-          deviceId,
-        });
-      }
+      }));
     }
 
     if (ncfPart?.ecfType) {

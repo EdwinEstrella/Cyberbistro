@@ -53,7 +53,8 @@ import { type FiscalMode } from "../../../shared/lib/fiscalTypes";
 import { resolveActiveFiscalMode, runFiscalEngine, buildEcfDocumentWrites } from "../../../shared/lib/fiscalEngine";
 import { resolveInitialSkipFiscal, resolveTogglesAfterSkipChange, shouldRunCheckoutFiscal } from "../../../shared/lib/checkoutFiscalSkip";
 import { getLocalFirstStatusSnapshot, readLocalMirror, readLocalOutbox, getDeviceId, shouldReadLocalFirst, LOCAL_NCF_RESERVED_PAYLOAD_FLAG, type LocalFirstWrite } from "../../../shared/lib/localFirst";
-import { hasOpenCycle, tableOrderBlockedReason } from "../../cierre/lib/openCycle";
+import { buildCreditSaleWrites } from "../../cuentas-cobrar/lib/creditSale";
+import { getOpenCycleId, hasOpenCycle, tableOrderBlockedReason } from "../../cierre/lib/openCycle";
 import { readLocalPlatos, readLocalMenuCategories } from "../../soporte/lib/catalogLocal";
 import { readLocalMesasEstado, readLocalConsumos, saveLocalConsumos, saveLocalComanda, deleteLocalConsumo } from "../../../shared/lib/ordersLocal";
 import { commitCheckout } from "../../../shared/lib/checkoutCommit";
@@ -1186,6 +1187,14 @@ export function Dashboard() {
       return;
     }
 
+    const creditInitialPayment = isFiado ? Number(cashReceived.amount ?? 0) : 0;
+    const creditCycleId = creditInitialPayment > 0 ? await getOpenCycleId(tenantId, activeSucursalId) : null;
+    if (creditInitialPayment > 0 && !creditCycleId) {
+      alert("No se pudo comprobar la caja abierta para registrar el abono. Inténtalo de nuevo.");
+      setCharging(false);
+      return;
+    }
+
     const saleKind = orderToCharge ? orderChargeNote(orderToCharge) : null;
     const typedNote = orderNotes.trim();
     const saleNote = saleKind
@@ -1289,31 +1298,18 @@ export function Dashboard() {
     const kitchenPrints: Array<{ id: string; label: string; print: () => ReturnType<typeof printThermalHtml> }> = [];
 
       if (isFiado && takeoutCustomer) {
-        const cxcId = crypto.randomUUID();
-        const dueDate = new Date();
-        dueDate.setDate(dueDate.getDate() + 30);
-        checkoutWrites.push({
+        checkoutWrites.push(...buildCreditSaleWrites({
           tenantId,
-          tableName: "cuentas_cobrar",
-          rowId: cxcId,
-          op: "insert",
-          payload: {
-            id: cxcId,
-            tenant_id: tenantId,
-            sucursal_id: activeSucursalId,
-            factura_id: localFacturaId,
-            customer_id: takeoutCustomer.id,
-            monto_total: total,
-            monto_pagado: cashReceived.amount ?? 0.00,
-            fecha_emision: nowIso,
-            fecha_vencimiento: dueDate.toISOString(),
-            estado: "pendiente",
-            observacion: `Registrada automáticamente desde POS (Para llevar, Factura #${numeroFactura})`,
-            created_at: nowIso,
-            updated_at: nowIso,
-          },
+          sucursalId: activeSucursalId,
+          facturaId: localFacturaId,
+          customerId: takeoutCustomer.id,
+          total,
+          initialPayment: creditInitialPayment,
+          cycleId: creditCycleId,
+          nowIso,
+          observacion: `Registrada automáticamente desde POS (Para llevar, Factura #${numeroFactura})`,
           deviceId,
-        });
+        }));
       }
 
       if (ncfPart?.ecfType) {
