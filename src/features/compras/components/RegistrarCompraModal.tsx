@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../shared/ui/select";
+import { toDateTimeInputValue } from "../../../shared/lib/businessDate";
 import { DateTimePicker } from "../../../shared/ui/date-picker";
 
 const RD = (n: number) =>
@@ -70,7 +71,7 @@ export function RegistrarCompraModal({
     monto_servicios: "",
     tipo_bien_servicio: "09",
     is_fiscal: true,
-    fecha_compra: new Date().toISOString().slice(0, 16),
+    fecha_compra: toDateTimeInputValue(),
   });
 
   const [purchaseItems, setPurchaseItems] = useState<{
@@ -191,7 +192,7 @@ export function RegistrarCompraModal({
       });
 
       onSuccess("Compra registrada y stock actualizado correctamente.");
-      setCompraForm({ proveedor_id: "", tipo_pago: "contado", metodo_pago: "efectivo", monto_pagado: "", numero_factura: "", observacion: "", itbis_facturado: "", itbis_retenido: "", retencion_isr: "", impuesto_selectivo: "", otros_impuestos: "", propina_legal: "", monto_servicios: "", tipo_bien_servicio: "09", is_fiscal: true, fecha_compra: new Date().toISOString().slice(0, 16) });
+      setCompraForm({ proveedor_id: "", tipo_pago: "contado", metodo_pago: "efectivo", monto_pagado: "", numero_factura: "", observacion: "", itbis_facturado: "", itbis_retenido: "", retencion_isr: "", impuesto_selectivo: "", otros_impuestos: "", propina_legal: "", monto_servicios: "", tipo_bien_servicio: "09", is_fiscal: true, fecha_compra: toDateTimeInputValue() });
       setProviderQuery("");
       setPurchaseItems([{ id: crypto.randomUUID(), producto_id: "", cantidad: "", costo_unitario: "" }]);
       onClose();

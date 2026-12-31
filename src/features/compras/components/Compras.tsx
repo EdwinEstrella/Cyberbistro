@@ -1,3 +1,4 @@
+import { toDominicanLocalDate } from "../../../shared/lib/businessDate";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, RefreshCw, FileText, Users, Edit, Eye, Download, Trash2 } from "lucide-react";
 import { useAuth } from "../../../shared/hooks/useAuth";
@@ -228,7 +229,8 @@ export function Compras() {
     const { start, endStr } = dateRange;
     return compras.filter(c => {
       if (c.estado === "anulada") return false;
-      const inDate = c.fecha_compra >= start && c.fecha_compra < endStr;
+      const day = toDominicanLocalDate(c.fecha_compra);
+      const inDate = day >= start && day < endStr;
       if (!inDate) return false;
       
       if (soloFiscales) {

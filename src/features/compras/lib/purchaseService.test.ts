@@ -112,6 +112,17 @@ describe("purchaseService", () => {
     expect(payload.costo_promedio).toBe(6.00);
   });
 
+  it("dates the fiscal record on the Dominican day of an evening purchase", async () => {
+    await registrarCompra({
+      tenantId: mockTenantId, sucursalId: "suc-1", usuarioId: "user-1", proveedorId: "prov-1",
+      numeroFactura: "B0100000001", tipoPago: "contado", metodoPago: "efectivo",
+      items: [{ producto_id: "prod-simple", cantidad: 1, costo_unitario: 8 }],
+      fechaCompra: "2026-07-01T01:30:00.000Z",
+    });
+    const fiscal = vi.mocked(enqueueLocalWrite).mock.calls.find((call) => call[0].tableName === "compra_fiscal");
+    expect(fiscal?.[0].payload).toMatchObject({ fecha_comprobante: "2026-06-30", fecha_pago: "2026-06-30" });
+  });
+
   it("calculates cost and liquid volumes correctly for bottles", async () => {
     await registrarCompra({
       tenantId: mockTenantId,
