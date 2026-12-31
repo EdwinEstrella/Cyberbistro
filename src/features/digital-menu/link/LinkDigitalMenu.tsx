@@ -47,6 +47,7 @@ export function asLinkMenuPayload(data: unknown): LinkMenuPayload {
     label: obj?.label ?? null,
     link_type: obj?.link_type === "company" ? "company" : "public",
     allow_extras: Boolean(obj?.allow_extras),
+    require_roster: Boolean(obj?.require_roster),
     company_name: obj?.company_name ?? null,
     restaurant: rest
       ? {

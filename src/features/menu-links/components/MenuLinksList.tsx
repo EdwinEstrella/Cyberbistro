@@ -67,6 +67,14 @@ export function MenuLinksList({ tenantId, sucursalId }: MenuLinksListProps) {
       ? "Llegaste al máximo de 6 links del plan Corporativo."
       : "Llegaste al máximo de 2 links del plan Empresarial. El plan Corporativo permite hasta 6.";
 
+  // Stable: the dialog reloads its list whenever these change.
+  const handleRequireRosterChange = useCallback((linkId: string, requireRoster: boolean) => {
+    setLinks((prev) => prev.map((l) => (l.id === linkId ? { ...l, require_roster: requireRoster } : l)));
+  }, []);
+  const handleRosterCountChange = useCallback((linkId: string, count: number) => {
+    setRosterCounts((prev) => ({ ...prev, [linkId]: count }));
+  }, []);
+
   const loadData = useCallback(async () => {
     if (!tenantId) return;
     setLoading(true);
@@ -582,29 +590,8 @@ export function MenuLinksList({ tenantId, sucursalId }: MenuLinksListProps) {
           link={rosterModalLink}
           tenantId={tenantId}
           plan={plan}
-          onRequireRosterChange={(linkId, req) => {
-            setLinks((prev) => prev.map((l) => (l.id === linkId ? { ...l, require_roster: req } : l)));
-          }}
-          onRosterCountChange={(linkId, count) => {
-            setRosterCounts((prev) => ({ ...prev, [linkId]: count }));
-          }}
-        />
-      )}
-
-      {/* Authorized Employees Dialog */}
-      {rosterModalLink && (
-        <AuthorizedEmployeesDialog
-          open={Boolean(rosterModalLink)}
-          onClose={() => setRosterModalLink(null)}
-          link={rosterModalLink}
-          tenantId={tenantId}
-          plan={plan}
-          onRequireRosterChange={(linkId, req) => {
-            setLinks((prev) => prev.map((l) => (l.id === linkId ? { ...l, require_roster: req } : l)));
-          }}
-          onRosterCountChange={(linkId, count) => {
-            setRosterCounts((prev) => ({ ...prev, [linkId]: count }));
-          }}
+          onRequireRosterChange={handleRequireRosterChange}
+          onRosterCountChange={handleRosterCountChange}
         />
       )}
 
