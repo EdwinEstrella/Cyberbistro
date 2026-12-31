@@ -180,7 +180,7 @@ export function buildOrderWrites(cart: readonly OrderCartLine[], ctx: OrderWrite
 
 export interface OrderWriteDeps {
   saveComanda: (tenantId: string, payload: Record<string, unknown>) => Promise<void>;
-  saveConsumo: (tenantId: string, payload: Record<string, unknown>) => Promise<void>;
+  saveConsumos: (tenantId: string, payloads: Array<Record<string, unknown>>) => Promise<void>;
 }
 
 /**
@@ -196,7 +196,5 @@ export async function persistOrderWrites(
   if (writes.comanda) {
     await deps.saveComanda(tenantId, writes.comanda);
   }
-  for (const consumo of writes.consumos) {
-    await deps.saveConsumo(tenantId, consumo);
-  }
+  await deps.saveConsumos(tenantId, writes.consumos);
 }

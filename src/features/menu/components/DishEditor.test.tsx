@@ -92,12 +92,11 @@ const sampleDishRecipes: RecetaRow[] = [
 ];
 
 function renderEditor(
-  canUseDigitalMenu: boolean,
   opts?: {
     dishGroups?: ModifierGroup[];
     disponible?: boolean;
     canUseModifiers?: boolean;
-    initialInnerTab?: "detalles" | "opciones" | "receta" | "disponibilidad";
+    initialInnerTab?: "detalles" | "opciones" | "receta";
     mode?: "add" | "edit";
     selected?: CatalogPlato | null;
   }
@@ -133,38 +132,26 @@ function renderEditor(
       onSave={vi.fn()}
       onRequestDelete={vi.fn()}
       onClose={vi.fn()}
-      canUseDigitalMenu={canUseDigitalMenu}
-      onSaveDigitalCustomFields={vi.fn()}
     />
   );
 }
 
 describe("DishEditor", () => {
-  it("renders DishDigitalFields on Detalles tab for selected dish when plan has digital_menu", () => {
-    const html = renderEditor(true);
+  it("shows only what the local menu needs, with nothing from the digital menu", () => {
+    const html = renderEditor();
 
     expect(html).toContain("Mofongo Especial");
     expect(html).toContain("Precio base RD$ 350.00 · Especiales");
     expect(html).toContain("Activo");
     expect(html).toContain("El cliente paga");
-    expect(html).toContain("RD$ 350.00");
-    expect(html).toContain("Guardar");
-    expect(html).toContain("Personalización en menú digital");
-    expect(html).toContain("Nombre Público");
-    expect(html).toContain("Descripción del Plato");
-    expect(html).toContain("Foto del Plato");
-  });
-
-  it("hides DishDigitalFields on Detalles tab when plan lacks digital_menu (basico)", () => {
-    const html = renderEditor(false);
-
-    expect(html).toContain("Mofongo Especial");
-    expect(html).not.toContain("Personalización en menú digital");
+    expect(html).toContain("+ Nueva");
+    expect(html).not.toContain("menú digital");
     expect(html).not.toContain("Foto del Plato");
+    expect(html).not.toContain("Disponibilidad");
   });
 
   it("shows price range in footer when modifier groups are linked and Inactivo pill when unavailable", () => {
-    const html = renderEditor(false, {
+    const html = renderEditor({
       canUseModifiers: true,
       dishGroups: sampleGroups,
       disponible: false,
@@ -176,7 +163,7 @@ describe("DishEditor", () => {
   });
 
   it("shows locked panel on Dish Opciones tab when plan lacks menu_modifiers (basico)", () => {
-    const html = renderEditor(false, {
+    const html = renderEditor({
       canUseModifiers: false,
       initialInnerTab: "opciones",
     });
@@ -187,7 +174,7 @@ describe("DishEditor", () => {
   });
 
   it("renders linked group cards with option chips (struck-through unavailable) on Dish Opciones tab", () => {
-    const html = renderEditor(true, {
+    const html = renderEditor({
       canUseModifiers: true,
       dishGroups: sampleGroups,
       initialInnerTab: "opciones",
@@ -224,7 +211,7 @@ describe("DishEditor", () => {
   });
 
   it("tells user to save unsaved dish first on Opciones and Receta tabs", () => {
-    const opcionesAddHtml = renderEditor(true, {
+    const opcionesAddHtml = renderEditor({
       canUseModifiers: true,
       mode: "add",
       selected: null,
@@ -232,7 +219,7 @@ describe("DishEditor", () => {
     });
     expect(opcionesAddHtml).toContain("Guarda el plato primero");
 
-    const recetaAddHtml = renderEditor(true, {
+    const recetaAddHtml = renderEditor({
       canUseModifiers: true,
       mode: "add",
       selected: null,
@@ -242,7 +229,7 @@ describe("DishEditor", () => {
   });
 
   it("renders dish recipe lines, cost, and option-recipe deduction notice on Receta tab", () => {
-    const html = renderEditor(true, {
+    const html = renderEditor({
       canUseModifiers: true,
       dishGroups: sampleGroups,
       initialInnerTab: "receta",
@@ -257,7 +244,7 @@ describe("DishEditor", () => {
   });
 
   it("ignores modifier price range and option-recipe notice on basico (canUseModifiers=false)", () => {
-    const html = renderEditor(false, {
+    const html = renderEditor({
       canUseModifiers: false,
       dishGroups: sampleGroups,
       initialInnerTab: "receta",

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { DigitalMenuItem } from "../../digital-menu/hooks/usePublicMenuDishes";
 import type { CatalogPlato } from "../lib/dishCatalogOps";
 import { buildDishModifierGroups } from "../lib/modifiersRepo";
 import type { ModifierCatalog } from "../lib/modifierTypes";
@@ -104,7 +103,6 @@ describe("DishList & dish filtering", () => {
     const dishGroupsMap = new Map(
       samplePlatos.map((p) => [p.id, buildDishModifierGroups(p.id, sampleCatalog)])
     );
-    const soldOutTodayIds = new Set<number>([2]);
 
     const withOptions = filterCatalogDishes({
       platos: samplePlatos,
@@ -112,7 +110,6 @@ describe("DishList & dish filtering", () => {
       searchQuery: "",
       statusFilter: "with_options",
       dishGroupsMap,
-      soldOutTodayIds,
     });
     expect(withOptions.map((p) => p.id)).toEqual([1]);
 
@@ -122,9 +119,8 @@ describe("DishList & dish filtering", () => {
       searchQuery: "",
       statusFilter: "sold_out",
       dishGroupsMap,
-      soldOutTodayIds,
     });
-    expect(soldOut.map((p) => p.id)).toEqual([2, 3]);
+    expect(soldOut.map((p) => p.id)).toEqual([3]);
 
     const byOptionSearch = filterCatalogDishes({
       platos: samplePlatos,
@@ -132,29 +128,14 @@ describe("DishList & dish filtering", () => {
       searchQuery: "Pollo horneado",
       statusFilter: "all",
       dishGroupsMap,
-      soldOutTodayIds,
     });
     expect(byOptionSearch.map((p) => p.id)).toEqual([1]);
   });
 
-  it("renders dish cards with thumbnail/placeholder, group count subtitle, price, and availability status", () => {
+  it("renders dish cards with group count subtitle, price, and an availability switch", () => {
     const dishGroupsMap = new Map(
       samplePlatos.map((p) => [p.id, buildDishModifierGroups(p.id, sampleCatalog)])
     );
-    const menuItemByPlatoId = new Map<number, DigitalMenuItem>([
-      [
-        1,
-        {
-          id: "mi-1",
-          tenant_id: "t1",
-          plato_id: 1,
-          visible: true,
-          image_url: "https://cdn.example.com/arroz.jpg",
-        },
-      ],
-    ]);
-    const soldOutTodayIds = new Set<number>([2]);
-
     const html = renderToStaticMarkup(
       <DishList
         activeFilter="Almuerzos"
@@ -165,8 +146,8 @@ describe("DishList & dish filtering", () => {
         selectedId={1}
         mode="edit"
         dishGroupsMap={dishGroupsMap}
-        menuItemByPlatoId={menuItemByPlatoId}
-        soldOutTodayIds={soldOutTodayIds}
+        getCategoryColor={() => "#eab308"}
+        onToggleAvailable={vi.fn()}
         formatMoney={(n) => `RD$ ${n.toFixed(0)}`}
         onSelectDish={vi.fn()}
         onAddDish={vi.fn()}
@@ -178,12 +159,11 @@ describe("DishList & dish filtering", () => {
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain("2 grupos · 1 obligatorio");
     expect(html).toContain("Sin opciones");
-    expect(html).toContain("https://cdn.example.com/arroz.jpg");
-    expect(html).not.toContain("FOTO");
     expect(html).toContain("RD$ 150");
-    expect(html).toContain("● Activo");
-    expect(html).toContain("○ Agotado hoy");
-    expect(html).toContain("○ No disponible");
+    expect(html).toContain("Activo");
+    expect(html).toContain("Agotado<");
+    expect(html.match(/role="switch"/g)).toHaveLength(3);
+    expect(html).toContain('draggable="true"');
     expect(html).toContain("border-primary");
     expect(html).toContain("opacity-60");
   });

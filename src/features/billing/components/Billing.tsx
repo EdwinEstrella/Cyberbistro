@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { ChevronDown, Eye, Pencil, Printer, Trash2, TrendingUp, DollarSign, RefreshCw, FileText, Activity, Calendar, Search, X } from "lucide-react";
 import { toast } from "sonner";
+import { useLiveTables } from "../../../shared/hooks/useLiveTables";
 import { supabase } from "../../../shared/lib/supabase";
 import { useAuth, ensureAuthSessionFresh } from "../../../shared/hooks/useAuth";
 import { buildCierreDiaReceiptHtml } from "../../../shared/lib/receiptTemplates";
@@ -295,6 +296,8 @@ function ymdToLongLabel(ymd: string): string {
   return new Intl.DateTimeFormat("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(date);
 }
 
+const LIVE_TABLES = ["facturas", "gastos", "cierres_operativos"] as const;
+
 export function Billing() {
   const { tenantId, loading: authLoading, rol, salesAccessGranted, plan } = useAuth();
   const { activeSucursalId } = useSucursal();
@@ -334,9 +337,13 @@ export function Billing() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [proveedores, setProveedores] = useState<any[]>([]);
 
-  // Loaded on entry, on filter changes and on the manual refresh button only —
-  // never on background sync events, so the screen does not reset while in use.
-  const loadBillingData = useCallback(async () => {
+  // A `live` load brings new sales in without the spinner and without moving the page, the
+  // filters or the search, so the screen does not reset while in use.
+  const billingRequest = useRef(0);
+  const billingBusy = useRef(false);
+  const loadBillingData = useCallback(async ({ live = false } = {}) => {
+    if (live && billingBusy.current) return;
+    const request = live ? billingRequest.current : ++billingRequest.current;
     if (!tenantId) {
       setInvoices([]);
       setCycles([]);
@@ -348,11 +355,15 @@ export function Billing() {
       setCxpPagos([]);
       setCustomers([]);
       setProveedores([]);
+      billingBusy.current = false;
       setLoading(false);
       return;
     }
 
-    setLoading(true);
+    if (!live) {
+      billingBusy.current = true;
+      setLoading(true);
+    }
 
     // Revalidación asíncrona en segundo plano sin bloquear analítica
     void ensureAuthSessionFresh();
@@ -459,8 +470,19 @@ export function Billing() {
         : supabase.from("ecf_documents").select("*").eq("tenant_id", tenantId),
     ]);
 
-    if (!invoicesRes.error && invoicesRes.data) {
-      const hydratedInvoices = await hydrateInvoiceItemCategories(tenantId, invoicesRes.data as Invoice[]);
+    const hydratedInvoices =
+      !invoicesRes.error && invoicesRes.data
+        ? await hydrateInvoiceItemCategories(tenantId, invoicesRes.data as Invoice[])
+        : null;
+
+    // Somebody changed the filters meanwhile: that newer load decides what is shown.
+    if (request !== billingRequest.current) return;
+    if (live) {
+      const failed = [cyclesRes, invoicesRes, expensesRes, expenseCategoriesRes, cxcRes, cxcPagosRes, cxpRes, cxpPagosRes, customersRes, proveedoresRes, ecfRes].some((res) => res.error);
+      if (failed) return;
+    }
+
+    if (hydratedInvoices) {
       setInvoices(hydratedInvoices);
     } else {
       setInvoices([]);
@@ -497,8 +519,10 @@ export function Billing() {
     setCustomers(customersRes.data || []);
     setProveedores(proveedoresRes.data || []);
 
+    if (live) return;
     setCurrentPage(1);
     setSearchNonce((n) => n + 1); // re-run an active search after edits/deletes/refresh
+    billingBusy.current = false;
     setLoading(false);
   }, [tenantId, activeSucursalId, dateFrom, dateTo]);
 
@@ -506,6 +530,12 @@ export function Billing() {
     if (authLoading) return;
     void loadBillingData();
   }, [authLoading, loadBillingData]);
+
+  useLiveTables(tenantId, LIVE_TABLES, () => void loadBillingData({ live: true }).catch(() => undefined), {
+    enabled: !authLoading,
+    waitMs: 1000,
+    onlineOnly: true,
+  });
 
   useEffect(() => {
     setCurrentPage(1);

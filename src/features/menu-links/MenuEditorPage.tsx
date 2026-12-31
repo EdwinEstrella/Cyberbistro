@@ -316,7 +316,7 @@ export function MenuEditorPage() {
       await deleteMenu(menuId);
       toast.success("Menú eliminado exitosamente.");
       setConfirmDeleteOpen(false);
-      navigate("/menu-links");
+      navigate("/menu-links?tab=horarios");
     } catch (err: unknown) {
       const normalized = normalizeRepoError(err, "No se pudo eliminar el menú.");
       toast.error(normalized.message);
@@ -395,7 +395,7 @@ export function MenuEditorPage() {
       <div className="px-4 sm:px-6 py-4 border-b border-border bg-card/70 backdrop-blur-sm flex flex-wrap items-center justify-between gap-4 shrink-0 shadow-xs">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => navigate("/menu-links")}
+            onClick={() => navigate("/menu-links?tab=horarios")}
             className="p-2 rounded-xl border border-border bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             title="Volver a Links de menú"
           >

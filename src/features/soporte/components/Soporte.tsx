@@ -543,7 +543,7 @@ export function Soporte() {
 
   const tabParam = searchParams.get("tab");
   if (tabParam === "carta" || tabParam === "categorias") {
-    return <Navigate to="/menu-links?tab=menu" replace />;
+    return <Navigate to="/carta" replace />;
   }
   if (
     tabParam === "digitalMenu" ||

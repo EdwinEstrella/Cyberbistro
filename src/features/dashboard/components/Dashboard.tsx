@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
+import { toast } from "sonner";
 import { useLocation } from "react-router";
 import svgPaths from "../../../imports/svg-qgatbhef3k";
 import { useVentaCartSearch } from "../../../app/context/VentaCartSearchContext";
@@ -27,6 +28,8 @@ async function hasOpenCycle(tenantId: string, sucursalId: string | null): Promis
   return (data && (data as any[]).some(c => c.sucursal_id === sucursalId || !c.sucursal_id || c.sucursal_id === "main-process-default"));
 }
 
+import { useLiveTables } from "../../../shared/hooks/useLiveTables";
+import { applyOpenAccounts } from "../lib/openAccounts";
 import { supabase } from "../../../shared/lib/supabase";
 import { generateMesasConfig } from "../../tables/config/mesas";
 import { loadCantidadMesas } from "../../../shared/lib/tenantMesasSettings";
@@ -68,7 +71,7 @@ import { resolveInitialSkipFiscal, resolveTogglesAfterSkipChange, shouldRunCheck
 import { getLocalFirstStatusSnapshot, readLocalMirror, readLocalOutbox, getDeviceId, shouldReadLocalFirst, LOCAL_NCF_RESERVED_PAYLOAD_FLAG, type LocalFirstWrite } from "../../../shared/lib/localFirst";
 import { readLocalCierres } from "../../cierre/lib/cierresLocal";
 import { readLocalPlatos, readLocalMenuCategories } from "../../soporte/lib/catalogLocal";
-import { readLocalMesasEstado, readLocalConsumos, saveLocalConsumo, saveLocalComanda, deleteLocalConsumo } from "../../../shared/lib/ordersLocal";
+import { readLocalMesasEstado, readLocalConsumos, saveLocalConsumos, saveLocalComanda, deleteLocalConsumo } from "../../../shared/lib/ordersLocal";
 import { commitCheckout } from "../../../shared/lib/checkoutCommit";
 import { createSingleFlight } from "../../../shared/lib/singleFlight";
 import { getNextFacturaNumber } from "../../../shared/lib/invoiceNumber";
@@ -171,6 +174,8 @@ function canDeleteOpenConsumo(
   const isDeletingStaff = normalizedRole === "mesero" || hasSalesAccess(rol ?? null, salesAccessGranted);
   return Boolean(userId && isDeletingStaff && consumo.created_by_auth_user_id === userId);
 }
+
+const LIVE_ACCOUNT_TABLES = ["consumos"] as const;
 
 export function Dashboard() {
   const { query: cartSearchQuery } = useVentaCartSearch();
@@ -694,13 +699,14 @@ export function Dashboard() {
 
   // Cargar consumos de una mesa (cuenta abierta en POS)
   const loadTableConsumption = useCallback(
-    async (mesaNumero: number): Promise<Consumo[]> => {
+    async (mesaNumero: number, { throwOnError = false } = {}): Promise<Consumo[]> => {
       if (!tenantId || !activeSucursalId) return [];
       try {
         const localRows = await readLocalConsumos(tenantId, {
           sucursalId: activeSucursalId,
           mesaNumero,
           unpaidOnly: true,
+          throwOnError,
         });
         if (localRows && (localRows.length > 0 || isDesktopRuntime())) {
           return localRows
@@ -709,6 +715,7 @@ export function Dashboard() {
             .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))) as unknown as Consumo[];
         }
       } catch (err) {
+        if (throwOnError) throw err;
         console.warn("[Dashboard] Error leyendo consumos locales:", err);
       }
       const { data, error } = await supabase
@@ -720,11 +727,38 @@ export function Dashboard() {
          .neq("estado", "pagado")
          .order("created_at", { ascending: true });
 
+      if (error && throwOnError) throw error;
       if (error || !data) return [];
       return data as Consumo[];
     },
     [tenantId, activeSucursalId]
   );
+
+  // What a waiter or another register adds, removes or charges shows up here without reopening the table.
+  const selectedMesaRef = useRef(selectedMesa);
+  useLayoutEffect(() => {
+    selectedMesaRef.current = selectedMesa;
+  }, [selectedMesa]);
+  const liveRequest = useRef(0);
+  const refreshLiveAccounts = async () => {
+    if (!tenantId || !activeSucursalId) return;
+    const request = ++liveRequest.current;
+    const mesa = selectedMesaRef.current;
+    try {
+      // One read serves every table button and the open account.
+      const openRows = await readLocalConsumos(tenantId, { sucursalId: activeSucursalId, unpaidOnly: true, throwOnError: true });
+      let accountRows = mesa ? (openRows.filter((row) => Number(row.mesa_numero) === mesa.numero) as unknown as Consumo[]) : null;
+      // Old dishes without a branch are only found by the table's own read.
+      if (mesa && accountRows?.length === 0) accountRows = await loadTableConsumption(mesa.numero, { throwOnError: true });
+      if (request !== liveRequest.current) return;
+      setMesas((prev) => applyOpenAccounts(prev, openRows));
+      if (accountRows && selectedMesaRef.current?.id === mesa?.id) setMesaConsumos(accountRows);
+    } catch (err) {
+      // Keep what is on screen: an unreadable account is not an empty one.
+      console.warn("[Dashboard] No se pudo actualizar la cuenta en vivo:", err);
+    }
+  };
+  useLiveTables(tenantId, LIVE_ACCOUNT_TABLES, () => void refreshLiveAccounts());
 
   useEffect(() => {
     if (!selectedMesa) {
@@ -897,11 +931,18 @@ export function Dashboard() {
       notes: orderNotes,
       kitchenEnabled,
     });
-    await persistOrderWrites(
-      { saveComanda: saveLocalComanda, saveConsumo: saveLocalConsumo },
-      tid,
-      orderWrites,
-    );
+    try {
+      await persistOrderWrites(
+        { saveComanda: saveLocalComanda, saveConsumos: saveLocalConsumos },
+        tid,
+        orderWrites,
+      );
+    } catch (error) {
+      // The cart stays: nothing is printed or shown as sent unless the account has it.
+      toast.error(error instanceof Error ? error.message : "No se pudo enviar la orden.");
+      setSending(false);
+      return;
+    }
     const comandaToPrint = orderWrites.comanda;
 
     // Limpiar SOLO el carrito (todo fue enviado)

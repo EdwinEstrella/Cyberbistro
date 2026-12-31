@@ -25,7 +25,7 @@ vi.mock("../../../shared/lib/supabase", () => {
           : { data: table === "platos" ? cloudPlatos : cloudCategories, error: null }
       );
     const chain: Record<string, unknown> = {};
-    for (const method of ["select", "eq"]) chain[method] = () => chain;
+    for (const method of ["select", "eq", "or"]) chain[method] = () => chain;
     let orders = 0;
     chain.order = () => {
       orders += 1;

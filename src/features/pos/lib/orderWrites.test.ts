@@ -239,29 +239,29 @@ describe("persistOrderWrites", () => {
   it("saves the comanda before the consumos, through the SQLite save functions only", async () => {
     const calls: string[] = [];
     const saveComanda = vi.fn(async () => { calls.push("comanda"); });
-    const saveConsumo = vi.fn(async () => { calls.push("consumo"); });
+    const saveConsumos = vi.fn(async () => { calls.push("consumos"); });
 
     const cart: OrderCartLine[] = [
       { plato: plato({ id: 1, va_a_cocina: true }), cantidad: 1 },
       { plato: plato({ id: 2, va_a_cocina: false }), cantidad: 1 },
     ];
     const writes = buildOrderWrites(cart, ctx());
-    await persistOrderWrites({ saveComanda, saveConsumo }, "t1", writes);
+    await persistOrderWrites({ saveComanda, saveConsumos }, "t1", writes);
 
-    expect(calls).toEqual(["comanda", "consumo", "consumo"]);
+    expect(calls).toEqual(["comanda", "consumos"]);
     expect(saveComanda).toHaveBeenCalledWith("t1", writes.comanda);
-    expect(saveConsumo).toHaveBeenCalledTimes(2);
-    expect(saveConsumo).toHaveBeenNthCalledWith(1, "t1", writes.consumos[0]);
+    expect(writes.consumos).toHaveLength(2);
+    expect(saveConsumos).toHaveBeenCalledWith("t1", writes.consumos);
   });
 
   it("skips the comanda save when nothing goes to the kitchen", async () => {
     const saveComanda = vi.fn(async () => {});
-    const saveConsumo = vi.fn(async () => {});
+    const saveConsumos = vi.fn(async () => {});
     const writes = buildOrderWrites([{ plato: plato({ va_a_cocina: false }), cantidad: 1 }], ctx());
 
-    await persistOrderWrites({ saveComanda, saveConsumo }, "t1", writes);
+    await persistOrderWrites({ saveComanda, saveConsumos }, "t1", writes);
 
     expect(saveComanda).not.toHaveBeenCalled();
-    expect(saveConsumo).toHaveBeenCalledTimes(1);
+    expect(saveConsumos).toHaveBeenCalledTimes(1);
   });
 });

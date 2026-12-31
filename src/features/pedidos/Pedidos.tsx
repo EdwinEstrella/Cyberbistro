@@ -8,32 +8,22 @@ import type {
   DigitalOrderItem,
   MenuSettings,
 } from "./lib/pedidosTypes";
+import { extractOrderLinkInfo } from "./lib/orderItems";
+import { getCancelItemConfirmMessage } from "./lib/cancelItemErrors";
 import {
-  buildConsumosFromOrderItems,
-  computeActiveTotal,
-  extractOrderLinkInfo,
-  formatCurrencyDOP,
-  formatExtraDisplay,
-  formatOrderItemOptionsSummary,
-  getActiveItems,
-  groupOrderItems,
-} from "./lib/orderItems";
-import {
-  getCancelItemConfirmMessage,
-  mapCancelItemError,
-} from "./lib/cancelItemErrors";
+  cancelAcceptedOrder,
+  cancelDigitalOrderItem,
+  getCancelOrderWarning,
+  rejectDigitalOrder,
+} from "./lib/cancelDigitalOrder";
+import { acceptDigitalOrder } from "./lib/acceptDigitalOrder";
 import { mapAcceptOrderError } from "./lib/acceptOrderErrors";
+import { countByStatus, ORDER_FILTERS, type OrderFilter } from "./lib/orderFilters";
 import { sortOrdersForQueue } from "./lib/orderQueue";
+import { OrderCard } from "./components/OrderCard";
+import { toast } from "sonner";
+import { ConfirmModal } from "../../shared/components/ConfirmModal";
 import { fetchBatchCompanyCreditUsed } from "../menu-links/lib/creditRepo";
-import { wouldExceedCreditLimit } from "../menu-links/lib/creditLimit";
-import { AlertTriangle } from "lucide-react";
-import {
-  appendCancelNoteToComanda,
-  buildComandaItemsFromOrderItems,
-  buildComandaNotas,
-  isHomeDeliveryOrder,
-} from "./lib/comandaLines";
-import { buildMapsUrl } from "../digital-menu/lib/deliveryOrder";
 import {
   computeConnectionState,
   getConnectionBarConfig,
@@ -41,15 +31,29 @@ import {
 import { createDedupedRefetch } from "./lib/dedupRefetch";
 import { buildPublicMenuUrl } from "../menu-links/lib/menuLinkUrl";
 import { useKitchenEnabled } from "../../shared/lib/tenantKitchenSettings";
-import { printDispatchSlip, type DispatchSlipReceiptData } from "../../shared/lib/dispatchSlip";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function orderTypeLabel(type: string | null | undefined): string {
-  if (type === "in_store") return "Mesa";
-  if (type === "company") return "Empresa";
-  if (type === "takeout") return "Para llevar";
-  return "Digital";
+type CancelTarget = { order: DigitalOrder; item?: DigitalOrderItem };
+
+function describeCancel(target: CancelTarget | null): { title: string; message: string; confirm: string } {
+  if (!target) return { title: "", message: "", confirm: "" };
+  const { order, item } = target;
+  if (item) {
+    const tableNote =
+      order.status === "accepted" && order.order_type === "in_store" ? `\n${getCancelOrderWarning(order)}` : "";
+    return {
+      title: "Quitar del pedido",
+      message: getCancelItemConfirmMessage(item.name_snapshot, order.order_type === "company") + tableNote,
+      confirm: "Sí, quitar",
+    };
+  }
+  const number = order.numero_pedido ? ` #${order.numero_pedido}` : "";
+  return {
+    title: order.status === "pending" ? "Rechazar pedido" : "Cancelar pedido",
+    message: `Pedido${number} de ${order.customer_name}.\n${getCancelOrderWarning(order)}`,
+    confirm: order.status === "pending" ? "Sí, rechazar" : "Sí, cancelar",
+  };
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -60,12 +64,16 @@ export function Pedidos() {
   const kitchenEnabled = useKitchenEnabled(tenantId);
   const [settings, setSettings] = useState<MenuSettings | null>(null);
   const [orders, setOrders] = useState<DigitalOrder[]>([]);
-  const queueOrders = useMemo(() => sortOrdersForQueue(orders), [orders]);
   const [orderItems, setOrderItems] = useState<DigitalOrderItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState<string | null>(null);
-  const [acceptingIds, setAcceptingIds] = useState<Set<string>>(new Set());
-  const [cancellingItemIds, setCancellingItemIds] = useState<Set<string>>(new Set());
+  const [filter, setFilter] = useState<OrderFilter>("pending");
+  const visibleOrders = useMemo(
+    () => sortOrdersForQueue(orders).filter((order) => order.status === filter),
+    [orders, filter]
+  );
+  const [toCancel, setToCancel] = useState<CancelTarget | null>(null);
+  const busyRef = useRef(new Set<string>());
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
   const [creditUsedMap, setCreditUsedMap] = useState<Record<string, number>>({});
 
   // Online / Realtime state
@@ -107,6 +115,8 @@ export function Pedidos() {
           )
           .eq("tenant_id", tenantId)
           .eq("sucursal_id", activeSucursalId)
+          // Cancelled orders leave the screen for good: the owner wants no history of them.
+          .neq("status", "rejected")
           .order("created_at", { ascending: false })
           .limit(50);
 
@@ -256,409 +266,67 @@ export function Pedidos() {
 
   // ── Accept & Reject Handlers ────────────────────────────────────────────────
 
-  async function updateOrderStatus(order: DigitalOrder, status: "accepted" | "rejected") {
+  /** Runs one change on an order: blocks double clicks and always reloads what the server has. */
+  async function runOnOrder(order: DigitalOrder, action: (sucursalId: string) => Promise<string>) {
     if (isOffline) {
-      setMessage("Necesitas conexión a internet para gestionar pedidos.");
+      toast("Necesitas conexión a internet para gestionar pedidos.");
       return;
     }
-    if (!activeSucursalId) {
-      setMessage("Seleccioná una sucursal antes de gestionar pedidos.");
+    if (!activeSucursalId || order.sucursal_id !== activeSucursalId) {
+      toast("Este pedido no pertenece a la sucursal activa.");
       return;
     }
-    if (order.sucursal_id === null || order.sucursal_id !== activeSucursalId) {
-      setMessage("Este pedido no pertenece a la sucursal activa.");
-      return;
-    }
-
-    if (status === "rejected") {
-      const { error } = await supabase
-        .from("digital_orders")
-        .delete()
-        .eq("id", order.id)
-        .eq("tenant_id", order.tenant_id)
-        .eq("sucursal_id", activeSucursalId);
-      if (error) {
-        setMessage(error.message || "No se pudo rechazar el pedido.");
-        return;
-      }
-      setOrders((current) => current.filter((row) => row.id !== order.id));
-      return;
-    }
-
-    if (status === "accepted") {
-      if (acceptingIds.has(order.id)) return;
-      setAcceptingIds((prev) => new Set(prev).add(order.id));
-
-      try {
-        const orderLines = orderItems.filter((item) => item.order_id === order.id);
-        const activeLines = getActiveItems(orderLines);
-        const linkInfo = extractOrderLinkInfo(order);
-
-        // ── 1. Company Orders Accept Flow ─────────────────────────────────────
-        if (order.order_type === "company") {
-          // Call accept_company_digital_order FIRST (claims pending -> accepted & creates CxC debt atomically)
-          const { error: rpcError } = await supabase.rpc("accept_company_digital_order", {
-            p_order_id: order.id,
-          });
-
-          if (rpcError) {
-            setMessage(mapAcceptOrderError(rpcError));
-            void loadData(true);
-            return;
-          }
-
-          // Build comanda using ONLY active items with extras prefixed "+ "
-          const comandaItems = buildComandaItemsFromOrderItems(activeLines);
-          const comandaNotas = buildComandaNotas(order, linkInfo.companyName);
-
-          let comandaId: string | null = null;
-          let dispatchSlip: DispatchSlipReceiptData | null = null;
-
-          if (kitchenEnabled) {
-            const comandaPayload: Record<string, unknown> = {
-              tenant_id: tenantId,
-              sucursal_id: activeSucursalId,
-              estado: "pendiente",
-              creado_por: "digital",
-              notas: comandaNotas,
-              items: comandaItems,
-            };
-
-            const { data: comandaData, error: comandaError } = await supabase
-              .from("comandas")
-              .insert(comandaPayload)
-              .select("id")
-              .single();
-
-            if (comandaError || !comandaData) {
-              // Comanda creation failed: call revert_company_digital_order_accept and show error
-              const { error: revertError } = await supabase.rpc("revert_company_digital_order_accept", {
-                p_order_id: order.id,
-              });
-              if (revertError) {
-                setMessage(mapAcceptOrderError(revertError));
-              } else {
-                setMessage(
-                  comandaError?.message ||
-                    "No se pudo crear la comanda para cocina. El pedido fue revertido a pendiente."
-                );
-              }
-              void loadData(true);
-              return;
-            }
-
-            comandaId = (comandaData as { id: string }).id;
-
-            // Explicitly link comanda to digital_order
-            const { error: updateOrderError } = await supabase
-              .from("digital_orders")
-              .update({ comanda_id: comandaId })
-              .eq("id", order.id);
-
-            if (updateOrderError) {
-              console.warn("[Pedidos] Error vinculando comanda_id a digital_order:", updateOrderError);
-            }
-          } else {
-            // kitchen_enabled = false: no comanda is created; prepare dispatch slip for register
-            dispatchSlip = {
-              id: order.id,
-              numero_pedido: order.numero_pedido ?? null,
-              mesa_numero: null,
-              mesa_label: linkInfo.companyName || "Empresarial",
-              items: comandaItems,
-              notas: comandaNotas,
-              created_at: order.created_at,
-            };
-          }
-
-          if (dispatchSlip) {
-            void printDispatchSlip(tenantId, dispatchSlip);
-          }
-
-          // Company orders are charged via CxC: do NOT create consumos or cart checkout.
-          setMessage(`Pedido aceptado y cargado a la cuenta de ${linkInfo.companyName || "la empresa"}.`);
-          setOrders((current) =>
-            current.map((row) => (row.id === order.id ? { ...row, status: "accepted", comanda_id: comandaId } : row))
-          );
-          return;
-        }
-
-        // ── 2. Non-company Orders Accept Flow (takeout / in_store) ─────────────
-        const { data: claimData, error: claimError } = await supabase
-          .from("digital_orders")
-          .update({
-            status: "accepted",
-            accepted_at: new Date().toISOString(),
-            rejection_reason: null,
-          })
-          .eq("id", order.id)
-          .eq("status", "pending")
-          .eq("tenant_id", order.tenant_id)
-          .eq("sucursal_id", activeSucursalId)
-          .select("id")
-          .maybeSingle();
-
-        if (claimError) {
-          setMessage(mapAcceptOrderError(claimError));
-          return;
-        }
-
-        if (!claimData) {
-          setMessage(mapAcceptOrderError("ORDER_NOT_PENDING"));
-          void loadData(true);
-          return;
-        }
-
-        const isInStore = order.order_type === "in_store" && order.mesa_numero !== null;
-        // Build comanda using active items only, with extras indented
-        const comandaItems = buildComandaItemsFromOrderItems(activeLines);
-        const comandaNotas = buildComandaNotas(order);
-
-        let comandaId: string | null = null;
-        let dispatchSlip: DispatchSlipReceiptData | null = null;
-
-        if (kitchenEnabled) {
-          const comandaPayload: Record<string, unknown> = {
-            tenant_id: tenantId,
-            sucursal_id: activeSucursalId,
-            estado: "pendiente",
-            creado_por: "digital",
-            notas: comandaNotas,
-            items: comandaItems,
-          };
-
-          if (isInStore) {
-            comandaPayload.mesa_numero = order.mesa_numero;
-          }
-
-          const { data: comandaData, error: comandaError } = await supabase
-            .from("comandas")
-            .insert(comandaPayload)
-            .select("id")
-            .single();
-
-          if (comandaError || !comandaData) {
-            await supabase
-              .from("digital_orders")
-              .update({ status: "pending", accepted_at: null })
-              .eq("id", order.id)
-              .eq("tenant_id", order.tenant_id)
-              .eq("sucursal_id", activeSucursalId);
-            setMessage(
-              comandaError?.message ||
-                "No se pudo crear la comanda para cocina. El pedido fue revertido a pendiente."
-            );
-            void loadData(true);
-            return;
-          }
-
-          comandaId = (comandaData as { id: string }).id;
-
-          // Explicitly link comanda to digital_order
-          const { error: updateOrderError } = await supabase
-            .from("digital_orders")
-            .update({ comanda_id: comandaId })
-            .eq("id", order.id);
-
-          if (updateOrderError) {
-            console.warn("[Pedidos] Error vinculando comanda_id a digital_order:", updateOrderError);
-          }
-        } else {
-          // kitchen_enabled === false: no comanda is created; prepare dispatch slip for register
-          dispatchSlip = {
-            id: order.id,
-            numero_pedido: order.numero_pedido ?? null,
-            mesa_numero: isInStore ? order.mesa_numero : 0,
-            items: comandaItems,
-            notas: comandaNotas,
-            created_at: order.created_at,
-          };
-        }
-
-        // Consumos for in-store orders (excluding cancelled items)
-        if (isInStore && activeLines.length > 0) {
-          const consumosPayload = buildConsumosFromOrderItems(activeLines, {
-            tenantId,
-            sucursalId: activeSucursalId,
-            comandaId,
-            mesaNumero: order.mesa_numero,
-            kitchenEnabled,
-          });
-
-          const { error: consumosError } = await supabase
-            .from("consumos")
-            .insert(consumosPayload);
-
-          if (consumosError) {
-            if (kitchenEnabled && comandaId) {
-              const { error: comandaDeleteError } = await supabase
-                .from("comandas")
-                .delete()
-                .eq("id", comandaId);
-
-              if (comandaDeleteError) {
-                setMessage(
-                  `Consumos fallaron y la comanda no pudo eliminarse (ID: ${comandaId}). El pedido queda aceptado. Intervención manual requerida.`
-                );
-                void loadData(true);
-                return;
-              }
-            }
-            await supabase
-              .from("digital_orders")
-              .update({ status: "pending", accepted_at: null, comanda_id: null })
-              .eq("id", order.id)
-              .eq("tenant_id", order.tenant_id)
-              .eq("sucursal_id", activeSucursalId);
-            setMessage(
-              consumosError.message ||
-                "No se pudieron registrar los consumos. El pedido fue revertido a pendiente."
-            );
-            void loadData(true);
-            return;
-          }
-        }
-
-        if (dispatchSlip) {
-          void printDispatchSlip(tenantId, dispatchSlip);
-        }
-
-        setOrders((current) =>
-          current.map((row) => (row.id === order.id ? { ...row, status: "accepted", comanda_id: comandaId } : row))
-        );
-      } catch (err) {
-        setMessage(mapAcceptOrderError(err));
-      } finally {
-        setAcceptingIds((prev) => {
-          const s = new Set(prev);
-          s.delete(order.id);
-          return s;
-        });
-      }
-    }
-  }
-
-  // ── Per-item Cancel Handler ─────────────────────────────────────────────────
-
-  async function handleCancelItem(order: DigitalOrder, item: DigitalOrderItem) {
-    if (isOffline) {
-      setMessage("Necesitas conexión a internet para cancelar ítems.");
-      return;
-    }
-    const isCompanyOrder = order.order_type === "company";
-    const confirmText = getCancelItemConfirmMessage(item.name_snapshot, isCompanyOrder);
-    if (!window.confirm(confirmText)) {
-      return;
-    }
-
-    if (cancellingItemIds.has(item.id)) return;
-    setCancellingItemIds((prev) => new Set(prev).add(item.id));
-
+    if (busyRef.current.has(order.id)) return;
+    busyRef.current.add(order.id);
+    setBusyIds(new Set(busyRef.current));
     try {
-      const { data, error } = await supabase.rpc("cancel_digital_order_item", {
-        p_item_id: item.id,
-      });
-
-      if (error) {
-        setMessage(mapCancelItemError(error));
-        return;
-      }
-
-      const res = data as {
-        order_id: string;
-        item_id: string;
-        new_total: number;
-        active_items_count: number;
-        order_status: string;
-      } | null;
-
-      // Inform the kitchen if comanda already exists for accepted order
-      if (order.status === "accepted" && tenantId && activeSucursalId) {
-        try {
-          if (order.comanda_id) {
-            const { data: directComanda } = await supabase
-              .from("comandas")
-              .select("id, notas")
-              .eq("id", order.comanda_id)
-              .maybeSingle();
-
-            if (directComanda) {
-              const updatedNotas = appendCancelNoteToComanda(
-                directComanda.notas,
-                item.name_snapshot
-              );
-              await supabase
-                .from("comandas")
-                .update({ notas: updatedNotas, updated_at: new Date().toISOString() })
-                .eq("id", directComanda.id);
-            }
-          } else {
-            // Fall back to the old best-effort lookup when comanda_id is null (orders accepted before this change)
-            let comandaQuery = supabase
-              .from("comandas")
-              .select("id, notas")
-              .eq("tenant_id", tenantId)
-              .eq("creado_por", "digital");
-
-            if (order.numero_pedido !== null) {
-              comandaQuery = comandaQuery.ilike("notas", `%#${order.numero_pedido}%`);
-            } else {
-              comandaQuery = comandaQuery.ilike("notas", `%${order.customer_name}%`);
-            }
-
-            const { data: matchedComandas } = await comandaQuery
-              .order("created_at", { ascending: false })
-              .limit(1);
-
-            if (matchedComandas && matchedComandas.length > 0) {
-              const targetComanda = matchedComandas[0];
-              const updatedNotas = appendCancelNoteToComanda(
-                targetComanda.notas,
-                item.name_snapshot
-              );
-              await supabase
-                .from("comandas")
-                .update({ notas: updatedNotas, updated_at: new Date().toISOString() })
-                .eq("id", targetComanda.id);
-            }
-          }
-        } catch (comandaErr) {
-          console.warn("[Pedidos] Error actualizando comanda con ítem cancelado:", comandaErr);
-        }
-      }
-
-      setMessage(`Ítem "${item.name_snapshot}" cancelado.`);
-
-      // Update local state and trigger full reload
-      if (res) {
-        setOrders((current) =>
-          current.map((o) =>
-            o.id === order.id
-              ? {
-                  ...o,
-                  total: Number(res.new_total),
-                  status: res.order_status,
-                }
-              : o
-          )
-        );
-      }
-      void loadData(true);
+      toast(await action(activeSucursalId));
     } catch (err) {
-      setMessage(mapCancelItemError(err));
+      toast(mapAcceptOrderError(err));
     } finally {
-      setCancellingItemIds((prev) => {
-        const s = new Set(prev);
-        s.delete(item.id);
-        return s;
-      });
+      await loadData(true).catch(() => {});
+      busyRef.current.delete(order.id);
+      setBusyIds(new Set(busyRef.current));
     }
   }
+
+  function acceptOrder(order: DigitalOrder) {
+    return runOnOrder(order, async (sucursalId) => {
+      const result = await acceptDigitalOrder({
+        order,
+        items: orderItems,
+        tenantId: order.tenant_id,
+        sucursalId,
+        kitchenEnabled,
+      });
+      if (!result.ok) return result.message;
+      return result.message ?? `Pedido de ${order.customer_name} aceptado.`;
+    });
+  }
+
+  const closeCancel = useCallback(() => setToCancel(null), []);
+
+  async function confirmCancel() {
+    if (!toCancel) return;
+    const { order, item } = toCancel;
+    setToCancel(null);
+    await runOnOrder(order, async (sucursalId) => {
+      const result = item
+        ? await cancelDigitalOrderItem(order, item)
+        : order.status === "pending"
+          ? await rejectDigitalOrder(order, sucursalId)
+          : await cancelAcceptedOrder(order, orderItems);
+      if (!result.ok) return result.message;
+      return item ? `Se quitó "${item.name_snapshot}".` : `Pedido de ${order.customer_name} cancelado.`;
+    });
+  }
+
+  const cancelText = describeCancel(toCancel);
 
   async function copyMenuLink() {
     if (!menuUrl) return;
     await navigator.clipboard?.writeText(menuUrl);
-    setMessage("Enlace copiado.");
+    toast("Enlace copiado.");
   }
 
   if (authLoading || loading)
@@ -709,290 +377,56 @@ export function Pedidos() {
               </a>
             </div>
           </div>
-          {message && (
-            <p className="mt-4 rounded-xl bg-primary/10 p-3 text-sm text-foreground">
-              {message}
-            </p>
-          )}
         </header>
 
         <section className="rounded-[24px] border border-black/10 bg-card p-5 dark:border-white/10">
-          <h2 className="font-['Space_Grotesk'] text-xl font-bold text-foreground">
-            Pedidos entrantes
-          </h2>
+          <div role="group" aria-label="Filtrar pedidos" className="flex flex-wrap gap-2">
+            {ORDER_FILTERS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={filter === id}
+                onClick={() => setFilter(id)}
+                className={`min-h-11 cursor-pointer rounded-xl px-4 text-sm font-bold ${
+                  filter === id ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
+                }`}
+              >
+                {label} ({countByStatus(orders, id)})
+              </button>
+            ))}
+          </div>
           <div className="mt-4 grid gap-3">
-            {orders.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Sin pedidos todavía.</p>
+            {visibleOrders.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                {ORDER_FILTERS.find(({ id }) => id === filter)?.empty}
+              </p>
             ) : (
-              queueOrders.map((order) => {
-                const lines = orderItems.filter((item) => item.order_id === order.id);
-                const grouped = groupOrderItems(lines);
-                const activeTotal = computeActiveTotal(lines);
-                const linkInfo = extractOrderLinkInfo(order);
-                const isInStore = order.order_type === "in_store";
-                const isCompany = order.order_type === "company";
-                const isEditable = order.status === "pending" || order.status === "accepted";
-
-                return (
-                  <article
-                    key={order.id}
-                    className="rounded-2xl border border-border bg-background/60 p-4"
-                  >
-                    <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <strong className="text-lg text-foreground">
-                            {order.customer_name}
-                          </strong>
-
-                          {/* Order number badge */}
-                          {order.numero_pedido !== null && (
-                            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">
-                              #{order.numero_pedido}
-                            </span>
-                          )}
-
-                          {/* Order type badge */}
-                          <span
-                            className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${
-                              isCompany
-                                ? "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
-                                : isInStore
-                                ? "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300"
-                                : "bg-muted text-muted-foreground"
-                            }`}
-                          >
-                            {orderTypeLabel(order.order_type)}
-                            {isInStore && order.mesa_numero !== null && ` ${order.mesa_numero}`}
-                          </span>
-
-                          {/* Home delivery badge (public takeout orders only) */}
-                          {isHomeDeliveryOrder(order) && (
-                            <span className="rounded-full bg-sky-100 px-2 py-1 text-[10px] font-bold uppercase text-sky-800 dark:bg-sky-900/30 dark:text-sky-300">
-                              A domicilio
-                            </span>
-                          )}
-
-                          {/* Status badge */}
-                          <span
-                            className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${
-                              order.status === "accepted"
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"
-                                : order.status === "rejected"
-                                ? "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300"
-                                : "bg-muted text-muted-foreground"
-                            }`}
-                          >
-                            {order.status}
-                          </span>
-
-                          {/* Company & Employee badges for company orders */}
-                          {isCompany && (
-                            <>
-                              {linkInfo.companyName && (
-                                <span className="rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 px-2 py-0.5 text-[10px] font-bold">
-                                  Empresa: {linkInfo.companyName}
-                                </span>
-                              )}
-                              {linkInfo.employeeName && (
-                                <span className="rounded-full bg-purple-500/10 text-purple-700 dark:text-purple-300 px-2 py-0.5 text-[10px] font-bold">
-                                  Empleado: {linkInfo.employeeName}
-                                </span>
-                              )}
-                              {order.status === "pending" &&
-                                linkInfo.creditLimit != null &&
-                                wouldExceedCreditLimit(
-                                  creditUsedMap[linkInfo.customerId || ""] || 0,
-                                  activeTotal,
-                                  linkInfo.creditLimit
-                                ) && (
-                                  <span
-                                    className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold"
-                                    title="Aceptar este pedido superará el límite de crédito configurado para la empresa"
-                                  >
-                                    <AlertTriangle className="size-3" />
-                                    Supera límite de crédito
-                                  </span>
-                                )}
-                            </>
-                          )}
-
-                          {/* Public link label for non-company orders */}
-                          {!isCompany && linkInfo.linkLabel && (
-                            <span className="rounded-full bg-muted text-muted-foreground px-2 py-0.5 text-[10px] font-medium">
-                              {linkInfo.linkLabel}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Timestamp + phone */}
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {new Date(order.created_at).toLocaleString()}
-                          {order.customer_phone && (
-                            <span className="ml-2 font-medium">📞 {order.customer_phone}</span>
-                          )}
-                        </p>
-
-                        {order.notes && (
-                          <p className="mt-2 text-sm text-foreground">Nota: {order.notes}</p>
-                        )}
-
-                        {/* Where to deliver: reference text + maps link when the customer pinned a location */}
-                        {isHomeDeliveryOrder(order) && (
-                          <div className="mt-2 rounded-lg border border-sky-500/30 bg-sky-500/10 p-2.5 text-sm text-foreground">
-                            <p className="text-[10px] font-bold uppercase text-sky-700 dark:text-sky-300">Entregar en</p>
-                            {order.delivery_reference && <p className="mt-0.5">{order.delivery_reference}</p>}
-                            {buildMapsUrl(order.delivery_lat, order.delivery_lng) ? (
-                              <a
-                                href={buildMapsUrl(order.delivery_lat, order.delivery_lng) ?? undefined}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="mt-1 inline-block font-semibold text-sky-700 underline dark:text-sky-300"
-                              >
-                                Abrir ubicación en el mapa
-                              </a>
-                            ) : (
-                              !order.delivery_reference && <p className="mt-0.5 text-muted-foreground">Sin ubicación indicada</p>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Items list with nested extras and per-item cancel */}
-                        <ul className="mt-3 space-y-2 text-sm">
-                          {grouped.map(({ mainItem, extras }) => {
-                            const isMainCancelled = mainItem.status === "cancelled";
-                            const optionsSummary = formatOrderItemOptionsSummary(mainItem);
-
-                            return (
-                              <li key={mainItem.id} className="space-y-1">
-                                <div className="flex items-center justify-between gap-2">
-                                  <div
-                                    className={`flex items-center gap-2 ${
-                                      isMainCancelled
-                                        ? "line-through text-muted-foreground/60"
-                                        : "text-foreground"
-                                    }`}
-                                  >
-                                    <span>
-                                      {mainItem.quantity}× {mainItem.name_snapshot} —{" "}
-                                      {formatCurrencyDOP(mainItem.subtotal)}
-                                    </span>
-                                    {isMainCancelled && (
-                                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground no-underline">
-                                        Cancelado
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  {!isMainCancelled && isEditable && (
-                                    <button
-                                      type="button"
-                                      onClick={() => void handleCancelItem(order, mainItem)}
-                                      disabled={isOffline || cancellingItemIds.has(mainItem.id)}
-                                      title={isOffline ? "Necesita internet" : undefined}
-                                      className="rounded border border-destructive/20 bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive hover:bg-destructive/20 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                                    >
-                                      {cancellingItemIds.has(mainItem.id) ? "Cancelando…" : "Cancelar"}
-                                    </button>
-                                  )}
-                                </div>
-
-                                {optionsSummary && (
-                                  <p
-                                    className={`ml-4 text-xs ${
-                                      isMainCancelled
-                                        ? "line-through text-muted-foreground/50"
-                                        : "text-muted-foreground"
-                                    }`}
-                                  >
-                                    {optionsSummary}
-                                  </p>
-                                )}
-
-                                {/* Nested extras */}
-                                {extras.length > 0 && (
-                                  <ul className="ml-4 space-y-1 border-l-2 border-border/50 pl-2.5">
-                                    {extras.map((extra) => {
-                                      const isExtraCancelled = extra.status === "cancelled";
-
-                                      return (
-                                        <li
-                                          key={extra.id}
-                                          className="flex items-center justify-between gap-2 text-xs"
-                                        >
-                                          <div
-                                            className={`flex items-center gap-2 ${
-                                              isExtraCancelled
-                                                ? "line-through text-muted-foreground/60"
-                                                : "text-muted-foreground"
-                                            }`}
-                                          >
-                                            <span>{formatExtraDisplay(extra)}</span>
-                                            {isExtraCancelled && (
-                                              <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground no-underline">
-                                                Cancelado
-                                              </span>
-                                            )}
-                                          </div>
-
-                                          {!isExtraCancelled && isEditable && (
-                                            <button
-                                              type="button"
-                                              onClick={() => void handleCancelItem(order, extra)}
-                                              disabled={isOffline || cancellingItemIds.has(extra.id)}
-                                              title={isOffline ? "Necesita internet" : undefined}
-                                              className="rounded border border-destructive/20 bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold text-destructive hover:bg-destructive/20 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                                            >
-                                              {cancellingItemIds.has(extra.id)
-                                                ? "Cancelando…"
-                                                : "Cancelar"}
-                                            </button>
-                                          )}
-                                        </li>
-                                      );
-                                    })}
-                                  </ul>
-                                )}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-
-                      {/* Card summary & action buttons */}
-                      <div className="flex flex-col gap-2 md:items-end shrink-0">
-                        <strong className="text-xl text-foreground">
-                          {formatCurrencyDOP(activeTotal)}
-                        </strong>
-                        {order.status === "pending" && (
-                          <div className="flex gap-2">
-                            <button
-                              onClick={() => void updateOrderStatus(order, "accepted")}
-                              disabled={isOffline || acceptingIds.has(order.id)}
-                              title={isOffline ? "Necesita internet" : undefined}
-                              className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold uppercase text-white border-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                            >
-                              {acceptingIds.has(order.id) ? "Aceptando…" : "Aceptar"}
-                            </button>
-                            <button
-                              onClick={() => void updateOrderStatus(order, "rejected")}
-                              disabled={isOffline || acceptingIds.has(order.id)}
-                              title={isOffline ? "Necesita internet" : undefined}
-                              className="rounded-xl bg-red-500 px-4 py-2 text-xs font-bold uppercase text-white border-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                            >
-                              Rechazar
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </article>
-                );
-              })
+              visibleOrders.map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  lines={orderItems.filter((item) => item.order_id === order.id)}
+                  creditUsed={creditUsedMap[extractOrderLinkInfo(order).customerId || ""] || 0}
+                  busy={busyIds.has(order.id)}
+                  isOffline={isOffline}
+                  onAccept={() => void acceptOrder(order)}
+                  onCancelOrder={() => setToCancel({ order })}
+                  onCancelItem={(item) => setToCancel({ order, item })}
+                />
+              ))
             )}
           </div>
         </section>
       </div>
+      <ConfirmModal
+        open={toCancel !== null}
+        title={cancelText.title}
+        message={cancelText.message}
+        confirmLabel={cancelText.confirm}
+        cancelLabel="Volver"
+        onConfirm={() => void confirmCancel()}
+        onCancel={closeCancel}
+      />
       <style>{`.input-field{width:100%;background-color:var(--muted);border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--foreground);outline:none}.input-field:focus{border-color:var(--primary);background-color:transparent}`}</style>
     </div>
   );
