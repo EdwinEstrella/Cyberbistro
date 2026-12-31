@@ -18,7 +18,7 @@ import { loadTenantBillingSettings } from "../../../shared/lib/tenantBillingSett
 import { calculateInvoiceTotals } from "../../../shared/lib/billingTotals";
 import { type FiscalMode } from "../../../shared/lib/fiscalTypes";
 import { resolveActiveFiscalMode, runFiscalEngine, buildEcfDocumentWrites } from "../../../shared/lib/fiscalEngine";
-import { resolveInitialSkipFiscal, resolveTogglesAfterSkipChange, shouldRunCheckoutFiscal } from "../../../shared/lib/checkoutFiscalSkip";
+import { resolveInitialSkipFiscal, resolveItbisWithoutReceipt, resolveTogglesAfterSkipChange, shouldRunCheckoutFiscal } from "../../../shared/lib/checkoutFiscalSkip";
 import { getDeviceId, getLocalFirstStatusSnapshot, LOCAL_NCF_RESERVED_PAYLOAD_FLAG, readLocalMirror, type LocalFirstWrite } from "../../../shared/lib/localFirst";
 import { getNextFacturaNumber, getNextFacturaNumbers } from "../../../shared/lib/invoiceNumber";
 import { CheckoutError, commitCheckout } from "../../../shared/lib/checkoutCommit";
@@ -227,6 +227,8 @@ export function MesaCloseAccountModal({
 
   // Business setting "Sin comprobante por defecto": the switch returns to this value after every payment.
   const [skipFiscalDefault, setSkipFiscalDefault] = useState(false);
+  const [itbisDefault, setItbisDefault] = useState(false);
+  const skipFiscalDefaults = { skipByDefault: skipFiscalDefault, itbisByDefault: itbisDefault };
   // Until the settings arrive the sale would go out without a receipt, and they would undo any switch
   // the cashier had just moved. Nothing can be changed or charged before that.
   const [settingsReady, setSettingsReady] = useState(false);
@@ -234,7 +236,7 @@ export function MesaCloseAccountModal({
   const toggleSkipFiscal = () => {
     const next = !skipFiscal;
     setSkipFiscal(next);
-    const effects = resolveTogglesAfterSkipChange(next);
+    const effects = resolveTogglesAfterSkipChange(next, skipFiscalDefaults);
     onItbisChange?.(effects.itbisEnabled);
     if (effects.clearSolicitaComprobante) {
       setSolicitaComprobante(false);
@@ -244,7 +246,7 @@ export function MesaCloseAccountModal({
   const resetSkipFiscal = () => {
     setSkipFiscal(skipFiscalDefault);
     setSolicitaComprobante(false);
-    if (skipFiscalDefault) onItbisChange?.(false);
+    if (skipFiscalDefault) onItbisChange?.(resolveItbisWithoutReceipt(skipFiscalDefaults));
   };
 
   const checkoutNcfOptions = useMemo(
@@ -368,7 +370,9 @@ export function MesaCloseAccountModal({
       const skipByDefault = resolveInitialSkipFiscal(settings?.sinComprobantePorDefecto);
       setSkipFiscalDefault(skipByDefault);
       setSkipFiscal(skipByDefault);
-      if (skipByDefault) onItbisChange?.(false);
+      const itbisByDefault = settings?.defaultItbisEnabled ?? false;
+      setItbisDefault(itbisByDefault);
+      if (skipByDefault) onItbisChange?.(itbisByDefault);
     }).finally(() => {
       if (!cancelled) setSettingsReady(true);
     });

@@ -119,7 +119,7 @@ export function AjustesFacturacionTab({
                 Sin comprobante por defecto
               </span>
               <span className="text-xs text-muted-foreground">
-                Los cobros arrancan con "Sin comprobante" activo: recibo interno, no se envía a la DGII. El cajero puede desactivarlo en cada venta.
+                Los cobros arrancan con "Sin comprobante" activo: recibo interno, no se envía a la DGII. El ITBIS sigue lo que marques arriba. El cajero puede desactivarlo en cada venta.
               </span>
             </span>
           </label>
