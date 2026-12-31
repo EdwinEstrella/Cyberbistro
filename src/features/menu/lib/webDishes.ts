@@ -34,3 +34,21 @@ export function buildWebDishes(
         a.name.localeCompare(b.name)
     );
 }
+
+export type WebDishFilter = "all" | "no_photo" | "hidden";
+
+export function filterWebDishes(
+  dishes: readonly WebDish[],
+  search: string,
+  filter: WebDishFilter
+): WebDish[] {
+  const term = search.trim().toLowerCase();
+  return dishes.filter((dish) => {
+    if (filter === "no_photo" && dish.imageUrl) return false;
+    if (filter === "hidden" && dish.visible) return false;
+    if (!term) return true;
+    return [dish.name, dish.plato.nombre, dish.plato.categoria ?? ""].some((text) =>
+      text.toLowerCase().includes(term)
+    );
+  });
+}

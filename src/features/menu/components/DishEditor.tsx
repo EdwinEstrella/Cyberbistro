@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Trash2, UtensilsCrossed, X } from "lucide-react";
+import { toast } from "sonner";
 import {
   Select,
   SelectContent,
@@ -115,6 +116,14 @@ export function DishEditor({
 }: DishEditorProps) {
   const [innerTab, setInnerTab] = useState<DishEditorTab>(initialInnerTab);
   const [newCategoryOpen, setNewCategoryOpen] = useState(false);
+
+  const handleSave = async () => {
+    try {
+      if (await onSave()) setNewCategoryOpen(false);
+    } catch {
+      toast.error("No se pudo guardar el plato. Intenta de nuevo.");
+    }
+  };
 
   useEffect(() => {
     setInnerTab(initialInnerTab);
@@ -487,11 +496,7 @@ export function DishEditor({
         <button
           type="button"
           disabled={saving}
-          onClick={() =>
-            void onSave().then((saved) => {
-              if (saved) setNewCategoryOpen(false);
-            })
-          }
+          onClick={() => void handleSave()}
           className="h-10 px-[18px] rounded-[10px] bg-primary text-primary-foreground font-bold text-[13px] hover:opacity-90 disabled:opacity-50 cursor-pointer shrink-0 transition-opacity"
         >
           {saving ? "Guardando..." : "Guardar"}

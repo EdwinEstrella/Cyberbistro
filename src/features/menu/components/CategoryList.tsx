@@ -3,7 +3,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { suggestCategoryColor } from "../../../shared/lib/menuCategories";
 import type { CatalogPlato, MenuCategoryRow } from "../hooks/useDishCatalog";
 import { sameCategory } from "../lib/dishCatalogOps";
-import { DISH_DRAG_TYPE } from "./DishList";
+import { DISH_DRAG_TYPE, isDishDrag } from "../lib/dishDrag";
 
 export interface CategoryListProps {
   categories: string[];
@@ -99,7 +99,7 @@ export function CategoryList({
             <div
               key={cat}
               onDragOver={(e) => {
-                if (isAll || !onDropDish || !e.dataTransfer.types.includes(DISH_DRAG_TYPE)) return;
+                if (isAll || !onDropDish || !isDishDrag(e.dataTransfer)) return;
                 e.preventDefault();
                 e.dataTransfer.dropEffect = "move";
                 setDropTarget(cat);

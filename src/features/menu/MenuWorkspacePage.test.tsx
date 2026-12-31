@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { DigitalMenuPage, resolveDigitalMenuTab } from "./DigitalMenuPage";
+import { DigitalMenuPage } from "./DigitalMenuPage";
+import { resolveDigitalMenuTab } from "./lib/digitalMenuTabs";
 import { MenuWorkspacePage, resolveMenuWorkspaceTab } from "./MenuWorkspacePage";
 import type { Plan } from "../../shared/lib/planFeatures";
 

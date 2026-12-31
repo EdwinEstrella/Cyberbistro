@@ -3,31 +3,13 @@ import { Calendar, ImagePlus, Search } from "lucide-react";
 import { Switch } from "../../../shared/ui/switch";
 import { EditDishDialog } from "../../digital-menu/components/public-menu/EditDishDialog";
 import type { DishCustomFieldsInput, Plato } from "../../digital-menu/hooks/usePublicMenuDishes";
-import type { WebDish } from "../lib/webDishes";
-
-export type WebDishFilter = "all" | "no_photo" | "hidden";
+import { filterWebDishes, type WebDish, type WebDishFilter } from "../lib/webDishes";
 
 const FILTERS: ReadonlyArray<{ id: WebDishFilter; label: string }> = [
   { id: "all", label: "Todos" },
   { id: "no_photo", label: "Sin foto" },
   { id: "hidden", label: "Ocultos" },
 ];
-
-export function filterWebDishes(
-  dishes: readonly WebDish[],
-  search: string,
-  filter: WebDishFilter
-): WebDish[] {
-  const term = search.trim().toLowerCase();
-  return dishes.filter((dish) => {
-    if (filter === "no_photo" && dish.imageUrl) return false;
-    if (filter === "hidden" && dish.visible) return false;
-    if (!term) return true;
-    return [dish.name, dish.plato.nombre, dish.plato.categoria ?? ""].some((text) =>
-      text.toLowerCase().includes(term)
-    );
-  });
-}
 
 export interface PlatosWebTabProps {
   dishes: readonly WebDish[];

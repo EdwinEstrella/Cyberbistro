@@ -16,6 +16,7 @@ import { collectDeliverySurchargeCategories } from "../digital-menu/lib/delivery
 import { getBusinessToday } from "../menu-links/lib/menuBusinessDate";
 import { fetchSoldOutForDate } from "../menu-links/lib/menuLinksRepo";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
+import { DIGITAL_MENU_TABS, resolveDigitalMenuTab, type DigitalMenuTabId } from "./lib/digitalMenuTabs";
 import { buildWebDishes } from "./lib/webDishes";
 import { AparienciaTab } from "./tabs/AparienciaTab";
 import { EnlaceTab } from "./tabs/EnlaceTab";
@@ -23,27 +24,6 @@ import { HorariosTab } from "./tabs/HorariosTab";
 import { PedidosTab } from "./tabs/PedidosTab";
 import { PlatosWebTab } from "./tabs/PlatosWebTab";
 import { ResumenTab } from "./tabs/ResumenTab";
-
-export type DigitalMenuTabId =
-  | "resumen"
-  | "platos"
-  | "horarios"
-  | "apariencia"
-  | "enlace"
-  | "pedidos";
-
-const DIGITAL_MENU_TABS: ReadonlyArray<{ id: DigitalMenuTabId; label: string }> = [
-  { id: "resumen", label: "Resumen" },
-  { id: "platos", label: "Fotos y visibilidad" },
-  { id: "horarios", label: "Horarios" },
-  { id: "apariencia", label: "Apariencia" },
-  { id: "enlace", label: "Enlace y QR" },
-  { id: "pedidos", label: "Pedidos online" },
-];
-
-export function resolveDigitalMenuTab(rawTab: string | null): DigitalMenuTabId {
-  return DIGITAL_MENU_TABS.find((tab) => tab.id === rawTab)?.id ?? "resumen";
-}
 
 /** What customers see from their phone. Dishes and prices are managed in /carta. */
 export function DigitalMenuPage() {

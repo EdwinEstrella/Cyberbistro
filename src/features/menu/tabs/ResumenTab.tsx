@@ -6,7 +6,7 @@ import {
   ShoppingBag,
   UtensilsCrossed,
 } from "lucide-react";
-import type { DigitalMenuTabId } from "../DigitalMenuPage";
+import type { DigitalMenuTabId } from "../lib/digitalMenuTabs";
 import type { WebDish } from "../lib/webDishes";
 
 export interface ResumenTabProps {

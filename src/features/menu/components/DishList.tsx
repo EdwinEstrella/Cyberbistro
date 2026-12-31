@@ -2,9 +2,7 @@ import { ArrowLeft, Plus, UtensilsCrossed } from "lucide-react";
 import { Switch } from "../../../shared/ui/switch";
 import type { CatalogPlato, DishEditorMode } from "../hooks/useDishCatalog";
 import type { ModifierGroup } from "../lib/modifiers";
-
-/** Drag payload type: carries the id of the dish being moved to another category. */
-export const DISH_DRAG_TYPE = "application/x-cloudix-dish";
+import { DISH_DRAG_TYPE } from "../lib/dishDrag";
 
 export type DishStatusFilter = "all" | "with_options" | "sold_out";
 
