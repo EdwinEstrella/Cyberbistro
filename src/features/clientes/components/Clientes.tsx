@@ -111,7 +111,7 @@ export function Clientes() {
       .slice(0, 5);
   }, [customers, form.name, editing, activeSubTab]);
 
-  function startCreate() {
+  function resetForm() {
     setEditing(null);
     setForm(emptyForm);
     setCreditLimitInput("");
@@ -119,6 +119,10 @@ export function Clientes() {
     setCreditLimitLoading(false);
     setCreditLimitFetchFailed(false);
     setRncLookupMessage("");
+  }
+
+  function startCreate() {
+    resetForm();
     setActiveSubTab("form");
   }
 
@@ -243,7 +247,7 @@ export function Clientes() {
 
       await refreshCustomers();
       setActiveSubTab("list");
-      startCreate();
+      resetForm();
       // Optional: auto-open the saved customer details
       void handleViewCustomer(saved);
     } catch (err) {
@@ -682,7 +686,7 @@ export function Clientes() {
                   type="button"
                   onClick={() => {
                     setActiveSubTab("list");
-                    startCreate();
+                    resetForm();
                   }}
                   className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl py-3.5 font-['Space_Grotesk'] font-bold text-zinc-400 text-xs tracking-[0.5px] uppercase cursor-pointer hover:border-zinc-700 hover:text-white transition-all active:scale-95"
                 >
