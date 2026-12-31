@@ -12,7 +12,7 @@ import { buildLocalInvoiceReceiptHtml } from "../../../shared/lib/localInvoiceRe
 import { formatPaymentMethodLabel } from "../../../shared/lib/paymentMethodLabel";
 import { exportReceiptHtmlToPdf } from "../../../shared/lib/receiptPdf";
 import { readLocalMirror, shouldReadLocalFirst } from "../../../shared/lib/localFirst";
-import { readLocalInvoices, deleteLocalInvoice } from "../lib/invoicesLocal";
+import { readLocalInvoices } from "../lib/invoicesLocal";
 import { searchInvoicesGlobal } from "../lib/invoicesSearch";
 import { INVOICE_SEARCH_LIMIT, filterOnlyWithNcf, normalizeInvoiceQuery } from "../lib/invoiceSearch";
 import { EditInvoiceHeaderModal } from "./EditInvoiceHeaderModal";
@@ -25,7 +25,6 @@ import {
   localDayBoundsToIso,
   pickRecentCycles,
 } from "../lib/invoicesCloud";
-import { readLocalConsumos, deleteLocalConsumo } from "../../../shared/lib/ordersLocal";
 import { readLocalCierres } from "../../cierre/lib/cierresLocal";
 import { readLocalCuentasCobrar, readLocalCuentasPagar, readLocalCxcPagos, readLocalCxpPagos } from "../lib/accountsLocal";
 import { readLocalExpenses, readLocalExpenseCategories } from "../../gastos/lib/expensesLocal";
@@ -36,7 +35,8 @@ import { calculateExpectedCashDrawer, isCashPaymentMethod, sumCashExpenses } fro
 import { ECF_DELAY_HINT_TEXT, getEcfStatusDisplay, isEcfDocumentDelayed } from "../lib/ecfStatusDisplay";
 import { writeCyclePrinted } from "../../cierre/lib/cierresWrites";
 import { isCreditNoteInvoice, isSaleInvoice } from "../../../shared/lib/invoiceKind";
-import { ECF_DELETE_BLOCKED_MESSAGE, isEcfInvoice } from "../lib/invoiceDeletion";
+import { deleteSale, ECF_DELETE_BLOCKED_MESSAGE, isEcfInvoice } from "../lib/invoiceDeletion";
+import { ConfirmModal } from "../../../shared/components/ConfirmModal";
 import { canDeleteInvoices as canDeleteInvoicesForRol, canEditInvoiceHeader, canViewBillingSummaries } from "../../../shared/lib/roleNav";
 // useTheme removed
 import {
@@ -314,6 +314,7 @@ export function Billing() {
   const [invoiceModal, setInvoiceModal] = useState<Invoice | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [editInvoice, setEditInvoice] = useState<Invoice | null>(null);
+  const [invoiceToDelete, setInvoiceToDelete] = useState<Invoice | null>(null);
   // deletingInvoiceId removed
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -1209,24 +1210,19 @@ export function Billing() {
       if (!canDeleteInvoices) return;
       if (inv.tenant_id != null && inv.tenant_id !== tenantId) return;
       if (isEcfInvoice(inv, ecfDocuments.has(inv.id))) {
-        alert(ECF_DELETE_BLOCKED_MESSAGE);
+        toast.error(ECF_DELETE_BLOCKED_MESSAGE);
         return;
       }
 
       try {
-        // 1. Fetch consumos to delete
-        const allConsumos = await readLocalConsumos(tenantId);
-        const consumosAsociados = allConsumos.filter((c: any) => c.factura_id === inv.id);
-
-        // 2. Delete each consumo via ordersLocal (SQLite on desktop, Supabase on web)
-        await Promise.all(consumosAsociados.map((c: any) => deleteLocalConsumo(tenantId, String(c.id))));
-        await deleteLocalInvoice(tenantId, inv.id);
+        await deleteSale(tenantId, inv.id);
 
         setInvoiceModal((open) => (open?.id === inv.id ? null : open));
         await loadBillingData();
       } catch (err: any) {
-        console.error("Error al eliminar offline:", err);
-        alert(`No se pudo eliminar la factura offline: ${err.message}`);
+        console.error("Error al eliminar la factura:", err);
+        toast.error(`No se pudo eliminar la factura. ${err.message}`);
+        await loadBillingData();
       }
     },
     [tenantId, canDeleteInvoices, ecfDocuments, loadBillingData]
@@ -1448,6 +1444,7 @@ export function Billing() {
                         <SelectItem value="tarjeta">Tarjeta</SelectItem>
                         <SelectItem value="digital">Digital</SelectItem>
                         <SelectItem value="transferencia">Transferencia</SelectItem>
+                        {view === "facturas" && <SelectItem value="fiado">A crédito</SelectItem>}
                       </SelectContent>
                     </Select>
                   </div>
@@ -1531,7 +1528,7 @@ export function Billing() {
                             <button onClick={() => setInvoiceModal(inv)} className="size-9 rounded-lg bg-muted flex items-center justify-center text-muted-foreground border-none cursor-pointer"><Eye size={16} /></button>
                             <button onClick={() => void printInvoice(inv)} className="size-9 rounded-lg bg-muted flex items-center justify-center text-muted-foreground border-none cursor-pointer"><Printer size={16} /></button>
                             {canEditInvoices && <button title="Editar encabezado" aria-label="Editar encabezado" onClick={() => setEditInvoice(inv)} className="size-9 rounded-lg bg-muted flex items-center justify-center text-muted-foreground border-none cursor-pointer"><Pencil size={16} /></button>}
-                            {canDeleteInvoices && <button onClick={() => void deleteInvoiceAndTraces(inv)} className="size-9 rounded-lg bg-muted flex items-center justify-center text-destructive/70 border-none cursor-pointer"><Trash2 size={16} /></button>}
+                            {canDeleteInvoices && <button title="Eliminar factura" aria-label="Eliminar factura" onClick={() => setInvoiceToDelete(inv)} className="size-9 rounded-lg bg-muted flex items-center justify-center text-destructive/70 border-none cursor-pointer"><Trash2 size={16} /></button>}
                           </div>
                         </div>
                       </div>
@@ -1599,7 +1596,7 @@ export function Billing() {
                               <button onClick={() => setInvoiceModal(inv)} className="size-8 rounded-lg bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-all border-none cursor-pointer"><Eye size={16} /></button>
                               <button onClick={() => void printInvoice(inv)} className="size-8 rounded-lg bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-all border-none cursor-pointer"><Printer size={16} /></button>
                               {canEditInvoices && <button title="Editar encabezado" aria-label="Editar encabezado" onClick={() => setEditInvoice(inv)} className="size-8 rounded-lg bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-all border-none cursor-pointer"><Pencil size={16} /></button>}
-                              {canDeleteInvoices && <button onClick={() => void deleteInvoiceAndTraces(inv)} className="size-8 rounded-lg bg-muted flex items-center justify-center text-destructive/60 hover:text-destructive hover:bg-destructive/10 transition-all border-none cursor-pointer"><Trash2 size={16} /></button>}
+                              {canDeleteInvoices && <button title="Eliminar factura" aria-label="Eliminar factura" onClick={() => setInvoiceToDelete(inv)} className="size-8 rounded-lg bg-muted flex items-center justify-center text-destructive/60 hover:text-destructive hover:bg-destructive/10 transition-all border-none cursor-pointer"><Trash2 size={16} /></button>}
                             </div>
                           </div>
                         );
@@ -2083,6 +2080,19 @@ export function Billing() {
             )}
         </div>
       </div>
+
+      <ConfirmModal
+        open={invoiceToDelete !== null}
+        title="Eliminar factura"
+        message={invoiceToDelete ? `Vas a eliminar la factura #${String(invoiceToDelete.numero_factura).padStart(4, "0")} por ${RD(invoiceToDelete.total)}, con sus platos${invoiceToDelete.metodo_pago === "fiado" ? " y la deuda del cliente" : ""}.\nNo se puede deshacer.` : ""}
+        confirmLabel="Sí, eliminar"
+        onCancel={() => setInvoiceToDelete(null)}
+        onConfirm={() => {
+          const inv = invoiceToDelete;
+          setInvoiceToDelete(null);
+          if (inv) void deleteInvoiceAndTraces(inv);
+        }}
+      />
 
       <EditInvoiceHeaderModal
         invoice={editInvoice}
