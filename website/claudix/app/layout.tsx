@@ -1,26 +1,17 @@
 import type { Metadata } from "next";
-import { Outfit, DM_Sans } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "./globals.css";
 
-const outfit = Outfit({
-  weight: ["400", "700", "800", "900"],
+const archivo = Archivo({
+  axes: ["wdth"],
   subsets: ["latin"],
-  variable: "--next-font-display",
+  variable: "--next-font-archivo",
   display: "swap",
-  preload: true,
-});
-
-const dmSans = DM_Sans({
-  weight: ["400", "500", "600"],
-  subsets: ["latin"],
-  variable: "--next-font-body",
-  display: "swap",
-  preload: true,
 });
 
 export const metadata: Metadata = {
-  title: "Cloudix — El Sistema Operativo para tu Restaurante",
-  description: "Facturación fiscal (NCF), control de mesas, comandas en tiempo real y cierres operativos. Todo en un solo lugar.",
+  title: "Cloudix — Sistema para restaurantes",
+  description: "Punto de venta, cocina, inventario, menú digital y facturación electrónica para restaurantes en República Dominicana.",
 };
 
 export default function RootLayout({
@@ -31,9 +22,9 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${outfit.variable} ${dmSans.variable} h-full antialiased dark`}
+      className={`${archivo.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-body selection:bg-primary/30 selection:text-white">
+      <body className="min-h-full flex flex-col font-body">
         {children}
       </body>
     </html>
