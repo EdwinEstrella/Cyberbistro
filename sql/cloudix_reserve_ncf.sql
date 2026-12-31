@@ -1,4 +1,4 @@
--- Ejecutar en el SQL editor de InsForge (o via MCP run-raw-sql) una vez por backend.
+-- Ejecutar en el SQL editor de Supabase una vez por backend.
 -- Reserva el NCF del tipo pedido y avanza solo su columna de secuencia.
 -- Requiere `sql/cloudix_tenant_ncf_columnas_itbis.sql`.
 

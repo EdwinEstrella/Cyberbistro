@@ -139,7 +139,7 @@ and block requests with a body larger than 5 MB (content-length rule): behind th
 
 ## 7. Related, out of scope here
 
-The `validate-ecf-certificate` function currently deployed on the VPS (783 bytes) is an old Insforge stub using
+The `validate-ecf-certificate` function currently deployed on the VPS (783 bytes) is an old stub using
 CommonJS `module.exports`, which is why it fails with `ReferenceError: module is not defined`. Replace it with the
 repository version (`supabase/functions/validate-ecf-certificate/index.ts`, verified to load in the same image).
 

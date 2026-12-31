@@ -316,5 +316,5 @@ GRANT EXECUTE ON FUNCTION public.cloudix_super_admin_unblock_tenant(uuid) TO PUB
 GRANT EXECUTE ON FUNCTION public.cloudix_super_admin_delete_tenant(uuid) TO PUBLIC;
 GRANT EXECUTE ON FUNCTION public.cloudix_resolve_tenant_user() TO PUBLIC;
 
--- Fuerza a PostgREST/InsForge a refrescar el schema cache para exponer las RPC inmediatamente.
+-- Fuerza a PostgREST a refrescar el schema cache para exponer las RPC inmediatamente.
 NOTIFY pgrst, 'reload schema';

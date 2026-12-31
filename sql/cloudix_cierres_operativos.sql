@@ -1,5 +1,5 @@
 -- Tabla para registrar cierres operativos por tenant y por dia de operacion.
--- Ejecutar una vez en el SQL editor de InsForge antes de usar la nueva pantalla de cierre.
+-- Ejecutar una vez en el SQL editor de Supabase antes de usar la nueva pantalla de cierre.
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 

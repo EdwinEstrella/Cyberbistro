@@ -1,5 +1,5 @@
 -- Políticas RLS multitenant para tablas de negocio.
--- Ejecutar una vez por backend (idempotente) desde InsForge SQL editor o MCP run-raw-sql.
+-- Ejecutar una vez por backend (idempotente) desde el SQL editor de Supabase.
 
 CREATE OR REPLACE FUNCTION public.cloudix_auth_user_id()
 RETURNS uuid

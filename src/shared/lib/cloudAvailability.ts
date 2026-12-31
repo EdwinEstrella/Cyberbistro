@@ -6,7 +6,7 @@ export function registerCloudAnonKey(key: string): void {
   registeredAnonKey = key;
 }
 
-/** Registers the base URL without importing the InsForge client and creating a module cycle. */
+/** Registers the base URL without importing the Supabase client and creating a module cycle. */
 export function registerCloudBaseUrl(baseUrl: string): void {
   registeredBaseUrl = baseUrl;
 }

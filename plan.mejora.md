@@ -93,7 +93,7 @@ Para el plan profesional:
 
 El cliente final, desde el menu digital publico:
 
-Regla tecnica: el menu publico se despliega desde la base de datos. La URL /nombre-del-restaurante lee digital_menu_settings, categorias/productos visibles y personalizaciones desde InsForge/Postgres. No debe depender de contenido hardcodeado.
+Regla tecnica: el menu publico se despliega desde la base de datos. La URL /nombre-del-restaurante lee digital_menu_settings, categorias/productos visibles y personalizaciones desde Supabase/Postgres. No debe depender de contenido hardcodeado.
 
 - Ve categorias/productos disponibles.
 - Agrega productos al pedido.
@@ -123,7 +123,7 @@ Estados sugeridos:
 
 ## Modelo de datos propuesto
 
-Usar migraciones de InsForge, no SQL suelto para cambios permanentes.
+Usar migraciones de Supabase, no SQL suelto para cambios permanentes.
 
 ### customers
 
@@ -248,11 +248,9 @@ Validar permisos en dos capas:
 
 ### Fase 0 - Verificacion tecnica
 
-- Revisar esquema actual con InsForge CLI:
-  - `npx @insforge/cli current`
-  - `npx @insforge/cli metadata --json`
-  - `npx @insforge/cli db tables`
-  - `npx @insforge/cli db migrations list`
+- Revisar esquema actual con Supabase CLI:
+  - `npx supabase inspect db table-stats`
+  - `npx supabase migration list`
 - Identificar tabla real de ventas/facturas.
 - Identificar tabla real de productos/carta.
 - Identificar como se modelan negocios/tenants y planes.
