@@ -225,15 +225,6 @@ export function DishEditor({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <span
-            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-              form.disponible
-                ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                : "bg-amber-500/12 text-amber-600 dark:text-amber-400"
-            }`}
-          >
-            {form.disponible ? "Activo" : "Apagado"}
-          </span>
           <button
             type="button"
             onClick={onClose}
@@ -367,26 +358,6 @@ export function DishEditor({
                   </Select>
                 )}
               </div>
-            </div>
-
-            <div className="flex items-center justify-between rounded-[12px] border border-border bg-background/60 px-3.5 py-2.5">
-              <div>
-                <div className="text-xs font-semibold text-foreground">Activo</div>
-                <div className="text-[11px] text-muted-foreground">
-                  Apagado no sale en caja, en mesas ni en la web
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onFormChange((f) => ({ ...f, disponible: !f.disponible }))}
-                className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase cursor-pointer border transition-colors ${
-                  form.disponible
-                    ? "bg-emerald-500/12 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                    : "bg-muted border-border text-muted-foreground"
-                }`}
-              >
-                {form.disponible ? "Sí" : "No"}
-              </button>
             </div>
 
             <div className="flex items-center justify-between rounded-[12px] border border-border bg-background/60 px-3.5 py-2.5">
