@@ -16,7 +16,7 @@ export interface HorariosTabProps {
   onAssignCalendar: () => void;
   onRemoveCalendar: () => void;
   onEditCalendar: (menuId: string) => void;
-  onCreateAndAssignMenu: (values: CreateCalendarMenuValues) => Promise<boolean>;
+  onCreateAndAssignMenu: (values: CreateCalendarMenuValues) => Promise<string | null>;
   onNavigateToMenuEditor: (menuId: string) => void;
 }
 
@@ -47,9 +47,10 @@ export function HorariosTab({
   };
 
   const handleCreateAndAssign = async (values: CreateCalendarMenuValues) => {
-    const success = await onCreateAndAssignMenu(values);
-    if (success) {
+    const menuId = await onCreateAndAssignMenu(values);
+    if (menuId) {
       setShowCreateMenu(false);
+      onEditCalendar(menuId);
     }
   };
 

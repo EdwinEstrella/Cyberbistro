@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Calendar, ImagePlus, Search } from "lucide-react";
+import { ImagePlus, Search } from "lucide-react";
 import { Switch } from "../../../shared/ui/switch";
 import { EditDishDialog } from "../../digital-menu/components/public-menu/EditDishDialog";
 import type { DishCustomFieldsInput, Plato } from "../../digital-menu/hooks/usePublicMenuDishes";
@@ -19,7 +19,7 @@ export interface PlatosWebTabProps {
   onImageUpload: (file: File, platoId: number) => Promise<string | null>;
   onSaveCustomFields: (plato: Plato, values: DishCustomFieldsInput) => Promise<void>;
   onToggleVisibility: (platoId: number, visible: boolean) => Promise<void>;
-  onOpenSoldOutToday: () => void;
+  onToggleSoldOutToday: (platoId: number, soldOut: boolean) => Promise<void>;
   onOpenLocalMenu: () => void;
 }
 
@@ -31,7 +31,7 @@ export function PlatosWebTab({
   onImageUpload,
   onSaveCustomFields,
   onToggleVisibility,
-  onOpenSoldOutToday,
+  onToggleSoldOutToday,
   onOpenLocalMenu,
 }: PlatosWebTabProps) {
   const [search, setSearch] = useState("");
@@ -57,16 +57,8 @@ export function PlatosWebTab({
           >
             Menú
           </button>
-          .
+          . Si algo se acabó, toca Agotar hoy: mañana vuelve solo.
         </p>
-        <button
-          type="button"
-          onClick={onOpenSoldOutToday}
-          className="h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-[10px] border border-border bg-card hover:bg-muted text-foreground font-semibold text-xs cursor-pointer"
-        >
-          <Calendar className="size-3.5" aria-hidden />
-          Marcar agotados de hoy
-        </button>
       </div>
 
       {hasCalendar && (
@@ -140,12 +132,25 @@ export function PlatosWebTab({
                   <span className="text-[11px] text-muted-foreground truncate">
                     {dish.plato.categoria} · {formatMoney(dish.plato.precio)}
                   </span>
-                  {dish.soldOutToday && (
-                    <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                      Agotado hoy
-                    </span>
-                  )}
                 </span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={dish.soldOutToday}
+                aria-label={
+                  dish.soldOutToday
+                    ? `Volver a ofrecer ${dish.name} hoy`
+                    : `Marcar ${dish.name} como agotado hoy`
+                }
+                title={dish.soldOutToday ? "Agotado hoy: toca para volver a ofrecerlo" : "Quitarlo del menú digital solo por hoy"}
+                onClick={() => void onToggleSoldOutToday(dish.plato.id, !dish.soldOutToday)}
+                className={`shrink-0 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  dish.soldOutToday
+                    ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                    : "border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {dish.soldOutToday ? "Agotado hoy" : "Agotar hoy"}
               </button>
               <Switch
                 checked={dish.visible}

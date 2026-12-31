@@ -118,6 +118,7 @@ export function PublicMenuCalendarSection({
           <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-700 dark:text-blue-300 text-xs">
             <p>
               El menú público muestra hoy los platos programados en <strong>{assignedMenu.name}</strong> para el día actual.
+              Mientras no le marques platos, el cliente ve la lista completa.
               Si quitas el calendario, el menú público volverá a mostrar la lista completa de platos visibles configurados abajo.
             </p>
           </div>

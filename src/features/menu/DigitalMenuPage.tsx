@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { ExternalLink, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 import { FeatureGuard } from "../../app/components/FeatureGuard";
 import { useSucursal } from "../../app/context/SucursalContext";
 import { useAuth } from "../../shared/hooks/useAuth";
@@ -14,7 +15,11 @@ import { usePublicMenuShare } from "../digital-menu/hooks/usePublicMenuShare";
 import { usePublicMenuTableQrs } from "../digital-menu/hooks/usePublicMenuTableQrs";
 import { collectDeliverySurchargeCategories } from "../digital-menu/lib/deliverySurcharges";
 import { getBusinessToday } from "../menu-links/lib/menuBusinessDate";
-import { fetchSoldOutForDate } from "../menu-links/lib/menuLinksRepo";
+import {
+  fetchSoldOutForDate,
+  normalizeRepoError,
+  togglePlatoSoldOut,
+} from "../menu-links/lib/menuLinksRepo";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import { DIGITAL_MENU_TABS, resolveDigitalMenuTab, type DigitalMenuTabId } from "./lib/digitalMenuTabs";
 import { buildWebDishes } from "./lib/webDishes";
@@ -95,6 +100,22 @@ function DigitalMenuWorkspace() {
     };
   }, [tenantId, soldOutVersion]);
 
+  const handleToggleSoldOutToday = async (platoId: number, soldOut: boolean) => {
+    if (!tenantId) return;
+    try {
+      await togglePlatoSoldOut(tenantId, platoId, getBusinessToday(), soldOut);
+      setSoldOutTodayIds((prev) => {
+        const next = new Set(prev);
+        if (soldOut) next.add(platoId);
+        else next.delete(platoId);
+        return next;
+      });
+      toast.success(soldOut ? "Agotado por hoy. Mañana vuelve solo." : "Disponible otra vez.");
+    } catch (err) {
+      toast.error(normalizeRepoError(err, "No se pudo cambiar el agotado de hoy.").message);
+    }
+  };
+
   const webDishes = useMemo(
     () => buildWebDishes(dishesHook.platos, dishesHook.menuItems, soldOutTodayIds),
     [dishesHook.platos, dishesHook.menuItems, soldOutTodayIds]
@@ -120,7 +141,6 @@ function DigitalMenuWorkspace() {
   const enabled = settingsHook.form.enabled;
   const publicMenuUrl = enabled && shareHook.resolvedSlug ? shareHook.qrUrl : "";
   const openMenuEditor = (menuId: string) => navigate(`/menu-links/menus/${menuId}`);
-  const assignedMenuId = calendarHook.assignedMenu?.id ?? null;
 
   const renderTab = () => {
     switch (activeTab) {
@@ -138,14 +158,12 @@ function DigitalMenuWorkspace() {
           <PlatosWebTab
             dishes={webDishes}
             formatMoney={formatMoney}
-            hasCalendar={assignedMenuId !== null}
+            hasCalendar={Boolean(calendarHook.assignedMenu)}
             uploadingImage={dishesHook.uploadingImage}
             onImageUpload={dishesHook.handleImageUpload}
             onSaveCustomFields={dishesHook.handleUpdateDishCustomFields}
             onToggleVisibility={dishesHook.handleToggleDishVisibility}
-            onOpenSoldOutToday={() =>
-              assignedMenuId ? openMenuEditor(assignedMenuId) : setActiveTab("horarios")
-            }
+            onToggleSoldOutToday={handleToggleSoldOutToday}
             onOpenLocalMenu={() => navigate("/carta")}
           />
         );

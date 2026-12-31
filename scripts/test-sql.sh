@@ -67,6 +67,8 @@ docker cp test/sql/public_menu_calendar.test.sql "$CONTAINER_NAME":/workspace/te
 docker cp test/sql/public_menu_service.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/digital_menu_modifiers.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/delivery_category_surcharge.test.sql "$CONTAINER_NAME":/workspace/test/sql/
+docker cp supabase/migrations/20261231120000_menu_sold_out_and_empty_calendar.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
+docker cp test/sql/menu_sold_out_and_empty_calendar.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/tenant_user_sales_access.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 
 docker exec "$CONTAINER_NAME" mkdir -p /workspace/test/sql/fixtures
@@ -113,7 +115,7 @@ echo "Executing tenant user sales access test suite..."
 docker exec "$CONTAINER_NAME" createdb -U postgres test_tenant_user_sales_access
 docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d test_tenant_user_sales_access -v ON_ERROR_STOP=1 -f test/sql/tenant_user_sales_access.test.sql
 
-for suite in rls_initplan_performance atomic_checkout retire_b_series; do
+for suite in rls_initplan_performance atomic_checkout retire_b_series menu_sold_out_and_empty_calendar; do
   echo "Executing $suite test suite..."
   docker exec "$CONTAINER_NAME" createdb -U postgres "test_$suite"
   docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d "test_$suite" -v ON_ERROR_STOP=1 -f "test/sql/$suite.test.sql"

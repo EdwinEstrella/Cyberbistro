@@ -243,7 +243,7 @@ describe("Menú (local) and Menú digital", () => {
     expect(html).toContain("Mofongo de la casa");
     expect(html).toContain("https://cdn.example.com/m.jpg");
     expect(html).toContain("Mostrar Jugo Natural en el menú digital");
-    expect(html).toContain("Marcar agotados de hoy");
+    expect(html).toContain("Marcar Jugo Natural como agotado hoy");
   });
 
   it("renders loading spinner on digital tabs while data loads", () => {

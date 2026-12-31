@@ -11,6 +11,7 @@ import { CategoryChips } from "./public-app/CategoryChips";
 import { DishRow } from "./public-app/DishRow";
 import { BottomTabBar } from "./public-app/BottomTabBar";
 import { CartDrawer } from "./public-app/CartDrawer";
+import { MenuCover } from "./public-app/MenuCover";
 import { DishDetailScreen } from "./public-app/DishDetailScreen";
 import { ServicesTab } from "./public-app/ServicesTab";
 import { FloatingCartBar } from "./public-app/FloatingCartBar";
@@ -244,6 +245,11 @@ export function PublicMenuOrderScreen({
                   : publicMenuTheme.scrollPaddingNoCart
               }`}
             >
+              <MenuCover
+                bannerUrl={settings.banner_url}
+                description={settings.description}
+              />
+
               {/* Sticky Category Chips & Search */}
               <CategoryChips
                 categories={categories}
