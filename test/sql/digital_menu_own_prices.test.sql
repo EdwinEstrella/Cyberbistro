@@ -1,4 +1,4 @@
--- The digital menu has its own dish list and prices.
+-- Three ways to charge delivery: free, by area, or with a delivery menu that has its own prices.
 -- Reuses the schema and stubs of the previous suite, seeds a business with a surcharge, then migrates.
 \i test/sql/menu_sold_out_and_empty_calendar.test.sql
 
@@ -19,58 +19,89 @@ INSERT INTO public.digital_menu_items (tenant_id, plato_id, visible, updated_at)
   ('00000000-0000-0000-0000-0000000000a1', 900001, true, now()),
   ('00000000-0000-0000-0000-0000000000a1', 900002, true, now());
 
+\i supabase/migrations/20261231135000_delivery_fee_line.sql
 \i supabase/migrations/20261231140000_digital_menu_own_prices.sql
+
 
 DO $$
 DECLARE
   v_tenant uuid := '00000000-0000-0000-0000-0000000000a1';
+  v_branch uuid := '00000000-0000-0000-0000-0000000000b1';
   v_menu uuid := gen_random_uuid();
+  v_res jsonb;
   v_items jsonb;
+  v_order uuid;
   v_caught text;
-  v_mode text;
+
 BEGIN
+  -- Migrated business: surcharge folded into the delivery price only.
+  PERFORM test_assert((SELECT delivery_pricing FROM public.digital_menu_settings WHERE tenant_id = v_tenant) = 'menu', 'A business with surcharge keeps a delivery menu');
+  PERFORM test_assert(NOT EXISTS (SELECT 1 FROM public.digital_menu_settings s JOIN public.tenants t ON t.id = s.tenant_id WHERE t.nombre_negocio = 'Sold Out' AND s.delivery_pricing <> 'free'), 'A business without surcharge starts free');
+  PERFORM test_assert((SELECT precio FROM public.digital_menu_items WHERE plato_id = 900001) = 275, 'Surcharge folded in');
+  PERFORM test_assert((SELECT precio FROM public.digital_menu_items WHERE plato_id = 900002) = 50, 'Category without surcharge keeps its price');
+  PERFORM test_assert((SELECT precio FROM public.digital_menu_items WHERE plato_id = 900003) = 105, 'A dish that was offered without a row stays offered');
+
+  UPDATE public.digital_menu_items SET visible = false WHERE plato_id = 900002;
+  UPDATE public.digital_menu_items SET precio = NULL WHERE plato_id = 900003;
   v_items := public.get_public_digital_menu('own-prices')->'items';
-  PERFORM test_assert(jsonb_array_length(v_items) = 2, 'Only dishes added to the digital menu are shown, once each');
-  PERFORM test_assert((SELECT (e->>'price')::numeric FROM jsonb_array_elements(v_items) e WHERE e->>'plato_id' = '900001') = 275, 'The old surcharge is folded into the dish price');
-  PERFORM test_assert((SELECT (e->>'price')::numeric FROM jsonb_array_elements(v_items) e WHERE e->>'plato_id' = '900002') = 50, 'Categories without surcharge keep their price');
-  PERFORM test_assert(NOT (v_items->0 ? 'delivery_surcharge'), 'No delivery surcharge is published');
+  PERFORM test_assert(jsonb_array_length(v_items) = 3, 'Every active dish is published for the tables');
+  PERFORM test_assert((SELECT string_agg(e->>'plato_id', ',') FROM jsonb_array_elements(v_items) e WHERE (e->>'online')::boolean) = '900001', 'Hidden dishes and dishes outside the delivery menu are not offered online');
+  PERFORM test_assert((SELECT (e->>'price')::numeric = 250 AND (e->>'delivery_price')::numeric = 275 FROM jsonb_array_elements(v_items) e WHERE e->>'plato_id' = '900001'), 'Both prices are published');
 
-  FOREACH v_mode IN ARRAY ARRAY['pickup', 'delivery'] LOOP
-    PERFORM test_assert((public.create_public_digital_order('own-prices', 'Marta', '8095550100', '',
-      '[{"plato_id":900001,"quantity":2}]'::jsonb, p_delivery_mode => v_mode, p_delivery_reference => 'Parque')->>'total')::numeric = 550,
-      'Same dish price for ' || v_mode);
-  END LOOP;
-
-  UPDATE public.digital_menu_items SET precio = 300 WHERE tenant_id = v_tenant AND plato_id = 900001;
-  PERFORM test_assert((SELECT precio FROM public.platos WHERE id = 900001) = 250, 'The local price does not change');
-  UPDATE public.platos SET precio = 260 WHERE id = 900001;
-  PERFORM test_assert((public.create_public_digital_order('own-prices', 'Marta', '', '',
-    '[{"plato_id":900001,"quantity":1}]'::jsonb)->>'total')::numeric = 300, 'A local price change does not reach the digital menu');
+  PERFORM test_assert((public.create_public_digital_order('own-prices', 'Marta', '8095550100', '', '[{"plato_id":900001,"quantity":2}]'::jsonb,
+    p_delivery_mode => 'delivery', p_delivery_reference => 'Parque')->>'total')::numeric = 550, 'Delivery pays the delivery price');
+  PERFORM test_assert((public.create_public_digital_order('own-prices', 'Marta', '', '', '[{"plato_id":900001,"quantity":2}]'::jsonb)->>'total')::numeric = 500, 'Pickup pays the local price');
 
   BEGIN
     PERFORM public.create_public_digital_order('own-prices', 'Marta', '', '', '[{"plato_id":900003,"quantity":1}]'::jsonb);
   EXCEPTION WHEN OTHERS THEN v_caught := SQLERRM;
   END;
-  PERFORM test_assert(v_caught = 'Uno de los productos ya no está disponible', 'A dish outside the digital menu cannot be ordered');
+  PERFORM test_assert(v_caught = 'Uno de los productos ya no está disponible', 'A dish outside the delivery menu cannot be ordered online');
 
-  -- Calendar menus use the digital price too.
-  INSERT INTO public.menus (id, tenant_id, sucursal_id, name, schedule_mode)
-    VALUES (v_menu, v_tenant, '00000000-0000-0000-0000-0000000000b1', 'Almuerzo', 'recurring');
-  INSERT INTO public.menu_items (tenant_id, menu_id, plato_id, weekdays)
-    VALUES (v_tenant, v_menu, 900001, ARRAY[1,2,3,4,5,6,7]::smallint[]);
-  UPDATE public.digital_menu_settings SET menu_id = v_menu WHERE tenant_id = v_tenant;
-  PERFORM test_assert((public.get_public_digital_menu('own-prices')->'items'->0->>'price')::numeric = 300, 'Calendar shows the digital price');
-  PERFORM test_assert((public.create_public_digital_order('own-prices', 'Marta', '', '',
-    '[{"plato_id":900001,"quantity":1}]'::jsonb)->>'total')::numeric = 300, 'Calendar charges the digital price');
+  -- Tables: every active dish, local price.
+  UPDATE public.tenants SET cantidad_mesas = 5 WHERE id = v_tenant;
+  INSERT INTO public.mesas_estado (id, tenant_id, sucursal_id, codigo_seguridad) VALUES (3, v_tenant, v_branch, '1234');
+  PERFORM test_assert((public.create_public_digital_order('own-prices', 'Marta', '', '', '[{"plato_id":900001,"quantity":1},{"plato_id":900002,"quantity":1},{"plato_id":900003,"quantity":1}]'::jsonb,
+    p_order_type => 'in_store', p_mesa_numero => 3, p_mesa_codigo => '1234')->>'total')::numeric = 380, 'Tables pay local prices, also for dishes hidden online');
 
-  -- Copying twice does not duplicate, and rows from older apps without a price use the local one.
-  INSERT INTO public.digital_menu_items (tenant_id, plato_id) VALUES (v_tenant, 900001), (v_tenant, 900003)
-    ON CONFLICT (tenant_id, plato_id) DO NOTHING;
-  UPDATE public.digital_menu_settings SET menu_id = NULL WHERE tenant_id = v_tenant;
+  -- Free: one menu, digital prices ignored.
+  UPDATE public.digital_menu_settings SET delivery_pricing = 'free' WHERE tenant_id = v_tenant;
+  PERFORM test_assert((public.create_public_digital_order('own-prices', 'Marta', '8095550100', '', '[{"plato_id":900001,"quantity":1},{"plato_id":900003,"quantity":1}]'::jsonb,
+    p_delivery_mode => 'delivery', p_delivery_reference => 'Parque')->>'total')::numeric = 330, 'Free delivery pays the local price');
+
+  -- Zones.
+  UPDATE public.digital_menu_settings SET delivery_pricing = 'zones',
+    delivery_zones = '[{"id":"c","name":"Centro","fee":50},{"id":"g","name":"Cerca","fee":0}]' WHERE tenant_id = v_tenant;
+  PERFORM test_assert(jsonb_array_length(public.get_public_digital_menu('own-prices')->'settings'->'delivery_zones') = 2, 'Zones are published');
+  v_caught := NULL;
+  BEGIN
+    PERFORM public.create_public_digital_order('own-prices', 'Marta', '8095550100', '', '[{"plato_id":900001,"quantity":1}]'::jsonb,
+      p_delivery_mode => 'delivery', p_delivery_reference => 'Parque', p_delivery_zone => 'nope');
+  EXCEPTION WHEN OTHERS THEN v_caught := SQLERRM;
+  END;
+  PERFORM test_assert(v_caught = 'Elige tu zona de envío', 'Delivery needs a known zone');
+  PERFORM test_assert((public.create_public_digital_order('own-prices', 'Marta', '', '', '[{"plato_id":900001,"quantity":1}]'::jsonb, p_delivery_zone => 'c')->>'total')::numeric = 250, 'Pickup never pays a zone');
+  PERFORM test_assert((public.create_public_digital_order('own-prices', 'Marta', '8095550100', '', '[{"plato_id":900001,"quantity":1}]'::jsonb,
+    p_delivery_mode => 'delivery', p_delivery_reference => 'Parque', p_delivery_zone => 'g')->>'total')::numeric = 250, 'A free zone adds nothing');
+  v_res := public.create_public_digital_order('own-prices', 'Marta', '8095550100', '', '[{"plato_id":900001,"quantity":1}]'::jsonb,
+    p_delivery_mode => 'delivery', p_delivery_reference => 'Parque', p_delivery_zone => 'c');
+  v_order := (v_res->>'order_id')::uuid;
+  PERFORM test_assert((v_res->>'total')::numeric = 300, 'The zone fee is added once');
+  PERFORM test_assert((SELECT delivery_zone FROM public.digital_orders WHERE id = v_order) = 'Centro', 'The order remembers the zone');
+  PERFORM test_assert((SELECT name_snapshot || subtotal::int FROM public.digital_order_items WHERE order_id = v_order AND kind = 'delivery_fee') = 'Envío: Centro50', 'The fee is a line of the order');
+
+  v_caught := NULL;
+  BEGIN
+    UPDATE public.digital_menu_settings SET delivery_zones = '[{"id":"c","name":"Centro","fee":-5}]' WHERE tenant_id = v_tenant;
+  EXCEPTION WHEN check_violation THEN v_caught := 'check';
+  END;
+  PERFORM test_assert(v_caught = 'check', 'Negative fees are refused');
+
+  -- Calendar menus use the delivery price only for delivery.
+  INSERT INTO public.menus (id, tenant_id, sucursal_id, name, schedule_mode) VALUES (v_menu, v_tenant, v_branch, 'Almuerzo', 'recurring');
+  INSERT INTO public.menu_items (tenant_id, menu_id, plato_id, weekdays) VALUES (v_tenant, v_menu, 900001, ARRAY[1,2,3,4,5,6,7]::smallint[]);
+  UPDATE public.digital_menu_settings SET menu_id = v_menu, delivery_pricing = 'menu' WHERE tenant_id = v_tenant;
   v_items := public.get_public_digital_menu('own-prices')->'items';
-  PERFORM test_assert(jsonb_array_length(v_items) = 3, 'Copy adds only what is missing');
-  PERFORM test_assert((SELECT (e->>'price')::numeric FROM jsonb_array_elements(v_items) e WHERE e->>'plato_id' = '900003') = 80, 'Missing digital price falls back to the local price');
-
-  DELETE FROM public.digital_menu_items WHERE tenant_id = v_tenant;
-  PERFORM test_assert(jsonb_array_length(public.get_public_digital_menu('own-prices')->'items') = 0, 'A digital menu without dishes is empty');
+  PERFORM test_assert((v_items->0->>'price')::numeric = 250 AND (v_items->0->>'delivery_price')::numeric = 275, 'Calendar publishes both prices');
+  PERFORM test_assert((public.create_public_digital_order('own-prices', 'Marta', '', '', '[{"plato_id":900001,"quantity":1}]'::jsonb)->>'total')::numeric = 250, 'Calendar pickup pays the local price');
 END $$;

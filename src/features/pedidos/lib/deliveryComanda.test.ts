@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildComandaNotas, buildDeliverySummary, isHomeDeliveryOrder } from './comandaLines';
-import type { DigitalOrder } from './pedidosTypes';
+import { buildComandaItemsFromOrderItems, buildComandaNotas, buildDeliverySummary, isHomeDeliveryOrder } from './comandaLines';
+import type { DigitalOrder, DigitalOrderItem } from './pedidosTypes';
 
 function order(overrides: Partial<DigitalOrder> = {}): DigitalOrder {
   return {
@@ -69,5 +69,15 @@ describe('home delivery on orders', () => {
     expect(buildComandaNotas(order({ ...delivery, order_type: 'company', employee_name: 'Carlos' }), 'Grupo Ramos')).toBe(
       '[DIGITAL Para llevar #31] Empresa: Grupo Ramos - Empleado: Carlos'
     );
+  });
+});
+
+describe('delivery by area', () => {
+  it('prints the area and never the fee in the kitchen', () => {
+    expect(buildDeliverySummary(order({ ...delivery, delivery_zone: 'Centro' }))).toMatch(/^Zona: Centro \| Entrega: Casa azul/);
+    const line = (id: string, kind: string) =>
+      ({ id, name_snapshot: id, quantity: 1, subtotal: 50, price_snapshot: 50, status: 'active', parent_item_id: null, kind }) as DigitalOrderItem;
+    const items = buildComandaItemsFromOrderItems([line('Burger', 'dish'), line('Envío: Centro', 'delivery_fee')]);
+    expect(items.map((i) => i.nombre)).toEqual(['Burger']);
   });
 });

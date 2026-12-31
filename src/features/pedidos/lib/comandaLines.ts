@@ -16,6 +16,7 @@ export function buildComandaItemsFromOrderItems(activeItems: DigitalOrderItem[])
   const mainIds = new Set<string>();
 
   for (const item of activeItems) {
+    if (item.kind === 'delivery_fee') continue;
     if (!item.parent_item_id) {
       mainItems.push(item);
       mainIds.add(item.id);
@@ -92,10 +93,12 @@ export function isHomeDeliveryOrder(order: Pick<DigitalOrder, 'delivery_mode'>):
  * Null for pickup, table and company orders.
  */
 export function buildDeliverySummary(
-  order: Pick<DigitalOrder, 'delivery_mode' | 'delivery_lat' | 'delivery_lng' | 'delivery_reference'>
+  order: Pick<DigitalOrder, 'delivery_mode' | 'delivery_lat' | 'delivery_lng' | 'delivery_reference' | 'delivery_zone'>
 ): string | null {
   if (!isHomeDeliveryOrder(order)) return null;
   const parts: string[] = [];
+  const zone = order.delivery_zone?.trim();
+  if (zone) parts.push(`Zona: ${zone}`);
   const reference = order.delivery_reference?.trim();
   if (reference) parts.push(`Entrega: ${reference}`);
   const mapsUrl = buildMapsUrl(order.delivery_lat, order.delivery_lng);

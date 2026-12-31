@@ -9,7 +9,7 @@ export interface EditDishDialogProps {
   uploadingImage?: boolean;
   onImageUpload?: (file: File) => Promise<string | null>;
   onClose: () => void;
-  /** Takes the dish out of the digital menu. */
+  /** Takes the dish out of the delivery menu. */
   onRemove?: () => void | Promise<void>;
   onSubmit: (values: DishCustomFieldsInput) => void | Promise<void>;
 }
@@ -94,7 +94,7 @@ export function EditDishDialog({
               onClick={() => (confirmingRemove ? void onRemove() : setConfirmingRemove(true))}
               className="mr-auto py-2 text-xs font-semibold text-destructive hover:underline cursor-pointer"
             >
-              {confirmingRemove ? "Sí, quitarlo (pierde su foto)" : "Quitar del menú digital"}
+              {confirmingRemove ? "Sí, quitarlo" : "Quitar del menú de envío"}
             </button>
           )}
           <button

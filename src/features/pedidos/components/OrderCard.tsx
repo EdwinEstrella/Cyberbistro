@@ -27,6 +27,7 @@ function DeliveryAddress({ order }: { order: DigitalOrder }) {
   return (
     <div className="mt-2 rounded-lg border border-sky-500/30 bg-sky-500/10 p-2.5 text-sm text-foreground">
       <p className="text-[10px] font-bold uppercase text-sky-700 dark:text-sky-300">Entregar en</p>
+      {order.delivery_zone && <p className="mt-0.5 font-semibold">Zona: {order.delivery_zone}</p>}
       {order.delivery_reference && <p className="mt-0.5">{order.delivery_reference}</p>}
       {mapsUrl ? (
         <a

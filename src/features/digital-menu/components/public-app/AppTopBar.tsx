@@ -117,7 +117,7 @@ export function AppTopBar({
                   : "text-[#adaaaa] hover:text-[#fafafa]"
               }`}
             >
-              Para llevar
+              Paso a recoger
             </button>
             <button
               type="button"
@@ -135,7 +135,7 @@ export function AppTopBar({
                   : "text-[#adaaaa] hover:text-[#fafafa]"
               }`}
             >
-              Delivery
+              Envío
             </button>
           </div>
         ) : (

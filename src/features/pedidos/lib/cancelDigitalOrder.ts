@@ -29,7 +29,7 @@ export async function rejectDigitalOrder(order: DigitalOrder, sucursalId: string
 export async function cancelDigitalOrderItem(order: DigitalOrder, item: DigitalOrderItem): Promise<CancelResult> {
   const { error } = await supabase.rpc("cancel_digital_order_item", { p_item_id: item.id });
   if (error) return { ok: false, message: mapCancelItemError(error) };
-  if (order.status === "accepted") await noteCancelOnComanda(order, [item.name_snapshot]);
+  if (order.status === "accepted" && item.kind !== "delivery_fee") await noteCancelOnComanda(order, [item.name_snapshot]);
   return { ok: true };
 }
 
@@ -49,8 +49,10 @@ export async function cancelAcceptedOrder(order: DigitalOrder, items: DigitalOrd
       failure = mapCancelItemError(error);
       break;
     }
-    cancelled.push(mainItem.name_snapshot);
+    if (mainItem.kind !== "delivery_fee") cancelled.push(mainItem.name_snapshot);
     closed = (data as CancelItemRpcResult | null)?.order_status === "rejected";
+    // The delivery fee goes with the last dish.
+    if (closed) break;
   }
 
   if (closed) {

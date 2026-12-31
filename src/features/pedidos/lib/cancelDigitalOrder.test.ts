@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cancelAcceptedOrder, getCancelOrderWarning, rejectDigitalOrder } from "./cancelDigitalOrder";
+import { cancelAcceptedOrder, cancelDigitalOrderItem, getCancelOrderWarning, rejectDigitalOrder } from "./cancelDigitalOrder";
 import type { DigitalOrder, DigitalOrderItem } from "./pedidosTypes";
 
 const m = vi.hoisted(() => ({ rpc: vi.fn(), updates: [] as [string, any][], deletes: 0, claimed: { id: "o1" } as unknown }));
@@ -33,6 +33,18 @@ describe("cancelDigitalOrder", () => {
     expect(await rejectDigitalOrder(order, "s1")).toEqual({ ok: true });
     expect(m.updates[0]).toEqual(["digital_orders", expect.objectContaining({ status: "rejected" })]);
     expect(m.deletes).toBe(0);
+  });
+
+  it("does not tell the kitchen about the delivery fee", async () => {
+    m.rpc.mockResolvedValue({ data: { order_status: "accepted" }, error: null });
+    expect(await cancelDigitalOrderItem(order, { ...item("Envío: Centro"), kind: "delivery_fee" })).toEqual({ ok: true });
+    expect(m.updates).toEqual([]);
+  });
+
+  it("stops at the last dish: the database closes the fee with it", async () => {
+    m.rpc.mockResolvedValue({ data: { order_status: "rejected" }, error: null });
+    expect(await cancelAcceptedOrder(order, [item("Burger"), { ...item("Envío"), kind: "delivery_fee" }])).toEqual({ ok: true });
+    expect(m.rpc).toHaveBeenCalledTimes(1);
   });
 
   it("reports an order somebody else already handled", async () => {

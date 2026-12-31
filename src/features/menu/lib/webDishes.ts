@@ -1,10 +1,12 @@
+import type { DeliveryPricing } from "../../digital-menu/lib/deliveryPricing";
 import type { DigitalMenuItem, Plato } from "../../digital-menu/hooks/usePublicMenuDishes";
 
 export interface WebDish {
   plato: Plato;
-  item: DigitalMenuItem;
+  /** Missing until the dish gets a photo, a description or a delivery price. */
+  item?: DigitalMenuItem;
   name: string;
-  /** What customers pay online. The local price is `plato.precio`. */
+  /** What home delivery pays, before any area fee. The local price is `plato.precio`. */
   price: number;
   imageUrl: string;
   visible: boolean;
@@ -16,25 +18,27 @@ const byCategoryAndName = (
   b: { categoria?: string; name: string }
 ) => (a.categoria ?? "").localeCompare(b.categoria ?? "") || a.name.localeCompare(b.name);
 
-/** The dishes added to the digital menu, with their own name, photo and price. */
+/** With its own delivery menu, only the dishes added to it; otherwise every active local dish. */
 export function buildWebDishes(
   platos: readonly Plato[],
   menuItems: readonly DigitalMenuItem[],
-  soldOutTodayIds: ReadonlySet<number>
+  soldOutTodayIds: ReadonlySet<number>,
+  pricing: DeliveryPricing
 ): WebDish[] {
+  const ownMenu = pricing === "menu";
   const itemByPlato = new Map(menuItems.map((item) => [item.plato_id, item]));
   return platos
     .flatMap((plato) => {
       const item = itemByPlato.get(plato.id);
-      if (!item) return [];
+      if (ownMenu ? item?.precio == null : !plato.disponible) return [];
       return [
         {
           plato,
           item,
-          name: item.display_name || plato.nombre,
-          price: Number(item.precio ?? plato.precio),
-          imageUrl: item.image_url ?? "",
-          visible: item.visible,
+          name: item?.display_name || plato.nombre,
+          price: Number((ownMenu ? item?.precio : null) ?? plato.precio),
+          imageUrl: item?.image_url ?? "",
+          visible: item?.visible ?? true,
           soldOutToday: soldOutTodayIds.has(plato.id),
         },
       ];
@@ -47,14 +51,14 @@ export function buildWebDishes(
     );
 }
 
-/** Local dishes that are not in the digital menu yet. */
+/** Active local dishes that are not in the delivery menu yet. */
 export function dishesNotInDigitalMenu(
   platos: readonly Plato[],
   menuItems: readonly DigitalMenuItem[]
 ): Plato[] {
-  const known = new Set(menuItems.map((item) => item.plato_id));
+  const known = new Set(menuItems.filter((item) => item.precio != null).map((item) => item.plato_id));
   return platos
-    .filter((plato) => !known.has(plato.id))
+    .filter((plato) => plato.disponible && !known.has(plato.id))
     .sort((a, b) =>
       byCategoryAndName(
         { categoria: a.categoria, name: a.nombre },

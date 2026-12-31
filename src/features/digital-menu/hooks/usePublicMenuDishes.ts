@@ -25,7 +25,7 @@ export interface DigitalMenuItem {
   tenant_id: string;
   plato_id: number;
   visible: boolean;
-  /** Price in the digital menu; null (rows from older apps) means the local price. */
+  /** Price in the delivery menu; null means the dish is not in it. */
   precio?: number | null;
   display_name?: string | null;
   description?: string | null;
@@ -87,7 +87,7 @@ export function usePublicMenuDishes({
       tenant_id: tenantId,
       plato_id: platoId,
       visible: existing?.visible ?? true,
-      precio: existing?.precio ?? platos.find((p) => p.id === platoId)?.precio ?? null,
+      precio: existing?.precio ?? null,
       display_name: existing?.display_name || null,
       description: existing?.description || null,
       image_url: existing?.image_url || null,
@@ -118,12 +118,12 @@ export function usePublicMenuDishes({
     }
   };
 
-  /** Changes the digital price only; the local menu keeps its own. */
+  /** Changes the delivery price only; the local menu keeps its own. */
   const handleUpdateDishPrice = async (plato: Plato, precio: number): Promise<boolean> => {
     if (!tenantId) return false;
     try {
       await saveItem(plato.id, { precio });
-      toast.success(`Precio de "${plato.nombre}" guardado en el menú digital.`);
+      toast.success(`Precio de "${plato.nombre}" guardado en el menú de envío.`);
       return true;
     } catch (err) {
       console.error("Error updating digital price:", err);
@@ -150,60 +150,63 @@ export function usePublicMenuDishes({
     }
   };
 
-  /** Copies local dishes with their current price. Dishes already in the digital menu are left alone. */
+  /**
+   * Copies local dishes to the delivery menu with their current price, keeping photos and descriptions.
+   * Prices already set, here or on another screen, are left alone.
+   */
   const handleCopyFromLocalMenu = async (dishes: readonly Plato[]): Promise<void> => {
-    const known = new Set(menuItems.map((mi) => mi.plato_id));
-    const rows = dishes
-      .filter((plato) => !known.has(plato.id))
-      .map((plato) => ({
-        id: crypto.randomUUID(),
-        tenant_id: tenantId,
-        plato_id: plato.id,
-        visible: plato.disponible,
-        precio: plato.precio,
-      }));
-    if (!tenantId || rows.length === 0) return;
-
+    if (!tenantId || dishes.length === 0) return;
     setCopyingDishes(true);
     try {
-      const { data, error } = await supabase
+      const { data: current, error: readError } = await supabase
         .from("digital_menu_items")
-        .upsert(rows, { onConflict: "tenant_id,plato_id", ignoreDuplicates: true })
-        .select("*");
-      if (error) throw error;
-      const added = (data ?? []) as DigitalMenuItem[];
-      const addedIds = new Set(added.map((mi) => mi.plato_id));
-      setMenuItems((prev) => [...prev.filter((mi) => !addedIds.has(mi.plato_id)), ...added]);
+        .select("*")
+        .eq("tenant_id", tenantId);
+      if (readError) throw readError;
+      const saved = new Map(((current ?? []) as DigitalMenuItem[]).map((mi) => [mi.plato_id, mi]));
+      const rows = dishes
+        .filter((plato) => saved.get(plato.id)?.precio == null)
+        .map((plato) => ({
+          tenant_id: tenantId,
+          plato_id: plato.id,
+          visible: saved.get(plato.id)?.visible ?? true,
+          precio: plato.precio,
+          updated_at: new Date().toISOString(),
+        }));
+
+      let added: DigitalMenuItem[] = [];
+      if (rows.length > 0) {
+        const { data, error } = await supabase
+          .from("digital_menu_items")
+          .upsert(rows, { onConflict: "tenant_id,plato_id" })
+          .select("*");
+        if (error) throw error;
+        added = (data ?? []) as DigitalMenuItem[];
+      }
+      for (const item of added) saved.set(item.plato_id, item);
+      setMenuItems([...saved.values()]);
       toast.success(
         added.length === 1
-          ? "1 plato agregado al menú digital."
-          : `${added.length} platos agregados al menú digital.`
+          ? "1 plato agregado al menú de envío."
+          : `${added.length} platos agregados al menú de envío.`
       );
     } catch (err) {
       console.error("Error copying local dishes:", err);
-      toast.error("No se pudieron copiar los platos al menú digital.");
+      toast.error("No se pudieron copiar los platos al menú de envío.");
     } finally {
       setCopyingDishes(false);
     }
   };
 
-  /** Takes a dish out of the digital menu; the local menu keeps it. */
+  /** Takes a dish out of the delivery menu; its photo and the local menu stay. */
   const handleRemoveDish = async (platoId: number): Promise<void> => {
-    const existing = menuItems.find((mi) => mi.plato_id === platoId);
-    if (!tenantId || !existing) return;
+    if (!tenantId) return;
     try {
-      await enqueueLocalWrite({
-        tenantId,
-        tableName: "digital_menu_items",
-        rowId: existing.id,
-        op: "delete",
-        deviceId: await getDeviceId(),
-      });
-      setMenuItems((prev) => prev.filter((mi) => mi.id !== existing.id));
-      toast.success("Plato quitado del menú digital.");
+      await saveItem(platoId, { precio: null });
+      toast.success("Plato quitado del menú de envío.");
     } catch (err) {
-      console.error("Error removing digital dish:", err);
-      toast.error("No se pudo quitar el plato del menú digital.");
+      console.error("Error removing delivery dish:", err);
+      toast.error("No se pudo quitar el plato del menú de envío.");
     }
   };
 

@@ -538,8 +538,9 @@ test.describe("Public digital menu by link (E2E network-mocked)", () => {
 
       await navigateToPublicMenu(page, "bistro-publico-hoy");
 
-      // The public menu opens directly on the catalog (no landing screen)
+      // The general link asks first how the order is received: prices depend on it
       await expect(page.getByText("Bistro Público Central")).toBeVisible({ timeout: 15_000 });
+      await page.getByRole("button", { name: /Paso a recoger/ }).click();
 
       // Verify the calendar items returned by get_public_digital_menu are rendered
       const sancochoRow = page.getByTestId("dish-row-301");

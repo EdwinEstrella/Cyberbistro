@@ -11,6 +11,7 @@ ALTER TABLE cuentas_cobrar ADD COLUMN digital_order_id uuid, ADD COLUMN updated_
 
 \ir ../../supabase/migrations/20261231130000_charge_digital_orders.sql
 \ir ../../supabase/migrations/20261231130000_charge_digital_orders.sql
+\ir ../../supabase/migrations/20261231135000_delivery_fee_line.sql
 
 INSERT INTO digital_orders (id, tenant_id, sucursal_id, order_type, status, total) VALUES
   (fx('do',1), fx('t',1), fx('s',1), 'takeout', 'accepted', 575), (fx('do',2), fx('t',1), fx('s',1), 'takeout', 'pending', 575),
@@ -31,7 +32,22 @@ EXCEPTION WHEN OTHERS THEN
   IF SQLERRM NOT LIKE '%' || p_message || '%' OR SQLERRM LIKE 'expected %' THEN RAISE; END IF;
 END $$;
 
+-- A delivery order: two dishes and its fee.
+INSERT INTO digital_orders (id, tenant_id, sucursal_id, total) VALUES (fx('do',5), fx('t',1), fx('s',1), 400);
+INSERT INTO digital_order_items (id, tenant_id, order_id, subtotal, kind) VALUES
+  (fx('di',51), fx('t',1), fx('do',5), 250, 'dish'), (fx('di',52), fx('t',1), fx('do',5), 100, 'dish'),
+  (fx('di',53), fx('t',1), fx('do',5), 50, 'delivery_fee');
+
 BEGIN; SELECT as_user(1); SET LOCAL ROLE authenticated;
+-- The fee stays while there are dishes and goes with the last one.
+DO $$
+DECLARE v jsonb;
+BEGIN
+  v := cancel_digital_order_item(fx('di',51));
+  ASSERT (v ->> 'new_total')::numeric = 150 AND v ->> 'order_status' = 'accepted', 'the fee must stay';
+  v := cancel_digital_order_item(fx('di',52));
+  ASSERT (v ->> 'new_total')::numeric = 0 AND v ->> 'order_status' = 'rejected', 'a fee alone is not an order';
+END $$;
 SELECT expect_error(fx('t',1), order_sale(50, 500, 2, 575), 'CHECKOUT_ORDER_NOT_CHARGEABLE');
 SELECT expect_error(fx('t',1), order_sale(50, 500, 3, 575), 'CHECKOUT_ORDER_NOT_CHARGEABLE');
 SELECT expect_error(fx('t',1), order_sale(50, 500, 4, 575), 'CHECKOUT_ORDER_NOT_CHARGEABLE');

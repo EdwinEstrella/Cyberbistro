@@ -14,8 +14,11 @@ const FILTERS: ReadonlyArray<{ id: WebDishFilter; label: string }> = [
 ];
 
 export interface PlatosWebTabProps {
+  /** Delivery has its own dish list and prices. */
+  ownMenu: boolean;
+  onOpenDelivery: () => void;
   dishes: readonly WebDish[];
-  /** Local dishes that are not in the digital menu yet. */
+  /** Local dishes that are not in the delivery menu yet. */
   missingDishes: readonly Plato[];
   copying: boolean;
   onCopyDishes: (dishes: readonly Plato[]) => Promise<void>;
@@ -32,6 +35,8 @@ export interface PlatosWebTabProps {
 }
 
 export function PlatosWebTab({
+  ownMenu,
+  onOpenDelivery,
   dishes,
   missingDishes,
   copying,
@@ -74,15 +79,15 @@ export function PlatosWebTab({
       <div className="rounded-[12px] border border-dashed border-border py-14 px-6 flex flex-col items-center gap-4 text-center">
         <div>
           <h2 className="font-['Space_Grotesk'] text-base font-bold text-foreground">
-            Tu menú digital está vacío
+            {ownMenu ? "Tu menú de envío está vacío" : "Todavía no tienes platos"}
           </h2>
           <p className="mt-1 max-w-md text-xs text-muted-foreground">
-            {missingDishes.length > 0
+            {ownMenu && missingDishes.length > 0
               ? "Copia los platos de tu menú local con sus precios. Después cambias aquí el precio que quieras, y en caja se queda igual."
-              : "Primero crea tus platos en el Menú. Después los copias aquí."}
+              : "Crea tus platos en el Menú y aparecen aquí."}
           </p>
         </div>
-        {missingDishes.length > 0 ? (
+        {ownMenu && missingDishes.length > 0 ? (
           <div className="flex flex-wrap justify-center gap-2">
             <button
               type="button"
@@ -119,11 +124,20 @@ export function PlatosWebTab({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-xs text-muted-foreground flex-1 min-w-[240px]">
-          El precio que pones aquí es el que paga el cliente en línea; en caja no cambia. Toca un
-          plato para cambiar su foto, nombre o descripción. Si algo se acabó, toca Agotar hoy:
-          mañana vuelve solo.
+          {ownMenu
+            ? "El precio que pones aquí lo paga solo el que pide con envío. En la mesa, en caja y al recoger se cobra el del Menú. "
+            : "El menú digital usa los platos y precios de tu Menú. "}
+          Toca un plato para cambiar su foto, nombre o descripción. Si algo se acabó, toca Agotar
+          hoy: mañana vuelve solo. Lo que ocultas aquí se sigue viendo con el QR de la mesa.{" "}
+          <button
+            type="button"
+            onClick={onOpenDelivery}
+            className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+          >
+            Cambiar cómo cobras el envío
+          </button>
         </p>
-        {missingDishes.length > 0 && (
+        {ownMenu && missingDishes.length > 0 && (
           <button
             type="button"
             onClick={() => setAdding(true)}
@@ -205,17 +219,19 @@ export function PlatosWebTab({
                   </span>
                   <span className="text-[11px] text-muted-foreground truncate">
                     {dish.plato.disponible
-                      ? `${dish.plato.categoria} · Caja ${formatMoney(dish.plato.precio)}`
+                      ? `${dish.plato.categoria} · ${ownMenu ? "Local " : ""}${formatMoney(dish.plato.precio)}`
                       : "Apagado en el Menú: no se muestra"}
                   </span>
                 </span>
               </button>
-              <DigitalPriceInput
-                key={dish.price}
-                dishName={dish.name}
-                price={dish.price}
-                onSave={(price) => onSavePrice(dish.plato, price)}
-              />
+              {ownMenu && (
+                <DigitalPriceInput
+                  key={dish.price}
+                  dishName={dish.name}
+                  price={dish.price}
+                  onSave={(price) => onSavePrice(dish.plato, price)}
+                />
+              )}
               <button
                 type="button"
                 aria-pressed={dish.soldOutToday}
@@ -238,7 +254,7 @@ export function PlatosWebTab({
                 checked={dish.visible}
                 onCheckedChange={(checked) => void onToggleVisibility(dish.plato.id, checked)}
                 aria-label={`Mostrar ${dish.name} en el menú digital`}
-                title={dish.visible ? "Visible para clientes" : "Oculto para clientes"}
+                title={dish.visible ? "Se ofrece con envío y para recoger" : "Solo se ve con el QR de la mesa"}
                 className="cursor-pointer"
               />
             </li>
@@ -252,11 +268,15 @@ export function PlatosWebTab({
         uploadingImage={uploadingImage}
         onImageUpload={editing ? (file) => onImageUpload(file, editing.plato.id) : undefined}
         onClose={() => setEditingId(null)}
-        onRemove={async () => {
-          if (!editing) return;
-          await onRemoveDish(editing.plato.id);
-          setEditingId(null);
-        }}
+        onRemove={
+          ownMenu
+            ? async () => {
+                if (!editing) return;
+                await onRemoveDish(editing.plato.id);
+                setEditingId(null);
+              }
+            : undefined
+        }
         onSubmit={async (values) => {
           if (!editing) return;
           await onSaveCustomFields(editing.plato, values);

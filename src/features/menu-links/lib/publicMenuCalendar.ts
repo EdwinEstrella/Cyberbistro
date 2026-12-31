@@ -28,6 +28,9 @@ export interface DigitalMenuSettings {
   theme?: { accentColor?: string } | null;
   public_contact?: PublicContact | null;
   menu_id: string | null;
+  /** free | zones | menu: see deliveryPricing.ts. */
+  delivery_pricing?: string;
+  delivery_zones?: unknown;
   updated_at: string;
 }
 
@@ -198,6 +201,7 @@ export async function savePublicMenuSettings(
     });
 
     return {
+      ...input.existingSettings,
       ...payload,
       menu_id: input.existingSettings?.menu_id ?? null,
     };

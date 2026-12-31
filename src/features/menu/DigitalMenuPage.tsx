@@ -19,17 +19,19 @@ import {
   normalizeRepoError,
   togglePlatoSoldOut,
 } from "../menu-links/lib/menuLinksRepo";
+import { parseDeliveryPricing } from "../digital-menu/lib/deliveryPricing";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import { DIGITAL_MENU_TABS, resolveDigitalMenuTab, type DigitalMenuTabId } from "./lib/digitalMenuTabs";
 import { buildWebDishes, dishesNotInDigitalMenu } from "./lib/webDishes";
 import { AparienciaTab } from "./tabs/AparienciaTab";
 import { EnlaceTab } from "./tabs/EnlaceTab";
+import { EnvioTab } from "./tabs/EnvioTab";
 import { HorariosTab } from "./tabs/HorariosTab";
 import { PedidosTab } from "./tabs/PedidosTab";
 import { PlatosWebTab } from "./tabs/PlatosWebTab";
 import { ResumenTab } from "./tabs/ResumenTab";
 
-/** What customers see from their phone. Dishes are created in /carta; here they get their own price. */
+/** What customers see from their phone. Dishes are created in /carta; here they get photos and, if wanted, a delivery price. */
 export function DigitalMenuPage() {
   const [searchParams] = useSearchParams();
   const tab = searchParams.get("tab");
@@ -115,9 +117,10 @@ function DigitalMenuWorkspace() {
     }
   };
 
+  const pricing = parseDeliveryPricing(settingsHook.settings?.delivery_pricing);
   const webDishes = useMemo(
-    () => buildWebDishes(dishesHook.platos, dishesHook.menuItems, soldOutTodayIds),
-    [dishesHook.platos, dishesHook.menuItems, soldOutTodayIds]
+    () => buildWebDishes(dishesHook.platos, dishesHook.menuItems, soldOutTodayIds, pricing),
+    [dishesHook.platos, dishesHook.menuItems, soldOutTodayIds, pricing]
   );
 
   const missingDishes = useMemo(
@@ -157,9 +160,23 @@ function DigitalMenuWorkspace() {
             onOpenLocalMenu={() => navigate("/carta")}
           />
         );
+      case "envio":
+        return (
+          <EnvioTab
+            key={settingsHook.settings?.id ?? "none"}
+            settings={settingsHook.settings}
+            onSaved={settingsHook.setSettings}
+            missingCount={missingDishes.length}
+            ownDishCount={dishesHook.menuItems.filter((item) => item.precio != null).length}
+            onOpenDishes={() => setActiveTab("platos")}
+            onOpenAppearance={() => setActiveTab("apariencia")}
+          />
+        );
       case "platos":
         return (
           <PlatosWebTab
+            ownMenu={pricing === "menu"}
+            onOpenDelivery={() => setActiveTab("envio")}
             dishes={webDishes}
             missingDishes={missingDishes}
             copying={dishesHook.copyingDishes}

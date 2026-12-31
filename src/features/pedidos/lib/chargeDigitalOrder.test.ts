@@ -33,6 +33,13 @@ describe("buildCartFromOrder", () => {
     expect(line.plato).toMatchObject({ id: 1, nombre: "Burger", categoria: "Platos Fuertes" });
   });
 
+  it("charges the delivery fee as one more line that skips the kitchen", () => {
+    const fee = item("Envío: Centro", { plato_id: null, price_snapshot: 50, subtotal: 50, kind: "delivery_fee" });
+    const cart = buildCartFromOrder([item("Burger"), fee], platos);
+    expect(getCartSubtotal(cart)).toBe(525);
+    expect(cart[1].plato).toMatchObject({ nombre: "Envío: Centro", categoria: "Envío", va_a_cocina: false });
+  });
+
   it("adds up to the order total with extras and dishes no longer in the menu", () => {
     const cart = buildCartFromOrder(
       [item("Burger"), item("Queso", { parent_item_id: "Burger", price_snapshot: 50, quantity: 2, subtotal: 100, plato_id: null }), item("Viejo", { plato_id: 99, price_snapshot: 25, subtotal: 25 })],

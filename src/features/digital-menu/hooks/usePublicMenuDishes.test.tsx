@@ -322,14 +322,39 @@ describe("usePublicMenuDishes own prices", () => {
   it("copies only the missing local dishes with their current price", async () => {
     const { env, hook } = mount();
     try {
-      const select = vi.fn().mockResolvedValue({ data: [], error: null });
-      const upsert = vi.fn().mockReturnValue({ select });
-      vi.mocked(supabase.from).mockReturnValue({ upsert } as never);
+      const upsert = vi.fn().mockReturnValue({ select: vi.fn().mockResolvedValue({ data: [], error: null }) });
+      // Another screen already gave dish 2 a photo and hid it, without a delivery price.
+      const saved = [...items, { id: "i-2", tenant_id: "t", plato_id: 2, visible: false, precio: null }];
+      const select = vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ data: saved, error: null }) });
+      vi.mocked(supabase.from).mockReturnValue({ upsert, select } as never);
       await hook.handleCopyFromLocalMenu(platos);
       expect(upsert.mock.calls[0][0]).toEqual([
-        { id: expect.any(String), tenant_id: "t", plato_id: 2, visible: false, precio: 50 },
+        { tenant_id: "t", plato_id: 2, visible: false, precio: 50, updated_at: expect.any(String) },
       ]);
-      expect(upsert.mock.calls[0][1]).toEqual({ onConflict: "tenant_id,plato_id", ignoreDuplicates: true });
+      expect(upsert.mock.calls[0][1]).toEqual({ onConflict: "tenant_id,plato_id" });
+    } finally {
+      env.cleanup();
+    }
+  });
+
+  it("keeps the photo of a dish taken out of the delivery menu", async () => {
+    const { env, hook } = mount();
+    try {
+      await hook.handleRemoveDish(1);
+      expect(vi.mocked(enqueueLocalWrite).mock.calls[0][0]).toMatchObject({
+        op: "update",
+        payload: { precio: null, image_url: "https://x/1.webp" },
+      });
+    } finally {
+      env.cleanup();
+    }
+  });
+
+  it("a photo alone does not add a dish to the delivery menu", async () => {
+    const { env, hook } = mount();
+    try {
+      await hook.handleUpdateDishCustomFields(platos[1], { imageUrl: "https://x/2.webp" });
+      expect(vi.mocked(enqueueLocalWrite).mock.calls[0][0].payload).toMatchObject({ precio: null });
     } finally {
       env.cleanup();
     }

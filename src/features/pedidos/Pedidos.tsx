@@ -109,31 +109,22 @@ export function Pedidos() {
         .select("id, tenant_id, public_slug")
         .eq("tenant_id", tenantId);
 
-      const fetchOrders = (withDelivery: boolean) =>
-        supabase
-          .from("digital_orders")
-          .select(
-            `id, tenant_id, customer_name, customer_phone, notes, status, total, created_at,
-             order_type, mesa_numero, numero_pedido, sucursal_id, menu_link_id, employee_name, comanda_id,
-             ${withDelivery ? "delivery_mode, delivery_lat, delivery_lng, delivery_reference," : ""}
-             menu_links(label, link_type, customer_id, customer:customers(id, name, credit_limit))`
-          )
-          .eq("tenant_id", tenantId)
-          .eq("sucursal_id", activeSucursalId)
-          // Cancelled orders leave the screen for good: the owner wants no history of them.
-          .neq("status", "rejected")
-          .order("created_at", { ascending: false })
-          .limit(50);
+      const ordersQuery = supabase
+        .from("digital_orders")
+        .select(
+          "*, menu_links(label, link_type, customer_id, customer:customers(id, name, credit_limit))"
+        )
+        .eq("tenant_id", tenantId)
+        .eq("sucursal_id", activeSucursalId)
+        // Cancelled orders leave the screen for good: the owner wants no history of them.
+        .neq("status", "rejected")
+        .order("created_at", { ascending: false })
+        .limit(50);
 
-      const [settingsRes, firstOrdersRes] = await Promise.all([
+      const [settingsRes, ordersRes] = await Promise.all([
         settingsQuery.eq("sucursal_id", activeSucursalId).maybeSingle(),
-        fetchOrders(true),
+        ordersQuery,
       ]);
-      // Rolling deploys: if the delivery columns are not in the database yet, keep the screen working without them.
-      const ordersRes = firstOrdersRes.error?.message?.includes("delivery_")
-        ? await fetchOrders(false)
-        : firstOrdersRes;
-
       if (settingsRes.error) console.error(settingsRes.error.message);
       if (ordersRes.error) console.error(ordersRes.error.message);
 
@@ -160,9 +151,7 @@ export function Pedidos() {
       if (orderIds.length > 0) {
         const orderItemsRes = await supabase
           .from("digital_order_items")
-          .select(
-            "id, order_id, plato_id, name_snapshot, price_snapshot, quantity, subtotal, status, parent_item_id, notes, opciones"
-          )
+          .select("*")
           .in("order_id", orderIds);
         if (orderItemsRes.error) console.error(orderItemsRes.error.message);
         loadedOrderItems = (orderItemsRes.data ?? []) as unknown as DigitalOrderItem[];

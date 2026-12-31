@@ -4,6 +4,7 @@ import type { OptionSnapshot } from "../../menu/lib/modifiers";
 import type { PublicMenuMode } from "../lib/publicMenuMode";
 import type { PublicContact } from "../../menu-links/lib/publicMenuCalendar";
 import type { DeliveryDraft } from "../lib/deliveryOrder";
+import type { DeliveryZone } from "../lib/deliveryPricing";
 import { getCartTotal } from "../lib/cartOperations";
 import type { CartLine, PublicMenuItem, PublicMenuSettings } from "../lib/types";
 import { AppTopBar } from "./public-app/AppTopBar";
@@ -50,6 +51,8 @@ export interface PublicMenuOrderScreenProps {
   /** Home delivery choice for takeout orders (optional: omitted means pickup only). */
   delivery?: DeliveryDraft;
   onDeliveryChange?: (next: DeliveryDraft) => void;
+  /** Areas with their fee; empty when delivery is not charged by area. */
+  deliveryZones?: readonly DeliveryZone[];
   error: string | null;
   success: { message: string; numeroPedido: number | null } | null;
   placing: boolean;
@@ -86,6 +89,7 @@ export function PublicMenuOrderScreen({
   mesaCodeError,
   delivery,
   onDeliveryChange,
+  deliveryZones = [],
   error,
   success,
   placing,
@@ -160,6 +164,7 @@ export function PublicMenuOrderScreen({
 
   const isTableMode = mode.kind === "table";
   const total = getCartTotal(cart);
+  const deliveryFee = deliveryZones.find((zone) => zone.id === delivery?.zoneId)?.fee ?? 0;
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const handleQuickAdd = (item: PublicMenuItem) => {
@@ -331,7 +336,7 @@ export function PublicMenuOrderScreen({
           {/* Floating Cart Summary Bar above tab bar: coral rounded-full */}
           <FloatingCartBar
             itemCount={itemCount}
-            total={total}
+            total={total + deliveryFee}
             currency={settings.currency}
             currencyFormatter={currencyFormatter}
             onOpenCart={handleOpenCart}
@@ -379,6 +384,7 @@ export function PublicMenuOrderScreen({
           currencyFormatter={currencyFormatter}
           delivery={delivery}
           onDeliveryChange={onDeliveryChange}
+          deliveryZones={deliveryZones}
         />
 
         {/* Dish Detail Full-Screen */}

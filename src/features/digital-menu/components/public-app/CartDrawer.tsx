@@ -9,6 +9,7 @@ import type { CartLine } from "../../lib/types";
 import { publicMenuTheme } from "./publicMenuTheme";
 import { DeliveryPicker } from "./DeliveryPicker";
 import { PartySizePicker } from "../public-home/PartySizePicker";
+import type { DeliveryZone } from "../../lib/deliveryPricing";
 import type { DeliveryDraft } from "../../lib/deliveryOrder";
 
 export interface CartDrawerProps {
@@ -42,6 +43,7 @@ export interface CartDrawerProps {
   /** Home delivery choice. Optional: without both props the drawer behaves as pickup-only. */
   delivery?: DeliveryDraft;
   onDeliveryChange?: (next: DeliveryDraft) => void;
+  deliveryZones?: readonly DeliveryZone[];
   /**
    * On wide screens (lg and up) keep the cart permanently visible as a sticky left column instead of a modal
    * overlay. Phones keep the slide-in panel. Without this prop the drawer is always an overlay.
@@ -82,9 +84,11 @@ export function CartDrawer({
   currencyFormatter,
   delivery,
   onDeliveryChange,
+  deliveryZones = [],
   dockOnDesktop = false,
 }: CartDrawerProps) {
   const isHomeDelivery = !isTableMode && delivery?.mode === "delivery";
+  const chosenZone = deliveryZones.find((zone) => zone.id === delivery?.zoneId);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -362,7 +366,12 @@ export function CartDrawer({
 
                   {/* Pickup / home delivery: only for public takeout orders, never for tables */}
                   {!isTableMode && delivery && onDeliveryChange && (
-                    <DeliveryPicker value={delivery} onChange={onDeliveryChange} />
+                    <DeliveryPicker
+                      value={delivery}
+                      onChange={onDeliveryChange}
+                      zones={deliveryZones}
+                      formatFee={(fee) => currencyFormatter(fee, currency)}
+                    />
                   )}
 
                   <input
@@ -408,10 +417,16 @@ export function CartDrawer({
                   <span>Subtotal</span>
                   <span>{currencyFormatter(total, currency)}</span>
                 </div>
+                {deliveryZones.length > 0 && (
+                  <div className="flex items-center justify-between text-xs text-[#adaaaa]">
+                    <span>Envío{chosenZone ? ` · ${chosenZone.name}` : ""}</span>
+                    <span>{chosenZone ? currencyFormatter(chosenZone.fee, currency) : "Elige tu zona"}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-sm font-bold text-[#fafafa]">
                   <span>Total</span>
                   <span className="text-[#ff906d] font-extrabold text-base tabular-nums">
-                    {currencyFormatter(total, currency)}
+                    {currencyFormatter(total + (chosenZone?.fee ?? 0), currency)}
                   </span>
                 </div>
               </div>

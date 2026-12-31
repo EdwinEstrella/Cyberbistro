@@ -6,7 +6,7 @@ import type { Plato } from "../../digital-menu/hooks/usePublicMenuDishes";
 export interface AddDishesDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Local dishes that are not in the digital menu yet. */
+  /** Local dishes that are not in the delivery menu yet. */
   dishes: readonly Plato[];
   copying: boolean;
   formatMoney: (amount: number) => string;
@@ -33,7 +33,7 @@ export function AddDishesDialog({
         <DialogHeader>
           <DialogTitle>Agregar platos del menú local</DialogTitle>
           <DialogDescription>
-            Entran con su precio de caja. Después lo cambias en el menú digital.
+            Entran con su precio del local. Después lo cambias aquí.
           </DialogDescription>
         </DialogHeader>
         <label className="flex items-center gap-2 h-[38px] rounded-[10px] border border-border px-3 text-muted-foreground focus-within:border-primary">
@@ -50,7 +50,7 @@ export function AddDishesDialog({
         {shown.length === 0 ? (
           <p className="py-8 text-center text-xs text-muted-foreground">
             {dishes.length === 0
-              ? "Todos tus platos ya están en el menú digital."
+              ? "Todos tus platos ya están en el menú de envío."
               : "No hay platos con ese nombre."}
           </p>
         ) : (
@@ -68,7 +68,7 @@ export function AddDishesDialog({
                 <button
                   type="button"
                   disabled={copying}
-                  aria-label={`Agregar ${plato.nombre} al menú digital`}
+                  aria-label={`Agregar ${plato.nombre} al menú de envío`}
                   onClick={() => void onAdd([plato])}
                   className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted transition-colors cursor-pointer disabled:opacity-60"
                 >

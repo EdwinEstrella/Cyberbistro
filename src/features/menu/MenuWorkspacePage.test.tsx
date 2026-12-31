@@ -242,9 +242,12 @@ describe("Menú (local) and Menú digital", () => {
 
     expect(html).toContain("Mofongo de la casa");
     expect(html).toContain("https://cdn.example.com/m.jpg");
-    // Jugo Natural is only in the local menu: it is offered to add, not listed.
-    expect(html).not.toContain("Mostrar Jugo Natural en el menú digital");
-    expect(html).toContain("Agregar platos (1)");
+    expect(html).toContain("usa los platos y precios de tu Menú");
+  });
+
+  it("asks how delivery is charged", () => {
+    mockAuth.plan = "profesional";
+    expect(renderAt("/menu-links?tab=envio")).toContain("¿Cómo cobras el envío?");
   });
 
   it("renders loading spinner on digital tabs while data loads", () => {

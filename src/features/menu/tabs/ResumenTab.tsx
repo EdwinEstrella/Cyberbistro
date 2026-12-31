@@ -4,6 +4,7 @@ import {
   Palette,
   QrCode,
   ShoppingBag,
+  Truck,
   UtensilsCrossed,
 } from "lucide-react";
 import type { DigitalMenuTabId } from "../lib/digitalMenuTabs";
@@ -23,9 +24,15 @@ const QUICK_ACCESS_CARDS: ReadonlyArray<{
   icon: typeof UtensilsCrossed;
 }> = [
   {
+    tab: "envio",
+    title: "Envío",
+    desc: "Sin cargo, por zona o con sus propios precios.",
+    icon: Truck,
+  },
+  {
     tab: "platos",
     title: "Platos y precios",
-    desc: "Qué platos se venden en línea, a qué precio y con qué foto.",
+    desc: "Qué platos se ofrecen en línea, con su foto y descripción.",
     icon: UtensilsCrossed,
   },
   {
@@ -113,13 +120,13 @@ export function ResumenTab({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        El menú digital tiene sus propios platos y precios. Agrégalos desde{" "}
+        En la mesa tus clientes ven el menú del local. Con envío, lo que elijas en{" "}
         <button
           type="button"
-          onClick={() => onSelectTab("platos")}
+          onClick={() => onSelectTab("envio")}
           className="text-xs text-primary font-semibold hover:underline cursor-pointer"
         >
-          Platos
+          Envío
         </button>
         . Los platos nuevos se crean en{" "}
         <button

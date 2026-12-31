@@ -21,18 +21,23 @@ const item = (plato_id: number, precio?: number | null): DigitalMenuItem => ({
 describe("digital menu dishes", () => {
   const platos = [plato(1, 250), plato(2, 100), plato(3, 80)];
 
-  it("lists only the dishes added to the digital menu, with their own price", () => {
-    const dishes = buildWebDishes(platos, [item(1, 275), item(2, null)], new Set());
+  it("delivery menu: only the dishes with a delivery price", () => {
+    const dishes = buildWebDishes(platos, [item(1, 275), item(2, null)], new Set(), "menu");
     expect(dishes.map((d) => [d.plato.id, d.price, d.plato.precio])).toEqual([
       [1, 275, 250],
-      [2, 100, 100],
     ]);
   });
 
   it("is empty without digital dishes and offers the whole local menu to copy", () => {
-    expect(buildWebDishes(platos, [], new Set())).toEqual([]);
+    expect(buildWebDishes(platos, [], new Set(), "menu")).toEqual([]);
     expect(dishesNotInDigitalMenu(platos, []).map((p) => p.id)).toEqual([1, 2, 3]);
-    expect(dishesNotInDigitalMenu(platos, [item(1), item(3)]).map((p) => p.id)).toEqual([2]);
+    expect(dishesNotInDigitalMenu(platos, [item(1, 5), item(3, 5), item(2, null)]).map((p) => p.id)).toEqual([2]);
+  });
+
+  it.each(["free", "zones"] as const)("%s: every active local dish at its local price", (pricing) => {
+    const off = { ...plato(4, 10), disponible: false };
+    const dishes = buildWebDishes([...platos, off], [item(1, 275)], new Set(), pricing);
+    expect(dishes.map((d) => [d.plato.id, d.price])).toEqual([[1, 250], [2, 100], [3, 80]]);
   });
 
   it("reads typed prices", () => {

@@ -8,7 +8,7 @@ export interface DigitalPriceInputProps {
   onSave: (price: number) => Promise<boolean>;
 }
 
-/** Price customers pay online. Saves on Enter or when leaving the field. */
+/** Price home delivery pays. Saves on Enter or when leaving the field. */
 export function DigitalPriceInput({ dishName, price, onSave }: DigitalPriceInputProps) {
   const [text, setText] = useState(String(price));
   const [saving, setSaving] = useState(false);
@@ -38,7 +38,7 @@ export function DigitalPriceInput({ dishName, price, onSave }: DigitalPriceInput
         inputMode="decimal"
         value={text}
         disabled={saving}
-        aria-label={`Precio de ${dishName} en el menú digital`}
+        aria-label={`Precio de ${dishName} con envío`}
         aria-invalid={parsed === null}
         onChange={(e) => setText(e.target.value)}
         onFocus={(e) => e.target.select()}

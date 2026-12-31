@@ -51,7 +51,7 @@ export async function loadOrderToCharge(
       .maybeSingle(),
     supabase
       .from("digital_order_items")
-      .select("id, order_id, plato_id, name_snapshot, price_snapshot, quantity, subtotal, status, parent_item_id, notes, opciones")
+      .select("*")
       .eq("order_id", orderId)
       .eq("tenant_id", tenantId)
       .eq("status", "active"),
@@ -100,10 +100,11 @@ export function buildCartFromOrder<TPlato extends OrderCartPlato>(
     const known = item.plato_id === null ? undefined : byId.get(item.plato_id);
     const nota = item.notes?.trim();
     const unitPrice = Number(item.price_snapshot);
+    const isFee = item.kind === "delivery_fee";
     return {
       lineId: item.id,
       plato: {
-        ...(known ?? { disponible: true, categoria: "General", va_a_cocina: true }),
+        ...(known ?? { disponible: true, categoria: isFee ? "Envío" : "General", va_a_cocina: !isFee }),
         id: item.plato_id,
         nombre: `${prefix}${item.name_snapshot}`,
         precio: unitPrice,
