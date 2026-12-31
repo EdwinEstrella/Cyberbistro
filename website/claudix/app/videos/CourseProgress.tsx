@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import { publishedLessons } from "../lib/curso";
 import { useDoneLessons } from "./progress";
 
@@ -11,7 +10,7 @@ export function ProgressBar() {
   const seen = publishedLessons.filter((lesson) => done.has(lesson.slug)).length;
   return (
     <div>
-      <p className="text-sm text-muted-foreground">
+      <p className="font-semibold">
         {seen} de {total} lecciones disponibles vistas
       </p>
       <div
@@ -20,9 +19,9 @@ export function ProgressBar() {
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={seen}
-        className="mt-2 h-2 rounded-full bg-secondary overflow-hidden"
+        className="mt-3 h-3 overflow-hidden bg-ink/20"
       >
-        <div className="h-full gradient-primary transition-[width]" style={{ width: `${(seen / total) * 100}%` }} />
+        <div className="h-full bg-mustard transition-[width]" style={{ width: `${(seen / total) * 100}%` }} />
       </div>
     </div>
   );
@@ -35,10 +34,9 @@ export function StartButton() {
   return (
     <Link
       href={`/videos/${next.slug}`}
-      className="inline-flex items-center gap-2 rounded-full gradient-primary px-7 py-3.5 font-semibold text-primary-foreground hover:opacity-90 transition-opacity"
+      className="inline-block rounded-sm bg-mustard px-7 py-4 text-lg font-bold text-ink transition-colors hover:bg-white"
     >
       {started ? `Continuar: lección ${next.number}` : "Empezar el curso"}
-      <ArrowRight size={18} aria-hidden="true" />
     </Link>
   );
 }

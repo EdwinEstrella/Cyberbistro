@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { SiteFooter } from "../components/SiteFooter";
+import { SiteHeader } from "../components/SiteHeader";
 import { allLessons, courseModules, publishedLessons } from "../lib/curso";
-import { CourseHeader } from "./CourseHeader";
 import { ProgressBar, StartButton } from "./CourseProgress";
 import { LessonList } from "./LessonList";
 
@@ -11,35 +12,41 @@ export const metadata: Metadata = {
 
 export default function CoursePage() {
   return (
-    <div className="flex flex-col min-h-screen">
-      <CourseHeader backHref="/" backLabel="Volver al inicio" />
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-12 md:py-20 grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
-        <header className="lg:sticky lg:top-28 lg:self-start">
-          <h1 className="text-4xl md:text-5xl font-display font-800 tracking-tight">Curso de Cloudix</h1>
-          <p className="mt-5 text-lg text-muted-foreground max-w-xl">
-            Aprende a manejar tu restaurante desde cero. Cada lección usa lo que hiciste en la anterior, con ejemplos reales y ejercicios para practicar en tu negocio.
-          </p>
-          <p className="mt-5 text-sm text-muted-foreground">
-            {allLessons.length} lecciones en {courseModules.length} módulos. {publishedLessons.length} ya disponibles; las demás se irán publicando.
-          </p>
-          <div className="mt-8"><StartButton /></div>
-          <div className="mt-8 max-w-sm"><ProgressBar /></div>
+    <div className="flex min-h-screen flex-col overflow-x-clip">
+      <SiteHeader />
+      <main className="flex-1">
+        <header className="bg-tomato text-white">
+          <div className="awning" aria-hidden="true" />
+          <div className="mx-auto grid max-w-7xl items-end gap-10 px-5 pb-16 pt-10 md:px-8 lg:grid-cols-[7fr_5fr]">
+            <div>
+              <h1 className="sign text-[clamp(3.5rem,9vw,7.25rem)]">Curso de Cloudix</h1>
+              <p className="mt-6 max-w-xl text-xl leading-relaxed">
+                Aprende a manejar tu restaurante desde cero. Cada lección usa lo que hiciste en la anterior, con ejemplos y ejercicios para practicar en tu negocio.
+              </p>
+            </div>
+            <div>
+              <ProgressBar />
+              <div className="mt-6"><StartButton /></div>
+            </div>
+          </div>
         </header>
 
-        <div className="flex flex-col gap-10">
+        <div className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-20">
+          <p className="text-lg text-muted-foreground">
+            {allLessons.length} lecciones en {courseModules.length} módulos. {publishedLessons.length} ya disponibles; las demás se irán publicando.
+          </p>
           {courseModules.map((module, index) => (
-            <section key={module.title} aria-labelledby={`modulo-${index + 1}`}>
-              <h2 id={`modulo-${index + 1}`} className="text-xl font-display font-700">
-                Módulo {index + 1}: {module.title}
-              </h2>
-              <p className="mt-1 text-muted-foreground">{module.description}</p>
-              <div className="mt-4 overflow-hidden rounded-md border border-border bg-card">
-                <LessonList lessons={module.lessons} showDescription />
+            <section key={module.title} aria-labelledby={`modulo-${index + 1}`} className="mt-12 grid gap-6 border-t-4 border-ink pt-6 lg:grid-cols-[4fr_8fr] lg:gap-12">
+              <div>
+                <h2 id={`modulo-${index + 1}`} className="sign text-4xl">{module.title}</h2>
+                <p className="mt-3 max-w-xs text-muted-foreground">{module.description}</p>
               </div>
+              <LessonList lessons={module.lessons} showDescription />
             </section>
           ))}
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

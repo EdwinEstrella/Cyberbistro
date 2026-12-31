@@ -1,31 +1,36 @@
 @import "tailwindcss";
 
+/* Fachada de restaurante: rojo tomate, mostaza, tinta y blanco, siempre en campos planos. */
 :root {
-  --background: oklch(0.13 0.01 260);
-  --foreground: oklch(0.96 0.005 260);
-  --card: oklch(0.17 0.012 260);
-  --card-foreground: oklch(0.96 0.005 260);
-  --popover: oklch(0.15 0.01 260);
-  --popover-foreground: oklch(0.96 0.005 260);
-  --primary: oklch(0.72 0.18 45);
-  --primary-foreground: oklch(0.12 0 0);
-  --secondary: oklch(0.24 0.015 260);
-  --secondary-foreground: oklch(0.96 0.005 260);
-  --muted: oklch(0.22 0.012 260);
-  --muted-foreground: oklch(0.65 0.02 260);
-  --accent: oklch(0.78 0.15 55);
-  --accent-foreground: oklch(0.12 0 0);
-  --destructive: oklch(0.63 0.26 29);
-  --destructive-foreground: oklch(0.96 0 0);
-  --border: oklch(0.28 0.015 260);
-  --input: oklch(0.28 0.015 260);
-  --ring: oklch(0.72 0.18 45);
-  --radius: 1rem;
-  --font-display-fallback: "Outfit", system-ui, sans-serif;
-  --font-body-fallback: "DM Sans", system-ui, sans-serif;
+  --tomato: #d43a12;
+  --tomato-dark: #a82a09;
+  --mustard: #ffc42e;
+  --ink: #1d1512;
+
+  --background: #ffffff;
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --primary: var(--tomato);
+  --primary-foreground: #ffffff;
+  --secondary: #f3f1ef;
+  --secondary-foreground: var(--ink);
+  --muted: #f3f1ef;
+  --muted-foreground: #655a55;
+  --accent: var(--mustard);
+  --accent-foreground: var(--ink);
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --border: #dcd6d2;
+  --input: #dcd6d2;
+  --ring: var(--tomato);
 }
 
 @theme inline {
+  --color-tomato: var(--tomato);
+  --color-tomato-dark: var(--tomato-dark);
+  --color-mustard: var(--mustard);
+  --color-ink: var(--ink);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -38,140 +43,97 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-display: var(--next-font-display, var(--font-display-fallback));
-  --font-body: var(--next-font-body, var(--font-body-fallback));
-  --radius-sm: calc(var(--radius) * 0.5);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) * 1.5);
-  --radius-xl: calc(var(--radius) * 2);
-  --radius-2xl: calc(var(--radius) * 3);
-  --radius-full: 9999px;
+  --font-body: var(--next-font-archivo, "Archivo"), system-ui, sans-serif;
+  --font-display: var(--next-font-archivo, "Archivo"), system-ui, sans-serif;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    border-color: var(--border);
+  }
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
   }
   body {
-    @apply bg-background text-foreground;
+    background: var(--background);
+    color: var(--foreground);
     font-family: var(--font-body);
   }
-  h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-display);
-    font-weight: 700;
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--mustard);
+    color: var(--ink);
   }
 }
 
 @layer utilities {
-  .glow-primary {
-    box-shadow: 
-      0 0 30px -5px oklch(0.72 0.18 45 / 0.4),
-      0 0 60px -15px oklch(0.72 0.18 45 / 0.2);
+  /* Letra de rótulo: la misma Archivo, estrecha y muy gruesa. */
+  .sign {
+    font-stretch: 68%;
+    font-weight: 900;
+    line-height: 0.92;
+    word-spacing: 0.08em;
+    text-wrap: balance;
   }
-  .glow-primary-soft {
-    box-shadow: 0 0 40px -10px oklch(0.72 0.18 45 / 0.25);
+
+  /* Toldo a rayas con el borde ondulado. */
+  .awning {
+    height: 3.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='56'%3E%3Cpath fill='%23fff' d='M0 0h56v28a28 28 0 0 1-56 0z'/%3E%3Cpath fill='%23a82a09' d='M56 0h56v28a28 28 0 0 1-56 0z'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+    background-position: center top;
   }
-  .glass {
-    background: oklch(0.17 0.012 260 / 0.6);
-    backdrop-filter: blur(20px) saturate(1.5);
-    -webkit-backdrop-filter: blur(20px) saturate(1.5);
+
+  /* Papel térmico cortado a máquina. */
+  .ticket {
+    --tooth: 0.5rem;
+    padding-bottom: 1.75rem;
+    background: #fff;
+    color: var(--ink);
+    font-family: ui-monospace, "Cascadia Mono", "Liberation Mono", Menlo, monospace;
+    -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--tooth)) 100%;
+    mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--tooth)) 100%;
   }
-  .glass-strong {
-    background: oklch(0.17 0.012 260 / 0.9);
-    backdrop-filter: blur(16px) saturate(1.5);
-    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+
+  /* Puntos entre el plato y el precio, como en una carta. */
+  .leader {
+    flex: 1;
+    min-width: 1rem;
+    border-bottom: 2px dotted currentColor;
+    opacity: 0.45;
+    transform: translateY(-0.3em);
+  }
+
+  /* Usadas por el menú público (app/[slug]). */
+  .gradient-primary {
+    background: var(--primary);
   }
   .gradient-text {
-    background: linear-gradient(135deg, oklch(0.72 0.18 45), oklch(0.82 0.14 60));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    color: var(--primary);
   }
-  .gradient-primary {
-    background: linear-gradient(135deg, oklch(0.72 0.18 45), oklch(0.65 0.2 30));
-  }
-  .mesh-bg {
-    background: 
-      radial-gradient(ellipse 80% 60% at 20% 0%, oklch(0.72 0.18 45 / 0.08) 0%, transparent 60%),
-      radial-gradient(ellipse 60% 50% at 80% 100%, oklch(0.65 0.2 300 / 0.06) 0%, transparent 60%),
-      var(--background);
-  }
-  .float-animation {
-    animation: float 6s ease-in-out infinite;
-    will-change: transform;
-    contain: layout style;
-  }
-  .pulse-glow {
-    animation: pulseGlow 4s ease-in-out infinite;
-    will-change: opacity;
-    contain: layout style;
+  .glass,
+  .glass-strong {
+    background: var(--card);
   }
 }
 
-/* Hero stagger animation — replaces Framer Motion */
-@keyframes heroFadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.hero-stagger .hero-item {
-  opacity: 0;
-  animation: heroFadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.hero-stagger .hero-item:nth-child(1) { animation-delay: 0s; }
-.hero-stagger .hero-item:nth-child(2) { animation-delay: 0.12s; }
-.hero-stagger .hero-item:nth-child(3) { animation-delay: 0.24s; }
-.hero-stagger .hero-item:nth-child(4) { animation-delay: 0.36s; }
-.hero-stagger .hero-item:nth-child(5) { animation-delay: 0.48s; }
-
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-12px); }
-}
-
-@keyframes pulseGlow {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 0.8; }
-}
-
-/* Smooth scrolling */
-html {
-  scroll-behavior: smooth;
-}
-
-/* Reduce motion for users who prefer it */
 @media (prefers-reduced-motion: reduce) {
-  .hero-stagger .hero-item {
-    animation: none;
-    opacity: 1;
+  html {
+    scroll-behavior: auto;
   }
-  .float-animation,
-  .pulse-glow {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
-}
-
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-}
-::-webkit-scrollbar-track {
-  background: var(--background);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--muted-foreground);
 }

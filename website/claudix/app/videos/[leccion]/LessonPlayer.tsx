@@ -43,7 +43,7 @@ export function LessonPlayer({ lesson }: { lesson: PublishedLesson }) {
         poster={videoUrl(file, "jpg")}
         aria-label={lesson.title}
         onTimeUpdate={handleTimeUpdate}
-        className="w-full aspect-video rounded-md border border-border bg-black"
+        className="w-full aspect-video rounded-sm bg-black"
       >
         <source src={videoUrl(file, "mp4")} type="video/mp4" />
         <track kind="captions" src={videoUrl(file, "vtt")} srcLang="es" label="Español" />
@@ -51,16 +51,16 @@ export function LessonPlayer({ lesson }: { lesson: PublishedLesson }) {
 
       <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 basis-80">
-          <p className="text-sm text-primary font-medium">Lección {lesson.number}</p>
-          <h1 className="mt-1 text-2xl md:text-3xl font-display font-800 tracking-tight">{lesson.title}</h1>
-          <p className="mt-3 text-muted-foreground leading-relaxed max-w-2xl">{lesson.description}</p>
+          <p className="font-semibold text-tomato">Lección {lesson.number}</p>
+          <h1 className="sign mt-1 text-4xl md:text-5xl">{lesson.title}</h1>
+          <p className="mt-4 text-lg text-muted-foreground leading-relaxed max-w-2xl">{lesson.description}</p>
         </div>
         <button
           type="button"
           aria-pressed={seen}
           onClick={() => setLessonDone(lesson.slug, !seen)}
-          className={`inline-flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
-            seen ? "border-primary text-primary" : "border-border hover:border-primary"
+          className={`inline-flex items-center gap-2 rounded-sm border-2 border-ink px-5 py-2.5 font-bold transition-colors cursor-pointer ${
+            seen ? "bg-mustard" : "hover:bg-ink hover:text-white"
           }`}
         >
           <Check size={16} aria-hidden="true" />
@@ -68,17 +68,17 @@ export function LessonPlayer({ lesson }: { lesson: PublishedLesson }) {
         </button>
       </div>
 
-      <section className="mt-10" aria-labelledby="practica">
-        <h2 id="practica" className="text-xl font-display font-700">Practica en tu negocio</h2>
-        <ol className="mt-4 flex flex-col gap-3 list-decimal pl-5 marker:text-primary marker:font-semibold">
+      <section className="mt-12 bg-mustard p-7" aria-labelledby="practica">
+        <h2 id="practica" className="sign text-3xl">Practica en tu negocio</h2>
+        <ol className="mt-4 flex flex-col gap-3 list-decimal pl-5 marker:font-bold text-lg">
           {practice.map((task) => (
             <li key={task} className="pl-2 leading-relaxed">{task}</li>
           ))}
         </ol>
       </section>
 
-      <section className="mt-10" aria-labelledby="temas">
-        <h2 id="temas" className="text-xl font-display font-700">Temas de esta lección</h2>
+      <section className="mt-12" aria-labelledby="temas">
+        <h2 id="temas" className="sign text-3xl">Temas de esta lección</h2>
         <p className="mt-1 text-sm text-muted-foreground">Toca un tema para ir a esa parte del video.</p>
         <ol className="mt-4 grid gap-x-6 sm:grid-cols-2">
           {topics.map(([start, title], index) => (
@@ -87,8 +87,8 @@ export function LessonPlayer({ lesson }: { lesson: PublishedLesson }) {
                 type="button"
                 aria-current={index === topicIndex ? "true" : undefined}
                 onClick={() => goTo(start)}
-                className={`flex w-full items-baseline gap-4 rounded-sm px-3 py-2.5 text-left transition-colors cursor-pointer hover:bg-secondary/60 ${
-                  index === topicIndex ? "bg-secondary text-primary" : ""
+                className={`flex w-full items-baseline gap-4 border-t px-2 py-3 text-left transition-colors cursor-pointer hover:bg-secondary ${
+                  index === topicIndex ? "bg-secondary font-bold text-tomato" : ""
                 }`}
               >
                 <span className="w-10 shrink-0 text-sm text-muted-foreground tabular-nums">{formatTime(start)}</span>
