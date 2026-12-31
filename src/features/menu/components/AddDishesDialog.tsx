@@ -10,7 +10,7 @@ export interface AddDishesDialogProps {
   dishes: readonly Plato[];
   copying: boolean;
   formatMoney: (amount: number) => string;
-  onAdd: (dishes: readonly Plato[]) => Promise<void>;
+  onAdd: (dishes: readonly Plato[]) => Promise<unknown>;
 }
 
 export function AddDishesDialog({

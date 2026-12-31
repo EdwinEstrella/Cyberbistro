@@ -19,7 +19,7 @@ export interface PlatosWebTabProps {
   /** Local dishes that are not in the delivery menu yet. */
   missingDishes: readonly Plato[];
   copying: boolean;
-  onCopyDishes: (dishes: readonly Plato[]) => Promise<void>;
+  onCopyDishes: (dishes: readonly Plato[]) => Promise<unknown>;
   onRemoveDish: (platoId: number) => Promise<void>;
   onSavePrice: (plato: Plato, price: number) => Promise<boolean>;
   formatMoney: (amount: number) => string;

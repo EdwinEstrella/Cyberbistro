@@ -143,10 +143,10 @@ export function usePublicMenuDishes({
 
   /**
    * Copies local dishes to the delivery menu with their current price, keeping photos and descriptions.
-   * Prices already set, here or on another screen, are left alone.
+   * Prices already set, here or on another screen, are left alone. Returns false when nothing was saved.
    */
-  const handleCopyFromLocalMenu = async (dishes: readonly Plato[]): Promise<void> => {
-    if (!tenantId || dishes.length === 0) return;
+  const handleCopyFromLocalMenu = async (dishes: readonly Plato[]): Promise<boolean> => {
+    if (!tenantId || dishes.length === 0) return false;
     setCopyingDishes(true);
     try {
       const { data: current, error: readError } = await supabase
@@ -181,9 +181,11 @@ export function usePublicMenuDishes({
           ? "1 plato agregado al menú de envío."
           : `${added.length} platos agregados al menú de envío.`
       );
+      return true;
     } catch (err) {
       console.error("Error copying local dishes:", err);
       toast.error("No se pudieron copiar los platos al menú de envío.");
+      return false;
     } finally {
       setCopyingDishes(false);
     }

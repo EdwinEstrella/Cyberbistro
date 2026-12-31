@@ -327,6 +327,17 @@ describe("usePublicMenuDishes own prices", () => {
     }
   });
 
+  it("says when the dishes could not be copied", async () => {
+    const { env, hook } = mount();
+    try {
+      const select = vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ data: null, error: { message: "sin red" } }) });
+      vi.mocked(supabase.from).mockReturnValue({ select } as never);
+      expect(await hook.handleCopyFromLocalMenu(platos)).toBe(false);
+    } finally {
+      env.cleanup();
+    }
+  });
+
   it("keeps the photo of a dish taken out of the delivery menu", async () => {
     const { env, hook } = mount();
     try {

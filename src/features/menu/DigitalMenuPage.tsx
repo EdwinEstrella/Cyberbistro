@@ -128,6 +128,7 @@ function DigitalMenuWorkspace() {
             onSaved={settingsHook.setSettings}
             missingCount={missingDishes.length}
             ownDishCount={dishesHook.menuItems.filter((item) => item.precio != null).length}
+            onCopyLocalMenu={() => dishesHook.handleCopyFromLocalMenu(missingDishes)}
             onOpenDishes={() => setActiveTab("platos")}
             onOpenAppearance={() => setActiveTab("apariencia")}
           />

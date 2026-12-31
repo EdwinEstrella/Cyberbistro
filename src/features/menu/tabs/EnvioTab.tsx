@@ -23,6 +23,8 @@ export interface EnvioTabProps {
   /** Local dishes that are not in the delivery menu. */
   missingCount: number;
   ownDishCount: number;
+  /** Puts the local dishes in the delivery menu. False when they were not saved. */
+  onCopyLocalMenu: () => Promise<boolean>;
   onOpenDishes: () => void;
   onOpenAppearance: () => void;
 }
@@ -32,6 +34,7 @@ export function EnvioTab({
   onSaved,
   missingCount,
   ownDishCount,
+  onCopyLocalMenu,
   onOpenDishes,
   onOpenAppearance,
 }: EnvioTabProps) {
@@ -55,6 +58,9 @@ export function EnvioTab({
     );
   }
 
+  // The first time, the delivery menu starts with the local dishes: empty, nobody could order.
+  const copiesDishes = pricing === "menu" && ownDishCount === 0 && missingCount > 0;
+
   const updateZone = (id: string, change: Partial<ZoneDraft>) =>
     setZones((rows) => rows.map((row) => (row.id === id ? { ...row, ...change } : row)));
 
@@ -66,6 +72,8 @@ export function EnvioTab({
     }
     setSaving(true);
     try {
+      // Dishes first: if one of the two steps fails, customers never see an empty menu.
+      if (copiesDishes && !(await onCopyLocalMenu())) return;
       onSaved(await saveDeliverySettings(settings, pricing, checked?.ok ? checked.zones : undefined));
       toast.success("Listo. Tus clientes ya lo ven así.");
     } catch (err) {
@@ -155,10 +163,10 @@ export function EnvioTab({
         </div>
       )}
 
-      {pricing === "menu" && ownDishCount === 0 && (
-        <p className="rounded-[10px] border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-          Después de guardar, ve a Platos y copia tus {missingCount} platos: ahí pones el precio con envío.
-          Hasta que lo hagas, nadie puede pedir con envío ni para recoger.
+      {copiesDishes && (
+        <p className="rounded-[10px] border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+          Al guardar, tus {missingCount} platos se copian con el precio del local. Después cambias en Platos el
+          precio con envío que quieras.
         </p>
       )}
 
