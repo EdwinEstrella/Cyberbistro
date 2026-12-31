@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useLiveTables } from "../../../shared/hooks/useLiveTables";
 import { supabase } from "../../../shared/lib/supabase";
 import { useAuth } from "../../../shared/hooks/useAuth";
 import { normalizeTenantRol } from "../../../shared/lib/roleNav";
@@ -28,6 +29,8 @@ interface ItemEntrega {
 }
 
 const RD = (n: number) => "RD$ " + n.toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const LIVE_TABLES = ["comandas", "consumos"] as const;
 
 export function Entregas() {
   const { tenantId, user, rol, loading: authLoading } = useAuth();
@@ -88,13 +91,7 @@ export function Entregas() {
     return () => clearInterval(t);
   }, [authLoading, tenantId, loadEntregas]);
 
-  useEffect(() => {
-    return window.electronAPI?.onLocalDataUpdated?.((payload) => {
-      if (!payload?.tenantId || payload.tenantId === tenantId) {
-        void loadEntregas({ soft: true });
-      }
-    });
-  }, [tenantId, loadEntregas]);
+  useLiveTables(tenantId, LIVE_TABLES, () => void loadEntregas({ soft: true }));
 
   async function marcarEntregado(id: string) {
     if (!tenantId) return;

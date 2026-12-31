@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLiveTables } from "../../../shared/hooks/useLiveTables";
 import { supabase } from "../../../shared/lib/supabase";
 import { useAuth } from "../../../shared/hooks/useAuth";
 import { useTenantCurrency } from "../../../shared/hooks/useTenantCurrency";
@@ -11,10 +12,10 @@ import { resolveKitchenPrintTenant } from "../../../shared/lib/kitchenPrintTenan
 import { isDesktopCloudUnavailable } from "../../../shared/lib/cloudAvailability";
 import { readLocalMirror } from "../../../shared/lib/localFirst";
 import { normalizeTenantRol } from "../../../shared/lib/roleNav";
-import { readLocalConsumos, saveLocalConsumo, deleteLocalConsumo, readLocalComandas, saveLocalComanda, deleteLocalComanda } from "../../../shared/lib/ordersLocal";
+import { readLocalConsumos, saveLocalConsumos, deleteLocalConsumo, readLocalComandas, saveLocalComanda, deleteLocalComanda } from "../../../shared/lib/ordersLocal";
 import { ConfirmModal } from "../../../shared/components/ConfirmModal";
 import { useSucursal } from "../../../app/context/SucursalContext";
-import { buildOrderWrites, splitCartByDestination } from "../../pos/lib/orderWrites";
+import { buildOrderWrites, persistOrderWrites, splitCartByDestination } from "../../pos/lib/orderWrites";
 import { useKitchenEnabled } from "../../../shared/lib/tenantKitchenSettings";
 import { loadTenantBillingSettings } from "../../../shared/lib/tenantBillingSettings";
 import { printDispatchSlip } from "../../../shared/lib/dispatchSlip";
@@ -177,6 +178,8 @@ function groupMesaConsumos(rows: MesaConsumoRow[], ownerNameByAuthId: Map<string
   return Array.from(groups.values());
 }
 
+const LIVE_TABLES = ["consumos"] as const;
+
 export function Camarera() {
   const { tenantId, user, rol, plan, loading: authLoading } = useAuth();
   const { activeSucursalId } = useSucursal();
@@ -303,13 +306,14 @@ export function Camarera() {
     };
   }, [authLoading, tenantId, user?.id, activeSucursalId]);
 
-  const loadSelectedMesaConsumos = useCallback(async (mesaNumero: number | null) => {
+  const loadSelectedMesaConsumos = useCallback(async (mesaNumero: number | null, { live = false } = {}) => {
     if (!tenantId || !mesaNumero) {
       setMesaConsumos([]);
       return;
     }
     try {
-      const rows = await readLocalConsumos(tenantId, { sucursalId: activeSucursalId, mesaNumero, unpaidOnly: true });
+      const rows = await readLocalConsumos(tenantId, { sucursalId: activeSucursalId, mesaNumero, unpaidOnly: true, throwOnError: true });
+      if (live && selectedMesaRef.current !== mesaNumero) return;
       setMesaConsumos(
         (rows as unknown as MesaConsumoRow[])
           .filter((row) => Number(row.mesa_numero) === mesaNumero && row.estado !== "pagado" && (!row.sucursal_id || row.sucursal_id === activeSucursalId))
@@ -317,7 +321,8 @@ export function Camarera() {
       );
       return;
     } catch {
-      // Si falla, seguimos con servidor.
+      // A failed live refresh must not blank the account on screen.
+      if (live) return;
     }
     const { data, error } = await supabase
       .from("consumos")
@@ -335,13 +340,13 @@ export function Camarera() {
     setMesaConsumos(data as MesaConsumoRow[]);
   }, [tenantId, activeSucursalId]);
 
-  useEffect(() => {
-    return window.electronAPI?.onLocalDataUpdated?.((payload) => {
-      if (!payload?.tenantId || payload.tenantId === tenantId) {
-        if (selectedMesaNumero) void loadSelectedMesaConsumos(selectedMesaNumero);
-      }
-    });
-  }, [tenantId, selectedMesaNumero, loadSelectedMesaConsumos]);
+  const selectedMesaRef = useRef(selectedMesaNumero);
+  useLayoutEffect(() => {
+    selectedMesaRef.current = selectedMesaNumero;
+  }, [selectedMesaNumero]);
+  useLiveTables(tenantId, LIVE_TABLES, () => {
+    if (selectedMesaNumero) void loadSelectedMesaConsumos(selectedMesaNumero, { live: true });
+  });
 
   useEffect(() => {
     void loadSelectedMesaConsumos(selectedMesaNumero);
@@ -468,18 +473,21 @@ export function Camarera() {
       kitchenEnabled,
     });
 
+    try {
+      await persistOrderWrites(
+        { saveComanda: saveLocalComanda, saveConsumos: saveLocalConsumos },
+        tenantId,
+        orderWrites,
+      );
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "No se pudo registrar la orden.");
+      setSending(false);
+      return;
+    }
+
+    // Printed only once the account has it: the kitchen must not cook what nobody will charge.
     if (orderWrites.comanda) {
       const comanda = orderWrites.comanda;
-      try {
-        // SQLite-local-first (matches the comanda update path below): write +
-        // outbox in one transaction so the kitchen screen's SQLite read shows
-        // the order immediately, without a cloud round-trip.
-        await saveLocalComanda(tenantId, comanda);
-      } catch (error) {
-        setMessage(error instanceof Error ? error.message : "No se pudo crear la comanda.");
-        setSending(false);
-        return;
-      }
 
       // Cloud when reachable, else the local tenant row, else a minimal header:
       // the kitchen ticket must print even with the cloud down.
@@ -525,16 +533,6 @@ export function Camarera() {
         notas: orderNotes.trim() || null,
         created_at: new Date().toISOString(),
       });
-    }
-
-    try {
-      for (const consumo of orderWrites.consumos) {
-        await saveLocalConsumo(tenantId, consumo);
-      }
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "No se pudo registrar consumos.");
-      setSending(false);
-      return;
     }
 
     setMesas((prev) =>

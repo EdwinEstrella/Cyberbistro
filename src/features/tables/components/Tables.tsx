@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useNavigate } from "react-router";
+import { useLiveTables } from "../../../shared/hooks/useLiveTables";
 import { supabase } from "../../../shared/lib/supabase";
 import { useAuth } from "../../../shared/hooks/useAuth";
 import type { MesaConfig } from "../config/mesas";
@@ -61,6 +62,8 @@ interface ConsumoPanelRow {
   opciones?: unknown;
 }
 
+const LIVE_TABLES = ["consumos"] as const;
+
 export function Tables() {
   const { tenantId, loading: authLoading } = useAuth();
   const { activeSucursalId } = useSucursal();
@@ -109,10 +112,11 @@ export function Tables() {
     
     let data;
     try {
-      data = await readLocalConsumos(tenantId, { sucursalId: activeSucursalId, unpaidOnly: true });
+      data = await readLocalConsumos(tenantId, { sucursalId: activeSucursalId, unpaidOnly: true, throwOnError: true });
     } catch {
       const res = await supabase.from("consumos").select("mesa_numero, subtotal").eq("tenant_id", tenantId).eq("sucursal_id", activeSucursalId).neq("estado", "pagado");
-      if (res.error) { setDeudaPorMesa({}); return; }
+      // A failed read must not show occupied tables as free.
+      if (res.error) return;
       data = res.data;
     }
     
@@ -147,13 +151,11 @@ export function Tables() {
     return () => clearInterval(tick);
   }, [tenantId, refreshDeudaPorMesa]);
 
-  useEffect(() => {
-    return window.electronAPI?.onLocalDataUpdated?.((payload) => {
-      if (!payload?.tenantId || payload.tenantId === tenantId) {
-        void refreshDeudaPorMesa();
-      }
-    });
-  }, [tenantId, refreshDeudaPorMesa]);
+  const reloadSelectedRef = useRef<() => void>(() => {});
+  useLiveTables(tenantId, LIVE_TABLES, () => {
+    void refreshDeudaPorMesa();
+    reloadSelectedRef.current();
+  });
 
   const selectedMesa = useMemo(() => mesas.find(m => m.id === selectedId) ?? null, [mesas, selectedId]);
   const adjacentIds = useMemo(() => selectedMesa ? new Set(getAdjacentMesas(selectedMesa, mesas).map(m => m.id)) : new Set(), [selectedMesa, mesas]);
@@ -165,7 +167,7 @@ export function Tables() {
     async function load() {
       let data;
       try {
-        data = await readLocalConsumos(tid, { sucursalId: activeSucursalId, mesaNumero: selectedMesa!.numero, unpaidOnly: true });
+        data = await readLocalConsumos(tid, { sucursalId: activeSucursalId, mesaNumero: selectedMesa!.numero, unpaidOnly: true, throwOnError: true });
       } catch {
         const { data: resData } = await supabase.from("consumos").select("*").eq("tenant_id", tid).eq("sucursal_id", activeSucursalId).eq("mesa_numero", selectedMesa!.numero).neq("estado", "pagado").order("created_at", { ascending: false });
         data = resData;
@@ -174,8 +176,9 @@ export function Tables() {
       setHistorialConsumos(data as any[]);
     }
     load();
+    reloadSelectedRef.current = () => void load();
     const t = setInterval(load, 25000);
-    return () => { cancelled = true; clearInterval(t); };
+    return () => { cancelled = true; reloadSelectedRef.current = () => {}; clearInterval(t); };
   }, [tenantId, selectedMesa?.numero, activeSucursalId]);
 
   async function mergeMesas(parentId: number, childId: number) {

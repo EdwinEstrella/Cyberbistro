@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readLocalConsumos, saveLocalCocinaEstado, saveLocalConsumo } from "./ordersLocal";
+import { readLocalConsumos, saveLocalCocinaEstado, saveLocalConsumo, saveLocalConsumos } from "./ordersLocal";
 
 const mocks = vi.hoisted(() => ({
   supabaseFrom: vi.fn(),
@@ -88,6 +88,30 @@ describe("ordersLocal consumos.opciones passthrough", () => {
 
     const rows = await readLocalConsumos("t1");
     expect(rows.map((r) => r.opciones)).toEqual([snapshot, null]);
+  });
+});
+
+describe("saveLocalConsumos online", () => {
+  beforeEach(() => void vi.stubGlobal("window", {}));
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it("sends the whole order in one request", async () => {
+    const upsert = vi.fn(async () => ({ error: null }));
+    mocks.supabaseFrom.mockReturnValue({ upsert });
+    await saveLocalConsumos("t1", [{ id: "a", nombre: "Tacos" }, { id: "b", nombre: "Jugo" }]);
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(upsert).toHaveBeenCalledWith(
+      [
+        { id: "a", nombre: "Tacos", tenant_id: "t1", opciones: null },
+        { id: "b", nombre: "Jugo", tenant_id: "t1", opciones: null },
+      ],
+      { onConflict: "id" }
+    );
+  });
+
+  it("reports dishes that were not saved instead of continuing as if they were", async () => {
+    mocks.supabaseFrom.mockReturnValue({ upsert: async () => ({ error: { message: "sin red" } }) });
+    await expect(saveLocalConsumos("t1", [{ id: "a", nombre: "Tacos" }])).rejects.toThrow("sin red");
   });
 });
 

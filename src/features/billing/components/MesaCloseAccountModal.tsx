@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
+import { toast } from "sonner";
+import { useLiveTables } from "../../../shared/hooks/useLiveTables";
 import { supabase } from "../../../shared/lib/supabase";
 import { useAuth, ensureAuthSessionFresh } from "../../../shared/hooks/useAuth";
 import { buildFacturaReceiptHtml } from "../../../shared/lib/receiptTemplates";
@@ -115,10 +117,17 @@ export interface MesaCloseAccountModalProps {
   onPaidFull?: () => void;
 }
 
+const LIVE_TABLES = ["consumos"] as const;
+
+function accountKey(rows: readonly MesaConsumoRow[]): string {
+  return rows.map((row) => `${row.id}:${row.cantidad}:${Number(row.subtotal)}`).sort().join("|");
+}
+
 async function loadTableConsumption(
   tenantId: string,
   mesaNumero: number,
-  sucursalId: string | null
+  sucursalId: string | null,
+  { throwOnError = false } = {}
 ): Promise<MesaConsumoRow[]> {
   if (!sucursalId) return [];
   try {
@@ -130,7 +139,7 @@ async function loadTableConsumption(
       (await isDesktopCloudUnavailable());
 
     if (isDesktopRuntime() || shouldTrustLocal) {
-      const localRows = (await readLocalConsumos(tenantId, { sucursalId, mesaNumero, unpaidOnly: true })) as unknown as MesaConsumoRow[];
+      const localRows = (await readLocalConsumos(tenantId, { sucursalId, mesaNumero, unpaidOnly: true, throwOnError })) as unknown as MesaConsumoRow[];
       if (localRows && (localRows.length > 0 || isDesktopRuntime())) {
         return localRows
           .filter((row) => Number(row.mesa_numero) === mesaNumero && (!row.sucursal_id || row.sucursal_id === sucursalId || row.sucursal_id === "main-process-default"))
@@ -138,7 +147,8 @@ async function loadTableConsumption(
           .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
       }
     }
-  } catch {
+  } catch (err) {
+    if (throwOnError) throw err;
     if (typeof navigator !== "undefined" && !navigator.onLine) return [];
   }
 
@@ -151,6 +161,7 @@ async function loadTableConsumption(
     .neq("estado", "pagado")
     .order("created_at", { ascending: true });
 
+  if (error && throwOnError) throw error;
   if (error || !data) return [];
   return data as MesaConsumoRow[];
 }
@@ -297,11 +308,34 @@ export function MesaCloseAccountModal({
         setMesaConsumos(rows);
         setLoading(false);
       }
+    }).catch(() => {
+      if (cancelled) return;
+      setLoading(false);
+      toast.error("No se pudo cargar la cuenta. Cerrá y volvé a abrir el cobro.");
     });
     return () => {
       cancelled = true;
     };
   }, [open, tenantId, mesaNumero, activeSucursalId]);
+
+  // Somebody added or charged something while the cashier was collecting: never collect an old total.
+  const chargingRef = useRef(charging);
+  const accountRef = useRef(mesaConsumos);
+  useLayoutEffect(() => {
+    chargingRef.current = charging;
+    accountRef.current = mesaConsumos;
+  }, [charging, mesaConsumos]);
+  const refreshLiveAccount = async () => {
+    if (!tenantId || chargingRef.current) return;
+    const shown = accountRef.current;
+    const rows = await loadTableConsumption(tenantId, mesaNumero, activeSucursalId, { throwOnError: true }).catch(() => null);
+    // A charge that started meanwhile, or any newer list, wins over this reading.
+    if (!rows || chargingRef.current || accountRef.current !== shown) return;
+    if (accountKey(rows) === accountKey(shown)) return;
+    setMesaConsumos(rows);
+    toast.info(`La cuenta de la mesa ${mesaNumero} cambió. Revisá el total.`);
+  };
+  useLiveTables(tenantId, LIVE_TABLES, () => void refreshLiveAccount(), { enabled: open && !loading });
 
   useEffect(() => {
     if (!open) return;

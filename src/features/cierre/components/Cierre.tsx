@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useLiveTables } from "../../../shared/hooks/useLiveTables";
 import { supabase } from "../../../shared/lib/supabase";
 import { useAuth } from "../../../shared/hooks/useAuth";
 
@@ -21,7 +22,7 @@ import { calculateInvoiceTotals } from "../../../shared/lib/billingTotals";
 import { loadTenantBillingSettings } from "../../../shared/lib/tenantBillingSettings";
 import { DatePicker } from "../../../shared/ui/date-picker";
 import { areCierreRowsEqual } from "../lib/cierreStructuralEquality";
-import { isTableRelevantForCierre } from "../lib/cierreSyncFilter";
+import { CIERRE_RELEVANT_TABLES } from "../lib/cierreSyncFilter";
 import { runCierreCloseGuard } from "../lib/cierreGuardAdapter";
 
 type FacturaEstado = "pagada" | "pendiente" | "cancelada" | "nota_credito";
@@ -421,21 +422,10 @@ export function Cierre() {
       void cargar({ silent: true });
     };
     window.addEventListener("local-mirror-updated", onMirrorUpdated);
-    const unbind = window.electronAPI?.onLocalDataUpdated?.((payload) => {
-      const updatedTenantId = typeof payload === "string" ? payload : payload?.tenantId;
-      const tables = typeof payload === "string" ? undefined : payload?.tables;
+    return () => window.removeEventListener("local-mirror-updated", onMirrorUpdated);
+  }, [cargar]);
 
-      if (!updatedTenantId || updatedTenantId === tenantId) {
-        if (isTableRelevantForCierre(tables)) {
-          void cargar({ silent: true });
-        }
-      }
-    });
-    return () => {
-      window.removeEventListener("local-mirror-updated", onMirrorUpdated);
-      unbind?.();
-    };
-  }, [cargar, tenantId]);
+  useLiveTables(tenantId, CIERRE_RELEVANT_TABLES, () => void cargar({ silent: true }), { waitMs: 800 });
 
   async function handleStartCycle(efectivoInicial: number) {
     if (!tenantId || !activeSucursalId || globalHasOpenCycle) return;
