@@ -2,9 +2,6 @@ import type { FormEvent } from "react";
 import type { PublicContact } from "../../menu-links/lib/publicMenuCalendar";
 import type { PublicMenuSettingsFormState } from "../../digital-menu/hooks/usePublicMenuSettings";
 import { PublicMenuSettingsForm } from "../../digital-menu/components/public-menu/PublicMenuSettingsForm";
-import {
-  mergeDeliverySurchargeCategories,
-} from "../../digital-menu/lib/deliverySurcharges";
 
 export interface AparienciaTabProps {
   form: PublicMenuSettingsFormState;
@@ -13,8 +10,6 @@ export interface AparienciaTabProps {
     value: PublicMenuSettingsFormState[K]
   ) => void;
   contactErrors: Partial<Record<keyof PublicContact, string>>;
-  deliverySurchargeErrors?: Record<string, string>;
-  categories?: string[];
   savingSettings: boolean;
   onSubmit: (e: FormEvent) => void;
 }
@@ -23,16 +18,9 @@ export function AparienciaTab({
   form,
   onUpdateField,
   contactErrors,
-  deliverySurchargeErrors = {},
-  categories = [],
   savingSettings,
   onSubmit,
 }: AparienciaTabProps) {
-  const surchargeCategories = mergeDeliverySurchargeCategories(
-    categories,
-    form.deliverySurcharges
-  );
-
   return (
     <div className="max-w-2xl">
       <PublicMenuSettingsForm
@@ -67,15 +55,6 @@ export function AparienciaTab({
         suggestionEmail={form.suggestion_email}
         onSuggestionEmailChange={(val) => onUpdateField("suggestion_email", val)}
         contactErrors={contactErrors}
-        deliverySurchargeCategories={surchargeCategories}
-        deliverySurcharges={form.deliverySurcharges}
-        onDeliverySurchargeChange={(category, value) =>
-          onUpdateField("deliverySurcharges", {
-            ...form.deliverySurcharges,
-            [category]: value,
-          })
-        }
-        deliverySurchargeErrors={deliverySurchargeErrors}
         savingSettings={savingSettings}
         onSubmit={onSubmit}
       />

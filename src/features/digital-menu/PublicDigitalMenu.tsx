@@ -256,9 +256,7 @@ export function PublicDigitalMenu() {
     }
 
     const result = data as { order_id?: string; total?: number; numero_pedido?: number } | null;
-    const currentTotal = getCartTotal(cart, {
-      isHomeDelivery: mode.kind !== "table" && delivery.mode === "delivery",
-    });
+    const currentTotal = getCartTotal(cart);
     const orderTotal = Number(result?.total ?? currentTotal);
     const numeroPedido = result?.numero_pedido ?? null;
 

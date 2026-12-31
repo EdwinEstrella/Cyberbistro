@@ -3,13 +3,7 @@ import {
   unitPriceWithOptions,
   type OptionSnapshot,
 } from "../../menu/lib/modifiers";
-import { normalizeDeliverySurcharge } from "./deliveryPricing";
 import type { CartLine, PublicMenuItem } from "./types";
-
-export interface CartPricingOptions {
-  /** When true, add the category delivery surcharge once per unit. */
-  isHomeDelivery?: boolean;
-}
 
 /**
  * Computes the canonical cart-line identity key from
@@ -23,72 +17,25 @@ export function getCartLineKey(
   return `${line.plato_id}::${fp}::${note}`;
 }
 
-/**
- * Returns the unit price for a cart line including any selected modifier
- * options and, for home delivery, the per-category surcharge once per unit
- * (never multiplied by option quantities).
- */
-export function getCartLineUnitPrice(
-  line: Pick<CartLine, "price" | "opciones" | "deliverySurcharge">,
-  options: CartPricingOptions = {},
-): number {
-  const baseWithOptions = unitPriceWithOptions(line.price, line.opciones ?? []);
-  const surcharge = options.isHomeDelivery
-    ? normalizeDeliverySurcharge(line.deliverySurcharge)
-    : 0;
-  return (
-    Math.round(baseWithOptions * 100 + Math.round(surcharge * 100)) / 100
-  );
+/** Returns the unit price for a cart line including any selected modifier options. */
+export function getCartLineUnitPrice(line: Pick<CartLine, "price" | "opciones">): number {
+  return unitPriceWithOptions(line.price, line.opciones ?? []);
 }
 
-function getCartLineSubtotalCents(
-  line: Pick<CartLine, "price" | "opciones" | "quantity" | "deliverySurcharge">,
-  options: CartPricingOptions = {},
-): number {
-  return Math.round(getCartLineUnitPrice(line, options) * 100) * line.quantity;
+type PricedLine = Pick<CartLine, "price" | "opciones" | "quantity">;
+
+function getCartLineSubtotalCents(line: PricedLine): number {
+  return Math.round(getCartLineUnitPrice(line) * 100) * line.quantity;
 }
 
-/**
- * Returns the line subtotal (derived unit price × quantity) using integer cents.
- */
-export function getCartLineSubtotal(
-  line: Pick<CartLine, "price" | "opciones" | "quantity" | "deliverySurcharge">,
-  options: CartPricingOptions = {},
-): number {
-  return getCartLineSubtotalCents(line, options) / 100;
+/** Returns the line subtotal (derived unit price × quantity) using integer cents. */
+export function getCartLineSubtotal(line: PricedLine): number {
+  return getCartLineSubtotalCents(line) / 100;
 }
 
-/**
- * Returns the cart total across all lines using integer-cent arithmetic.
- */
-export function getCartTotal(
-  cart: readonly Pick<
-    CartLine,
-    "price" | "opciones" | "quantity" | "deliverySurcharge"
-  >[],
-  options: CartPricingOptions = {},
-): number {
-  const totalCents = cart.reduce(
-    (sumCents, line) => sumCents + getCartLineSubtotalCents(line, options),
-    0,
-  );
-  return totalCents / 100;
-}
-
-/**
- * Returns how much of the cart total comes from home-delivery surcharges.
- */
-export function getCartDeliverySurchargeTotal(
-  cart: readonly (Pick<CartLine, "deliverySurcharge" | "quantity">)[],
-): number {
-  const totalCents = cart.reduce(
-    (sumCents, line) =>
-      sumCents +
-      Math.round(normalizeDeliverySurcharge(line.deliverySurcharge) * 100) *
-        line.quantity,
-    0,
-  );
-  return totalCents / 100;
+/** Returns the cart total across all lines using integer-cent arithmetic. */
+export function getCartTotal(cart: readonly PricedLine[]): number {
+  return cart.reduce((sumCents, line) => sumCents + getCartLineSubtotalCents(line), 0) / 100;
 }
 
 /**

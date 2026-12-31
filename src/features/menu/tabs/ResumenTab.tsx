@@ -24,8 +24,8 @@ const QUICK_ACCESS_CARDS: ReadonlyArray<{
 }> = [
   {
     tab: "platos",
-    title: "Fotos y visibilidad",
-    desc: "Foto, nombre público y qué platos se muestran.",
+    title: "Platos y precios",
+    desc: "Qué platos se venden en línea, a qué precio y con qué foto.",
     icon: UtensilsCrossed,
   },
   {
@@ -113,15 +113,23 @@ export function ResumenTab({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Los platos, precios y categorías se crean en{" "}
+        El menú digital tiene sus propios platos y precios. Agrégalos desde{" "}
+        <button
+          type="button"
+          onClick={() => onSelectTab("platos")}
+          className="text-xs text-primary font-semibold hover:underline cursor-pointer"
+        >
+          Platos
+        </button>
+        . Los platos nuevos se crean en{" "}
         <button
           type="button"
           onClick={onOpenLocalMenu}
           className="text-xs text-primary font-semibold hover:underline cursor-pointer"
         >
           Menú
-        </button>{" "}
-        y aparecen aquí solos.
+        </button>
+        .
       </p>
 
       <div className="space-y-3">

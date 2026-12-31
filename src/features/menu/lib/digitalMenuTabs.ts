@@ -8,7 +8,7 @@ export type DigitalMenuTabId =
 
 export const DIGITAL_MENU_TABS: ReadonlyArray<{ id: DigitalMenuTabId; label: string }> = [
   { id: "resumen", label: "Resumen" },
-  { id: "platos", label: "Fotos y visibilidad" },
+  { id: "platos", label: "Platos y precios" },
   { id: "horarios", label: "Horarios" },
   { id: "apariencia", label: "Apariencia" },
   { id: "enlace", label: "Enlace y QR" },

@@ -25,6 +25,8 @@ export interface DigitalMenuItem {
   tenant_id: string;
   plato_id: number;
   visible: boolean;
+  /** Price in the digital menu; null (rows from older apps) means the local price. */
+  precio?: number | null;
   display_name?: string | null;
   description?: string | null;
   image_url?: string | null;
@@ -53,6 +55,7 @@ export function usePublicMenuDishes({
   const [menuItems, setMenuItems] = useState<DigitalMenuItem[]>(initialMenuItems);
   const [dishSearch, setDishSearch] = useState("");
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [copyingDishes, setCopyingDishes] = useState(false);
 
   useEffect(() => {
     setPlatos(initialPlatos);
@@ -73,41 +76,59 @@ export function usePublicMenuDishes({
     });
   }, [platos, dishSearch]);
 
+  /** Saves changes to one digital dish. Throws when the server did not confirm the write. */
+  const saveItem = async (
+    platoId: number,
+    changes: Partial<Omit<DigitalMenuItem, "id" | "tenant_id" | "plato_id">>
+  ) => {
+    const existing = menuItems.find((mi) => mi.plato_id === platoId);
+    const payload: DigitalMenuItem = {
+      id: existing?.id || crypto.randomUUID(),
+      tenant_id: tenantId,
+      plato_id: platoId,
+      visible: existing?.visible ?? true,
+      precio: existing?.precio ?? platos.find((p) => p.id === platoId)?.precio ?? null,
+      display_name: existing?.display_name || null,
+      description: existing?.description || null,
+      image_url: existing?.image_url || null,
+      sort_order: existing?.sort_order || 0,
+      ...changes,
+      updated_at: new Date().toISOString(),
+    };
+
+    await enqueueLocalWrite({
+      tenantId,
+      tableName: "digital_menu_items",
+      rowId: payload.id,
+      op: existing ? "update" : "insert",
+      payload: payload as unknown as Record<string, unknown>,
+      deviceId: await getDeviceId(),
+    });
+
+    setMenuItems((prev) => [...prev.filter((mi) => mi.plato_id !== platoId), payload]);
+  };
+
   const handleToggleDishVisibility = async (platoId: number, visible: boolean) => {
     if (!tenantId) return;
-
     try {
-      const existingItem = menuItems.find((mi) => mi.plato_id === platoId);
-      const itemId = existingItem?.id || crypto.randomUUID();
-
-      const payload: DigitalMenuItem = {
-        id: itemId,
-        tenant_id: tenantId,
-        plato_id: platoId,
-        visible,
-        display_name: existingItem?.display_name || null,
-        description: existingItem?.description || null,
-        image_url: existingItem?.image_url || null,
-        sort_order: existingItem?.sort_order || 0,
-        updated_at: new Date().toISOString(),
-      };
-
-      await enqueueLocalWrite({
-        tenantId,
-        tableName: "digital_menu_items",
-        rowId: itemId,
-        op: existingItem ? "update" : "insert",
-        payload: payload as unknown as Record<string, unknown>,
-        deviceId: await getDeviceId(),
-      });
-
-      setMenuItems((prev) => {
-        const other = prev.filter((mi) => mi.plato_id !== platoId);
-        return [...other, payload];
-      });
+      await saveItem(platoId, { visible });
     } catch (err) {
       console.error("Error updating dish visibility:", err);
       toast.error("No se pudo actualizar la visibilidad del plato.");
+    }
+  };
+
+  /** Changes the digital price only; the local menu keeps its own. */
+  const handleUpdateDishPrice = async (plato: Plato, precio: number): Promise<boolean> => {
+    if (!tenantId) return false;
+    try {
+      await saveItem(plato.id, { precio });
+      toast.success(`Precio de "${plato.nombre}" guardado en el menú digital.`);
+      return true;
+    } catch (err) {
+      console.error("Error updating digital price:", err);
+      toast.error("No se pudo guardar el precio.");
+      return false;
     }
   };
 
@@ -116,42 +137,73 @@ export function usePublicMenuDishes({
     values: DishCustomFieldsInput
   ) => {
     if (!tenantId || !plato) return;
-
     try {
-      const platoId = plato.id;
-      const existingItem = menuItems.find((mi) => mi.plato_id === platoId);
-      const itemId = existingItem?.id || crypto.randomUUID();
-
-      const payload: DigitalMenuItem = {
-        id: itemId,
-        tenant_id: tenantId,
-        plato_id: platoId,
-        visible: existingItem ? existingItem.visible : true,
+      await saveItem(plato.id, {
         display_name: values.displayName?.trim() || null,
         description: values.description?.trim() || null,
         image_url: values.imageUrl?.trim() || null,
-        sort_order: existingItem?.sort_order || 0,
-        updated_at: new Date().toISOString(),
-      };
-
-      await enqueueLocalWrite({
-        tenantId,
-        tableName: "digital_menu_items",
-        rowId: itemId,
-        op: existingItem ? "update" : "insert",
-        payload: payload as unknown as Record<string, unknown>,
-        deviceId: await getDeviceId(),
       });
-
-      setMenuItems((prev) => {
-        const other = prev.filter((mi) => mi.plato_id !== platoId);
-        return [...other, payload];
-      });
-
       toast.success(`Plato "${plato.nombre}" personalizado.`);
     } catch (err) {
       console.error("Error updating plate custom fields:", err);
       toast.error("No se pudo guardar la personalización del plato.");
+    }
+  };
+
+  /** Copies local dishes with their current price. Dishes already in the digital menu are left alone. */
+  const handleCopyFromLocalMenu = async (dishes: readonly Plato[]): Promise<void> => {
+    const known = new Set(menuItems.map((mi) => mi.plato_id));
+    const rows = dishes
+      .filter((plato) => !known.has(plato.id))
+      .map((plato) => ({
+        id: crypto.randomUUID(),
+        tenant_id: tenantId,
+        plato_id: plato.id,
+        visible: plato.disponible,
+        precio: plato.precio,
+      }));
+    if (!tenantId || rows.length === 0) return;
+
+    setCopyingDishes(true);
+    try {
+      const { data, error } = await supabase
+        .from("digital_menu_items")
+        .upsert(rows, { onConflict: "tenant_id,plato_id", ignoreDuplicates: true })
+        .select("*");
+      if (error) throw error;
+      const added = (data ?? []) as DigitalMenuItem[];
+      const addedIds = new Set(added.map((mi) => mi.plato_id));
+      setMenuItems((prev) => [...prev.filter((mi) => !addedIds.has(mi.plato_id)), ...added]);
+      toast.success(
+        added.length === 1
+          ? "1 plato agregado al menú digital."
+          : `${added.length} platos agregados al menú digital.`
+      );
+    } catch (err) {
+      console.error("Error copying local dishes:", err);
+      toast.error("No se pudieron copiar los platos al menú digital.");
+    } finally {
+      setCopyingDishes(false);
+    }
+  };
+
+  /** Takes a dish out of the digital menu; the local menu keeps it. */
+  const handleRemoveDish = async (platoId: number): Promise<void> => {
+    const existing = menuItems.find((mi) => mi.plato_id === platoId);
+    if (!tenantId || !existing) return;
+    try {
+      await enqueueLocalWrite({
+        tenantId,
+        tableName: "digital_menu_items",
+        rowId: existing.id,
+        op: "delete",
+        deviceId: await getDeviceId(),
+      });
+      setMenuItems((prev) => prev.filter((mi) => mi.id !== existing.id));
+      toast.success("Plato quitado del menú digital.");
+    } catch (err) {
+      console.error("Error removing digital dish:", err);
+      toast.error("No se pudo quitar el plato del menú digital.");
     }
   };
 
@@ -205,6 +257,10 @@ export function usePublicMenuDishes({
     filteredPlatosList,
     handleToggleDishVisibility,
     handleUpdateDishCustomFields,
+    handleUpdateDishPrice,
+    handleCopyFromLocalMenu,
+    handleRemoveDish,
+    copyingDishes,
     uploadingImage,
     handleImageUpload,
   };

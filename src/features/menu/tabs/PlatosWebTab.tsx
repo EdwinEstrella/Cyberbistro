@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
-import { ImagePlus, Search } from "lucide-react";
+import { Copy, ImagePlus, Plus, Search } from "lucide-react";
 import { Switch } from "../../../shared/ui/switch";
 import { EditDishDialog } from "../../digital-menu/components/public-menu/EditDishDialog";
 import type { DishCustomFieldsInput, Plato } from "../../digital-menu/hooks/usePublicMenuDishes";
+import { AddDishesDialog } from "../components/AddDishesDialog";
+import { DigitalPriceInput } from "../components/DigitalPriceInput";
 import { filterWebDishes, type WebDish, type WebDishFilter } from "../lib/webDishes";
 
 const FILTERS: ReadonlyArray<{ id: WebDishFilter; label: string }> = [
@@ -13,6 +15,12 @@ const FILTERS: ReadonlyArray<{ id: WebDishFilter; label: string }> = [
 
 export interface PlatosWebTabProps {
   dishes: readonly WebDish[];
+  /** Local dishes that are not in the digital menu yet. */
+  missingDishes: readonly Plato[];
+  copying: boolean;
+  onCopyDishes: (dishes: readonly Plato[]) => Promise<void>;
+  onRemoveDish: (platoId: number) => Promise<void>;
+  onSavePrice: (plato: Plato, price: number) => Promise<boolean>;
   formatMoney: (amount: number) => string;
   hasCalendar: boolean;
   uploadingImage: boolean;
@@ -25,6 +33,11 @@ export interface PlatosWebTabProps {
 
 export function PlatosWebTab({
   dishes,
+  missingDishes,
+  copying,
+  onCopyDishes,
+  onRemoveDish,
+  onSavePrice,
   formatMoney,
   hasCalendar,
   uploadingImage,
@@ -42,23 +55,84 @@ export function PlatosWebTab({
     () => filterWebDishes(dishes, search, filter),
     [dishes, search, filter]
   );
+  const [adding, setAdding] = useState(false);
   const editing = dishes.find((dish) => dish.plato.id === editingId) ?? null;
 
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-xs text-muted-foreground flex-1 min-w-[240px]">
-          Toca un plato para cambiar su foto, nombre público o descripción. El precio y la categoría
-          se cambian en{" "}
+  const addDialog = (
+    <AddDishesDialog
+      open={adding}
+      onOpenChange={setAdding}
+      dishes={missingDishes}
+      copying={copying}
+      formatMoney={formatMoney}
+      onAdd={onCopyDishes}
+    />
+  );
+
+  if (dishes.length === 0) {
+    return (
+      <div className="rounded-[12px] border border-dashed border-border py-14 px-6 flex flex-col items-center gap-4 text-center">
+        <div>
+          <h2 className="font-['Space_Grotesk'] text-base font-bold text-foreground">
+            Tu menú digital está vacío
+          </h2>
+          <p className="mt-1 max-w-md text-xs text-muted-foreground">
+            {missingDishes.length > 0
+              ? "Copia los platos de tu menú local con sus precios. Después cambias aquí el precio que quieras, y en caja se queda igual."
+              : "Primero crea tus platos en el Menú. Después los copias aquí."}
+          </p>
+        </div>
+        {missingDishes.length > 0 ? (
+          <div className="flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              disabled={copying}
+              onClick={() => void onCopyDishes(missingDishes)}
+              className="inline-flex items-center gap-2 rounded-[10px] bg-primary px-4 py-2.5 text-[13px] font-bold text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
+            >
+              <Copy className="size-4" aria-hidden />
+              {copying ? "Copiando…" : `Copiar el menú local (${missingDishes.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="rounded-[10px] border border-border px-4 py-2.5 text-[13px] font-semibold text-foreground hover:bg-muted transition-colors cursor-pointer"
+            >
+              Elegir platos
+            </button>
+          </div>
+        ) : (
           <button
             type="button"
             onClick={onOpenLocalMenu}
             className="text-xs text-primary font-semibold hover:underline cursor-pointer"
           >
-            Menú
+            Ir al Menú
           </button>
-          . Si algo se acabó, toca Agotar hoy: mañana vuelve solo.
+        )}
+        {addDialog}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-xs text-muted-foreground flex-1 min-w-[240px]">
+          El precio que pones aquí es el que paga el cliente en línea; en caja no cambia. Toca un
+          plato para cambiar su foto, nombre o descripción. Si algo se acabó, toca Agotar hoy:
+          mañana vuelve solo.
         </p>
+        {missingDishes.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="inline-flex items-center gap-1.5 rounded-[10px] bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer"
+          >
+            <Plus className="size-4" aria-hidden />
+            Agregar platos ({missingDishes.length})
+          </button>
+        )}
       </div>
 
       {hasCalendar && (
@@ -108,13 +182,13 @@ export function PlatosWebTab({
           {visibleDishes.map((dish) => (
             <li
               key={dish.plato.id}
-              className="flex items-center gap-3 rounded-[12px] border border-border bg-card p-3"
+              className="flex flex-wrap items-center gap-3 rounded-[12px] border border-border bg-card p-3"
             >
               <button
                 type="button"
                 onClick={() => setEditingId(dish.plato.id)}
                 aria-label={`Personalizar ${dish.name}`}
-                className={`flex flex-1 min-w-0 items-center gap-3 text-left cursor-pointer ${
+                className={`flex basis-full min-w-0 items-center gap-3 text-left cursor-pointer ${
                   dish.visible ? "" : "opacity-55"
                 }`}
               >
@@ -130,10 +204,18 @@ export function PlatosWebTab({
                     {dish.name}
                   </span>
                   <span className="text-[11px] text-muted-foreground truncate">
-                    {dish.plato.categoria} · {formatMoney(dish.plato.precio)}
+                    {dish.plato.disponible
+                      ? `${dish.plato.categoria} · Caja ${formatMoney(dish.plato.precio)}`
+                      : "Apagado en el Menú: no se muestra"}
                   </span>
                 </span>
               </button>
+              <DigitalPriceInput
+                key={dish.price}
+                dishName={dish.name}
+                price={dish.price}
+                onSave={(price) => onSavePrice(dish.plato, price)}
+              />
               <button
                 type="button"
                 aria-pressed={dish.soldOutToday}
@@ -144,7 +226,7 @@ export function PlatosWebTab({
                 }
                 title={dish.soldOutToday ? "Agotado hoy: toca para volver a ofrecerlo" : "Quitarlo del menú digital solo por hoy"}
                 onClick={() => void onToggleSoldOutToday(dish.plato.id, !dish.soldOutToday)}
-                className={`shrink-0 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`ml-auto shrink-0 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                   dish.soldOutToday
                     ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
                     : "border-border text-muted-foreground hover:text-foreground"
@@ -170,12 +252,18 @@ export function PlatosWebTab({
         uploadingImage={uploadingImage}
         onImageUpload={editing ? (file) => onImageUpload(file, editing.plato.id) : undefined}
         onClose={() => setEditingId(null)}
+        onRemove={async () => {
+          if (!editing) return;
+          await onRemoveDish(editing.plato.id);
+          setEditingId(null);
+        }}
         onSubmit={async (values) => {
           if (!editing) return;
           await onSaveCustomFields(editing.plato, values);
           setEditingId(null);
         }}
       />
+      {addDialog}
     </div>
   );
 }

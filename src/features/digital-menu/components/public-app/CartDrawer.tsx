@@ -2,11 +2,9 @@ import { useEffect, useRef } from "react";
 import { X, Trash2, CheckCircle2, ArrowRight, Minus, Plus } from "lucide-react";
 import { formatOptionsSummary } from "../../../menu/lib/modifiers";
 import {
-  getCartDeliverySurchargeTotal,
   getCartLineSubtotal,
   getCartLineUnitPrice,
 } from "../../lib/cartOperations";
-import { HOME_DELIVERY_SURCHARGE_NOTE } from "../../lib/deliveryPricing";
 import type { CartLine } from "../../lib/types";
 import { publicMenuTheme } from "./publicMenuTheme";
 import { DeliveryPicker } from "./DeliveryPicker";
@@ -87,10 +85,6 @@ export function CartDrawer({
   dockOnDesktop = false,
 }: CartDrawerProps) {
   const isHomeDelivery = !isTableMode && delivery?.mode === "delivery";
-  const deliverySurchargeTotal = isHomeDelivery
-    ? getCartDeliverySurchargeTotal(cart)
-    : 0;
-  const pricingOptions = { isHomeDelivery };
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -247,8 +241,8 @@ export function CartDrawer({
                 <div className="space-y-2.5">
                   {cart.map((line) => {
                     const lineKey = line.lineId;
-                    const unitPrice = getCartLineUnitPrice(line, pricingOptions);
-                    const lineSubtotal = getCartLineSubtotal(line, pricingOptions);
+                    const unitPrice = getCartLineUnitPrice(line);
+                    const lineSubtotal = getCartLineSubtotal(line);
                     const optionsSummary = formatOptionsSummary(line.opciones);
 
                     return (
@@ -420,14 +414,6 @@ export function CartDrawer({
                     {currencyFormatter(total, currency)}
                   </span>
                 </div>
-                {isHomeDelivery && deliverySurchargeTotal > 0 && (
-                  <p
-                    data-testid="cart-delivery-surcharge-note"
-                    className="text-[10px] text-[#ffb59c] leading-snug"
-                  >
-                    {HOME_DELIVERY_SURCHARGE_NOTE}
-                  </p>
-                )}
               </div>
 
               {/* Action Button: "Pedir →" - Note: The word "Pagar" is strictly forbidden */}

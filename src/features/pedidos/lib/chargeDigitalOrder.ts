@@ -88,7 +88,7 @@ export function orderChargeNote(order: Pick<OrderToCharge, "numero" | "isDeliver
 }
 
 /**
- * Cart with the prices the customer accepted, delivery surcharge included.
+ * Cart with the prices the customer accepted.
  * One line per order line, never merged, so the total is exactly the one of the order.
  */
 export function buildCartFromOrder<TPlato extends OrderCartPlato>(

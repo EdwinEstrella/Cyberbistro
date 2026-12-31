@@ -242,8 +242,9 @@ describe("Menú (local) and Menú digital", () => {
 
     expect(html).toContain("Mofongo de la casa");
     expect(html).toContain("https://cdn.example.com/m.jpg");
-    expect(html).toContain("Mostrar Jugo Natural en el menú digital");
-    expect(html).toContain("Marcar Jugo Natural como agotado hoy");
+    // Jugo Natural is only in the local menu: it is offered to add, not listed.
+    expect(html).not.toContain("Mostrar Jugo Natural en el menú digital");
+    expect(html).toContain("Agregar platos (1)");
   });
 
   it("renders loading spinner on digital tabs while data loads", () => {

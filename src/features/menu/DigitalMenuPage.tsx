@@ -13,7 +13,6 @@ import { usePublicMenuDishes } from "../digital-menu/hooks/usePublicMenuDishes";
 import { usePublicMenuSettings } from "../digital-menu/hooks/usePublicMenuSettings";
 import { usePublicMenuShare } from "../digital-menu/hooks/usePublicMenuShare";
 import { usePublicMenuTableQrs } from "../digital-menu/hooks/usePublicMenuTableQrs";
-import { collectDeliverySurchargeCategories } from "../digital-menu/lib/deliverySurcharges";
 import { getBusinessToday } from "../menu-links/lib/menuBusinessDate";
 import {
   fetchSoldOutForDate,
@@ -22,7 +21,7 @@ import {
 } from "../menu-links/lib/menuLinksRepo";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import { DIGITAL_MENU_TABS, resolveDigitalMenuTab, type DigitalMenuTabId } from "./lib/digitalMenuTabs";
-import { buildWebDishes } from "./lib/webDishes";
+import { buildWebDishes, dishesNotInDigitalMenu } from "./lib/webDishes";
 import { AparienciaTab } from "./tabs/AparienciaTab";
 import { EnlaceTab } from "./tabs/EnlaceTab";
 import { HorariosTab } from "./tabs/HorariosTab";
@@ -30,7 +29,7 @@ import { PedidosTab } from "./tabs/PedidosTab";
 import { PlatosWebTab } from "./tabs/PlatosWebTab";
 import { ResumenTab } from "./tabs/ResumenTab";
 
-/** What customers see from their phone. Dishes and prices are managed in /carta. */
+/** What customers see from their phone. Dishes are created in /carta; here they get their own price. */
 export function DigitalMenuPage() {
   const [searchParams] = useSearchParams();
   const tab = searchParams.get("tab");
@@ -121,6 +120,11 @@ function DigitalMenuWorkspace() {
     [dishesHook.platos, dishesHook.menuItems, soldOutTodayIds]
   );
 
+  const missingDishes = useMemo(
+    () => dishesNotInDigitalMenu(dishesHook.platos, dishesHook.menuItems),
+    [dishesHook.platos, dishesHook.menuItems]
+  );
+
   const setActiveTab = useCallback(
     (tabId: DigitalMenuTabId) => {
       const next = new URLSearchParams(searchParams);
@@ -157,6 +161,11 @@ function DigitalMenuWorkspace() {
         return (
           <PlatosWebTab
             dishes={webDishes}
+            missingDishes={missingDishes}
+            copying={dishesHook.copyingDishes}
+            onCopyDishes={dishesHook.handleCopyFromLocalMenu}
+            onRemoveDish={dishesHook.handleRemoveDish}
+            onSavePrice={dishesHook.handleUpdateDishPrice}
             formatMoney={formatMoney}
             hasCalendar={Boolean(calendarHook.assignedMenu)}
             uploadingImage={dishesHook.uploadingImage}
@@ -190,8 +199,6 @@ function DigitalMenuWorkspace() {
             form={settingsHook.form}
             onUpdateField={settingsHook.updateField}
             contactErrors={settingsHook.contactErrors}
-            deliverySurchargeErrors={settingsHook.deliverySurchargeErrors}
-            categories={collectDeliverySurchargeCategories(dishesHook.platos)}
             savingSettings={settingsHook.savingSettings}
             onSubmit={settingsHook.handleSaveSettings}
           />
