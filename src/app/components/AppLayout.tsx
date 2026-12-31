@@ -12,6 +12,7 @@ import {
   canAccessCocinaRoute,
   normalizeTenantRol,
   canSell,
+  isAppRouteAllowed,
   hasSalesAccess,
   showAjustesInSidebar,
   showSoporteInSidebar,
@@ -49,7 +50,7 @@ import {
 } from "../../shared/lib/tenantDebtAvailability";
 import { tenantRealtimeSubscriptionManager } from "../../shared/lib/tenantRealtimeSubscriptionManager";
 import { canCommitTenantAsyncState } from "../../shared/lib/tenantAccessGuard";
-import { IncomingOrderPrompt } from "../../features/pedidos/components/IncomingOrderPrompt";
+import { AttentionCenter } from "./AttentionCenter";
 import { useWaiterPresencePublisher } from "../../features/digital-menu/hooks/useWaiterPresencePublisher";
 
 import { canUseFeature, type Feature } from "../../shared/lib/planFeatures";
@@ -1205,18 +1206,18 @@ function AppLayoutContent() {
           </div>
         </div>
       </div>
-      {routerLocation.pathname === "/dashboard" &&
-        tenantId &&
+      {tenantId &&
         tenantAccessValidated &&
         activeSucursalId &&
         !isDebtLocked &&
         canSell(rol, salesAccessGranted) &&
         canUseFeature(plan, "digital_menu") && (
-          <IncomingOrderPrompt
+          <AttentionCenter
             key={`${tenantId}:${activeSucursalId}`}
             tenantId={tenantId}
             sucursalId={activeSucursalId}
-            onOpenPedidos={() => navigate("/pedidos")}
+            pathname={routerLocation.pathname}
+            canOpenPedidos={isAppRouteAllowed(rol, "/pedidos", salesAccessGranted)}
           />
         )}
       {upsellType !== null && (

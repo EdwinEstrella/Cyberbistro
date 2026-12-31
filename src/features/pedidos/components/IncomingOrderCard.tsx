@@ -16,10 +16,10 @@ interface IncomingOrderCardProps {
   accepting: boolean;
   onAccept: () => void;
   onLater: () => void;
-  onOpenPedidos: () => void;
+  onOpenPedidos?: () => void;
 }
 
-function destination({ order }: PendingOrder): string {
+export function orderDestination({ order }: PendingOrder): string {
   if (order.order_type === "company") return extractOrderLinkInfo(order).companyName || "Empresa";
   if (order.order_type === "in_store" && order.mesa_numero !== null) return `Mesa ${order.mesa_numero}`;
   return isHomeDeliveryOrder(order) ? "Domicilio" : "Para llevar";
@@ -40,7 +40,7 @@ export function IncomingOrderCard(props: IncomingOrderCardProps) {
         <BellRing className="mt-1 size-5 shrink-0 text-primary" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="font-bold">
-            Pedido nuevo{order.numero_pedido ? ` #${order.numero_pedido}` : ""} · {destination(pending)}
+            Pedido nuevo{order.numero_pedido ? ` #${order.numero_pedido}` : ""} · {orderDestination(pending)}
           </p>
           <p className="truncate text-sm text-muted-foreground">
             {order.employee_name || order.customer_name}
@@ -90,9 +90,11 @@ export function IncomingOrderCard(props: IncomingOrderCardProps) {
         <button type="button" onClick={onLater} className="min-h-11 flex-1 cursor-pointer rounded-xl bg-muted px-3">
           Más tarde
         </button>
-        <button type="button" onClick={onOpenPedidos} className="min-h-11 flex-1 cursor-pointer rounded-xl bg-muted px-3">
-          {waitingCount > 1 ? `Ver los ${waitingCount} pedidos` : "Ver en Pedidos"}
-        </button>
+        {onOpenPedidos && (
+          <button type="button" onClick={onOpenPedidos} className="min-h-11 flex-1 cursor-pointer rounded-xl bg-muted px-3">
+            {waitingCount > 1 ? `Ver los ${waitingCount} pedidos` : "Ver en Pedidos"}
+          </button>
+        )}
       </div>
     </section>
   );

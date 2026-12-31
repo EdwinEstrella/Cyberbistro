@@ -15,6 +15,8 @@ import { playServiceAlertSound } from "../lib/alertSound";
 export interface UseServiceRequestAlertsOptions {
   tenantId: string | null | undefined;
   enabled: boolean;
+  /** Off when another screen already plays the sound. */
+  sound?: boolean;
 }
 
 export interface UseServiceRequestAlertsReturn {
@@ -27,6 +29,7 @@ export interface UseServiceRequestAlertsReturn {
 export function useServiceRequestAlerts({
   tenantId,
   enabled,
+  sound = true,
 }: UseServiceRequestAlertsOptions): UseServiceRequestAlertsReturn {
   const [alerts, setAlerts] = useState<ServiceAlert[]>([]);
   const [attendingId, setAttendingId] = useState<string | null>(null);
@@ -37,6 +40,11 @@ export function useServiceRequestAlerts({
   useEffect(() => {
     alertsRef.current = alerts;
   }, [alerts]);
+
+  const soundRef = useRef(sound);
+  useEffect(() => {
+    soundRef.current = sound;
+  }, [sound]);
 
   const loadAlerts = useCallback(async () => {
     if (!enabled || !tenantId) return;
@@ -101,7 +109,7 @@ export function useServiceRequestAlerts({
       const p = payload as { tenant_id?: string } | null;
       if (p?.tenant_id && p.tenant_id !== tenantId) return;
 
-      if (shouldPlayAlertSound("INSERT", payload, alertsRef.current)) {
+      if (soundRef.current && shouldPlayAlertSound("INSERT", payload, alertsRef.current)) {
         playServiceAlertSound();
       }
       setAlerts((prev) => applyServiceRequestEvent(prev, "INSERT", payload));
