@@ -426,7 +426,7 @@ export function Nomina() {
         .from("nomina_pagos")
         .select(`
           id, empleado_id, periodo, monto_base, total_bonos, total_descuentos,
-          monto_neto, monto_pagado, monto_pendiente, created_at,
+          monto_neto, monto_pagado, monto_pendiente, created_at, ajustes,
           nomina_empleados (id, nombre_completo, cargo, frecuencia_pago, salario_base_mensual)
         `)
         .order("created_at", { ascending: false });
@@ -452,7 +452,7 @@ export function Nomina() {
             totalDueCents: Number(cp.monto_neto || 0),
             amountPaidCents: Number(cp.monto_pagado || 0),
             pendingCents: Number(cp.monto_pendiente || 0),
-            receiptSnapshot: "",
+            receiptSnapshot: Array.isArray(cp.ajustes) && cp.ajustes.length > 0 ? JSON.stringify({ adjustments: cp.ajustes }) : "",
             createdAt: cp.created_at || new Date().toISOString(),
           } satisfies PayrollPaymentRecord;
         })

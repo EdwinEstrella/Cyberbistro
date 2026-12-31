@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createPayrollPaymentInCloud,
+  deletePayrollPaymentInCloud,
   deactivatePayrollEmployeeInCloud,
   getPayrollPaymentContextFromCloud,
   mapPayrollEmployeeForCloud,
@@ -51,34 +52,29 @@ describe("payroll employee cloud synchronization", () => {
   });
 
   it("defaults unknown remote payroll frequencies to monthly", () => {
-    expect(mapPayrollFrequencyFromCloud("semanal")).toBe("monthly");
+    expect(mapPayrollFrequencyFromCloud("diaria")).toBe("monthly");
     expect(mapPayrollFrequencyFromCloud(null)).toBe("monthly");
   });
 
-  it("rejects weekly employees before making a remote request", async () => {
-    const upsert = vi.fn();
+  it("saves weekly employees and reads them back as weekly", async () => {
+    const upsert = vi.fn().mockResolvedValue({ error: null });
     const client = { from: vi.fn().mockReturnValue({ upsert }) };
+    await syncPayrollEmployeeToCloud(
+      client,
+      { id: "employee-1", firstName: "Ana", lastName: "Perez", role: "Cashier", baseSalaryCents: 100000, frequency: "weekly", isActive: true },
+      "tenant-1",
+      "branch-1",
+    );
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ frecuencia_pago: "semanal" }), { onConflict: "id" });
+    expect(mapPayrollFrequencyFromCloud("semanal")).toBe("weekly");
+  });
 
-    await expect(
-      syncPayrollEmployeeToCloud(
-        client,
-        {
-          id: "employee-1",
-          firstName: "Ana",
-          lastName: "Perez",
-          role: "Cashier",
-          baseSalaryCents: 100000,
-          frequency: "weekly",
-          isActive: true,
-        },
-        "tenant-1",
-        "branch-1",
-      ),
-    ).rejects.toMatchObject({
-      code: "PAYROLL_FREQUENCY_NOT_SUPPORTED",
-      message: "Weekly payroll frequency is not supported by the remote payroll service.",
+  it("does not report a payment as annulled when the server removed nothing", async () => {
+    const answer = (data: { id: string }[]) => ({
+      from: () => ({ delete: () => ({ eq: () => ({ select: async () => ({ data, error: null }) }) }) }),
     });
-    expect(upsert).not.toHaveBeenCalled();
+    await expect(deletePayrollPaymentInCloud(answer([{ id: "p1" }]), "p1")).resolves.toBeUndefined();
+    await expect(deletePayrollPaymentInCloud(answer([]), "p1")).rejects.toMatchObject({ code: "PAYROLL_CLOUD_PAYMENT_NOT_DELETED" });
   });
 
   it("surfaces a rejected remote employee upsert to the caller", async () => {
@@ -189,6 +185,7 @@ describe("payroll employee cloud synchronization", () => {
       p_monto_pagado: 50000,
       p_total_bonos: 5000,
       p_total_descuentos: 0,
+      p_ajustes: payload.adjustments,
     });
     expect(committedContext).toMatchObject({
       dueCents: 95000,

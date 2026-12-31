@@ -208,7 +208,10 @@ describe("PayrollSyncClient", () => {
     });
 
     const [weeklyOperation] = store.claim(Date.now());
-    const unsupported = await client.push(weeklyOperation);
+    const unsupported = await client.push({
+      ...weeklyOperation,
+      payload: { ...weeklyOperation.payload, frequency: "daily" },
+    } as DurableOperation);
     expect(unsupported.permanent).toMatchObject({ category: "malformed_payload", retryable: false });
 
     fakeSdk.nextUpsertError = { message: "null value in column \"empleado_id\" violates not-null constraint", code: "23502" };

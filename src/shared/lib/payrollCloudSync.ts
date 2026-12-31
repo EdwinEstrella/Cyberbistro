@@ -83,17 +83,14 @@ export class PayrollCloudSyncError extends Error {
   }
 }
 
-function mapPayrollFrequencyForCloud(frequency: PayrollFrequency): "mensual" | "quincenal" {
+function mapPayrollFrequencyForCloud(frequency: PayrollFrequency): "mensual" | "quincenal" | "semanal" {
   switch (frequency) {
     case "monthly":
       return "mensual";
     case "biweekly":
       return "quincenal";
     case "weekly":
-      throw new PayrollCloudSyncError(
-        "Weekly payroll frequency is not supported by the remote payroll service.",
-        "PAYROLL_FREQUENCY_NOT_SUPPORTED",
-      );
+      return "semanal";
   }
 }
 
@@ -103,6 +100,8 @@ export function mapPayrollFrequencyFromCloud(frequency: unknown): PayrollFrequen
       return "monthly";
     case "quincenal":
       return "biweekly";
+    case "semanal":
+      return "weekly";
     default:
       return "monthly";
   }
@@ -196,6 +195,8 @@ export async function createPayrollPaymentInCloud(
     p_monto_pagado: payload.paymentAmountCents,
     p_total_bonos: currentTotals.bonusesCents,
     p_total_descuentos: currentTotals.discountsCents,
+    p_ajustes: payload.adjustments,
+    ...(payload.paymentDate ? { p_fecha: `${payload.paymentDate}T12:00:00Z` } : {}),
   });
 
   if (error) {
@@ -209,11 +210,6 @@ export async function createPayrollPaymentInCloud(
       "Payroll payment registration returned no result.",
       "PAYROLL_CLOUD_PAYMENT_EMPTY_RESULT",
     );
-  }
-
-  if (result.payment_id && payload.paymentDate) {
-    const paymentDateIso = new Date(`${payload.paymentDate}T12:00:00Z`).toISOString();
-    await (client as any).from?.("nomina_pagos")?.update({ created_at: paymentDateIso })?.eq("id", result.payment_id);
   }
 
   return {
@@ -234,11 +230,14 @@ export async function deletePayrollPaymentInCloud(
   paymentId: string,
 ): Promise<void> {
   if (client?.from) {
-    await client.from("gastos").delete().eq("payroll_payment_id", paymentId);
-    const { error } = await client.from("nomina_pagos").delete().eq("id", paymentId);
+    // The database removes the linked expense together with the payment.
+    const { data, error } = await client.from("nomina_pagos").delete().eq("id", paymentId).select("id");
     if (error) {
       const code = error.code ?? "PAYROLL_CLOUD_PAYMENT_DELETE_FAILED";
       throw new PayrollCloudSyncError(`Error deleting payroll payment from cloud: ${error.message}`, code);
+    }
+    if (!data?.length) {
+      throw new PayrollCloudSyncError("Solo un administrador puede anular pagos de nómina.", "PAYROLL_CLOUD_PAYMENT_NOT_DELETED");
     }
   }
 }
