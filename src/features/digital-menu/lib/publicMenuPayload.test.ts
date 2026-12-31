@@ -35,6 +35,17 @@ function build(mode: PublicMenuMode, deliveryDraft?: DeliveryDraft | null, custo
   });
 }
 
+describe("asMenuPayload all_items", () => {
+  const dish = (plato_id: number, online: boolean) => ({ id: String(plato_id), plato_id, name: "Plato", price: 10, online });
+
+  it("prefers the full list and falls back to items", () => {
+    const items = [dish(1, true)];
+    const full = asMenuPayload({ items, all_items: [...items, dish(2, false)] });
+    expect(full.items.map((item) => item.plato_id)).toEqual([1, 2]);
+    expect(asMenuPayload({ items, all_items: null }).items.map((item) => item.plato_id)).toEqual([1]);
+  });
+});
+
 describe("asMenuPayload modifier_groups", () => {
   it("normalizes snake_case RPC modifier_groups into ModifierGroup[]", () => {
     const parsed = asMenuPayload({

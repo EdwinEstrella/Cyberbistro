@@ -49,9 +49,12 @@ BEGIN
   UPDATE public.digital_menu_items SET precio = NULL WHERE plato_id IN (900002, 900003);
   -- Marked sold out from a company menu: tables still see it.
   INSERT INTO public.plato_sold_out (tenant_id, plato_id, sold_out_date) VALUES (v_tenant, 900002, public.menu_business_today(v_tenant));
-  v_items := public.get_public_digital_menu('own-prices')->'items';
+  v_items := public.get_public_digital_menu('own-prices')->'all_items';
   PERFORM test_assert(jsonb_array_length(v_items) = 4 AND NOT v_items @> '[{"plato_id":900005}]', 'Tables get every active dish and only the active switch removes one');
   PERFORM test_assert((SELECT string_agg(e->>'plato_id', ',') FROM jsonb_array_elements(v_items) e WHERE (e->>'online')::boolean) = '900001', 'Dishes outside the delivery menu are not offered online');
+  v_res := public.get_public_digital_menu('own-prices');
+  PERFORM test_assert(jsonb_array_length(v_res->'items') = 1 AND (v_res->'items'->0->>'plato_id') = '900001'
+    AND (v_res->'items'->0->>'delivery_surcharge')::numeric = 25, 'Pages already published keep their list and delivery total');
   PERFORM test_assert((SELECT (e->>'price')::numeric = 250 AND (e->>'delivery_price')::numeric = 275 FROM jsonb_array_elements(v_items) e WHERE e->>'plato_id' = '900001'), 'Both prices are published');
 
   PERFORM test_assert((public.create_public_digital_order('own-prices', 'Marta', '8095550100', '', '[{"plato_id":900001,"quantity":2}]'::jsonb,
@@ -74,6 +77,8 @@ BEGIN
   UPDATE public.digital_menu_settings SET delivery_pricing = 'free' WHERE tenant_id = v_tenant;
   PERFORM test_assert((public.create_public_digital_order('own-prices', 'Marta', '8095550100', '', '[{"plato_id":900001,"quantity":1},{"plato_id":900003,"quantity":1}]'::jsonb,
     p_delivery_mode => 'delivery', p_delivery_reference => 'Parque')->>'total')::numeric = 330, 'Free delivery pays the local price');
+  v_res := public.get_public_digital_menu('own-prices');
+  PERFORM test_assert(jsonb_array_length(v_res->'items') = 4 AND v_res->'all_items' = 'null'::jsonb, 'One menu is sent once');
 
   -- Zones.
   UPDATE public.digital_menu_settings SET delivery_pricing = 'zones',
@@ -107,7 +112,7 @@ BEGIN
   INSERT INTO public.menus (id, tenant_id, sucursal_id, name, schedule_mode) VALUES (v_menu, v_tenant, v_branch, 'Almuerzo', 'recurring');
   INSERT INTO public.menu_items (tenant_id, menu_id, plato_id, weekdays) VALUES (v_tenant, v_menu, 900001, ARRAY[1,2,3,4,5,6,7]::smallint[]);
   UPDATE public.digital_menu_settings SET menu_id = v_menu, delivery_pricing = 'menu' WHERE tenant_id = v_tenant;
-  v_items := public.get_public_digital_menu('own-prices')->'items';
+  v_items := public.get_public_digital_menu('own-prices')->'all_items';
   PERFORM test_assert(jsonb_array_length(v_items) = 4, 'A calendar does not hide dishes from the tables');
   PERFORM test_assert((SELECT string_agg((e->>'plato_id') || ':' || (e->>'price')::int || ':' || (e->>'delivery_price')::int, ',') FROM jsonb_array_elements(v_items) e WHERE (e->>'online')::boolean) = '900001:250:275', 'Outside, only the dishes of the day, with both prices');
   DELETE FROM public.digital_orders WHERE tenant_id = v_tenant AND order_type = 'in_store';

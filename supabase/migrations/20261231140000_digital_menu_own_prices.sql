@@ -7,6 +7,8 @@
 -- digital_menu_items.visible is no longer read: it repeated what those two already decide.
 -- Changing a delivery price never touches platos.precio.
 -- The old per-category surcharge is folded into the delivery price of the businesses that used it.
+-- Pages published before this change keep working: "items" has only what is offered outside, with
+-- delivery_surcharge, as they expect; "all_items" adds the dishes only tables see.
 -- delivery_surcharges stays as an unused column because installed apps still write it.
 
 CREATE OR REPLACE FUNCTION public.digital_menu_zones_valid(p_zones jsonb)
@@ -101,6 +103,7 @@ DECLARE
   v_settings       public.digital_menu_settings%ROWTYPE;
   v_tenant         public.tenants%ROWTYPE;
   v_items          jsonb;
+  v_online_items   jsonb;
   v_cantidad_mesas integer;
   v_use_calendar   boolean;
   v_today          date;
@@ -160,6 +163,8 @@ BEGIN
       'image_url',       NULLIF(trim(COALESCE(dmi.image_url, '')), ''),
       'price',           p.precio,
       'delivery_price',  CASE WHEN v_settings.delivery_pricing = 'menu' THEN COALESCE(dmi.precio, p.precio) ELSE p.precio END,
+      -- Read by pages published before delivery_price existed.
+      'delivery_surcharge', CASE WHEN v_settings.delivery_pricing = 'menu' THEN GREATEST(COALESCE(dmi.precio, p.precio) - p.precio, 0) ELSE 0 END,
       -- Offered to customers outside the restaurant. Tables see every active dish.
       'online',          CASE
                            WHEN v_use_calendar THEN p.id = ANY(v_today_ids)
@@ -192,6 +197,11 @@ BEGIN
     AND p.disponible IS TRUE
     AND (v_settings.sucursal_id IS NULL OR p.sucursal_id IS NULL OR p.sucursal_id = v_settings.sucursal_id);
 
+  SELECT COALESCE(jsonb_agg(e.item ORDER BY e.pos), '[]'::jsonb)
+  INTO v_online_items
+  FROM jsonb_array_elements(v_items) WITH ORDINALITY e(item, pos)
+  WHERE (e.item->>'online')::boolean;
+
   -- Resolve table count: prefer sucursal-level when the menu is sucursal-scoped
   IF v_settings.sucursal_id IS NOT NULL THEN
     SELECT COALESCE(
@@ -221,7 +231,9 @@ BEGIN
       'delivery_pricing', v_settings.delivery_pricing,
       'delivery_zones',   CASE WHEN v_settings.delivery_pricing = 'zones' THEN v_settings.delivery_zones ELSE '[]'::jsonb END
     ),
-    'items',           v_items,
+    'items',           v_online_items,
+    -- Omitted when it would repeat the same list.
+    'all_items',       CASE WHEN jsonb_array_length(v_online_items) < jsonb_array_length(v_items) THEN v_items END,
     'cantidad_mesas',  v_cantidad_mesas,
     'contact',         v_public_contact
   );

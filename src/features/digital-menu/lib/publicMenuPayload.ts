@@ -13,8 +13,10 @@ export const formatCurrency = (value: number, code: string) =>
   }).format(value || 0);
 
 export function asMenuPayload(value: unknown): PublicMenuPayload {
-  const payload = value as Partial<PublicMenuPayload> | null;
-  const rawItems = Array.isArray(payload?.items) ? payload.items : [];
+  // "all_items" comes only when tables see dishes that are not offered outside.
+  const payload = value as (Partial<PublicMenuPayload> & { all_items?: unknown }) | null;
+  const listed = Array.isArray(payload?.all_items) ? payload.all_items : payload?.items;
+  const rawItems = Array.isArray(listed) ? listed : [];
   const items = withParsedModifierGroups<PublicMenuItem>(rawItems);
 
   return {
