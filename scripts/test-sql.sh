@@ -57,6 +57,7 @@ docker cp supabase/migrations/20261110180000_public_menu_service.sql "$CONTAINER
 docker cp supabase/migrations/20261114210000_menu_delivery_orders.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
 docker cp supabase/migrations/20261201190000_menu_modifier_groups.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
 docker cp supabase/migrations/20261201200000_digital_menu_modifiers.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
+docker cp supabase/migrations/20261231150000_company_orders_negative_dish_ids.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
 docker cp supabase/migrations/20261221120000_delivery_category_surcharge.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
 docker cp supabase/migrations/20261208150000_tenant_user_sales_access.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
 docker cp test/sql/corporate_menu_links.test.sql "$CONTAINER_NAME":/workspace/test/sql/
