@@ -1454,7 +1454,7 @@ function AppLayoutContent() {
         <ConfirmModal
           open={showLogoutConfirm}
           title="Cerrar Sesión"
-          message="¿Seguro que querés cerrar sesión completamente y borrar la memoria de este dispositivo?"
+          message="¿Seguro que quieres cerrar sesión completamente y borrar la memoria de este dispositivo?"
           confirmLabel="Cerrar Sesión"
           variant="primary"
           onConfirm={async () => {
