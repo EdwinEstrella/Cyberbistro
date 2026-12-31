@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
-import { registrarPagoCxC } from "../lib/accountsReceivableService";
+import type { InvoiceDebt } from "../lib/invoiceDebts";
+import { registrarPagoCxC, registrarPagoFactura } from "../lib/accountsReceivableService";
 import {
   Select,
   SelectContent,
@@ -8,27 +9,13 @@ import {
   SelectValue,
 } from "../../../shared/ui/select";
 
-interface CuentaCobrarRow {
-  id: string;
-  tenant_id: string;
-  sucursal_id: string | null;
-  factura_id: string | null;
-  customer_id: string;
-  monto_total: number;
-  monto_pagado: number;
-  fecha_emision: string;
-  fecha_vencimiento: string;
-  estado: "pendiente" | "parcial" | "pagada";
-  observacion: string | null;
-}
-
 interface RegistrarPagoCxCModalProps {
   isOpen: boolean;
   onClose: () => void;
   tenantId: string | null;
   activeSucursalId: string | null;
   userId: string | null;
-  selectedCuenta: CuentaCobrarRow;
+  selectedCuenta: InvoiceDebt;
   clienteNombre: string;
   cicloAbierto: boolean;
   onSuccess: (message: string) => void;
@@ -81,15 +68,19 @@ export function RegistrarPagoCxCModal({
 
     setSaving(true);
     try {
-      await registrarPagoCxC({
+      const payment = {
         tenantId,
         sucursalId: activeSucursalId,
         usuarioId: userId,
-        cuentaCobrarId: selectedCuenta.id,
         monto: amountVal,
         metodoPago: paymentForm.metodoPago,
         notas: paymentForm.notas.trim(),
-      });
+      };
+      if (selectedCuenta.partes.length > 1 && selectedCuenta.factura_id) {
+        await registrarPagoFactura({ ...payment, facturaId: selectedCuenta.factura_id });
+      } else {
+        await registrarPagoCxC({ ...payment, cuentaCobrarId: selectedCuenta.id });
+      }
 
       onSuccess("Abono registrado correctamente.");
       onClose();

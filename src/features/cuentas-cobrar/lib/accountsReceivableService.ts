@@ -1,4 +1,6 @@
 import { enqueueLocalWrite, readLocalMirror, getDeviceId } from "../../../shared/lib/localFirst";
+import { supabase } from "../../../shared/lib/supabase";
+import { splitPayment } from "./invoiceDebts";
 import { executeReceivablesCommandLocally } from "../../../shared/lib/receivablesUiAdapter";
 
 /** True on desktop where the SQLite receivables bridge is available. */
@@ -14,6 +16,69 @@ export interface PaymentInput {
   monto: number;
   metodoPago: "efectivo" | "tarjeta" | "transferencia" | "digital";
   notas?: string;
+}
+
+/** Cash needs an open cycle, because it goes into the drawer. Other methods carry no cycle. */
+async function cashCycleId(
+  tenantId: string,
+  sucursalId: string | null,
+  metodoPago: PaymentInput["metodoPago"]
+): Promise<string> {
+  if (metodoPago !== "efectivo") return "";
+  const cycles = await readLocalMirror<{
+    id: string;
+    closed_at: string | null;
+    sucursal_id: string | null;
+    opened_at: string;
+  }>(tenantId, "cierres_operativos");
+
+  const active = cycles
+    .filter((c) => !c.closed_at && (c.sucursal_id === sucursalId || !c.sucursal_id))
+    .sort((a, b) => b.opened_at.localeCompare(a.opened_at))[0];
+
+  if (!active) {
+    throw new Error("No hay un ciclo operativo abierto para registrar un pago en efectivo.");
+  }
+  return active.id;
+}
+
+/**
+ * Pays a consolidated invoice (one invoice, many orders) with a single payment.
+ * The balances are read again from the server, and every piece goes in one insert:
+ * either the whole payment is saved or nothing is. The server recomputes each debt.
+ */
+export async function registrarPagoFactura(
+  input: Omit<PaymentInput, "cuentaCobrarId"> & { facturaId: string }
+): Promise<void> {
+  const { tenantId, sucursalId, usuarioId, facturaId, monto, metodoPago, notas } = input;
+  const cycleId = await cashCycleId(tenantId, sucursalId, metodoPago);
+
+  const { data: debts, error } = await supabase
+    .from("cuentas_cobrar")
+    .select("id, monto_total, monto_pagado, fecha_emision")
+    .eq("tenant_id", tenantId)
+    .eq("factura_id", facturaId)
+    .neq("estado", "anulada");
+  if (error) throw new Error(`No se pudo leer la deuda: ${error.message}`);
+
+  const fechaPago = new Date().toISOString();
+  const { error: insertError } = await supabase.from("cxc_pagos").insert(
+    splitPayment(debts ?? [], monto).map((part) => ({
+      id: crypto.randomUUID(),
+      tenant_id: tenantId,
+      sucursal_id: sucursalId,
+      cuenta_cobrar_id: part.cuentaCobrarId,
+      monto: part.monto,
+      fecha_pago: fechaPago,
+      metodo_pago: metodoPago,
+      notas: notas || null,
+      cycle_id: cycleId || null,
+      created_by_auth_user_id: usuarioId,
+      created_at: fechaPago,
+    }))
+  );
+  if (insertError) throw new Error(`No se pudo guardar el pago: ${insertError.message}`);
+  void window.electronAPI?.triggerSync?.().catch(() => undefined);
 }
 
 export async function registrarPagoCxC(input: PaymentInput): Promise<{ pagoId: string }> {
@@ -54,25 +119,7 @@ export async function registrarPagoCxC(input: PaymentInput): Promise<{ pagoId: s
   }
 
   // 2. Active cycle validation for cash payments
-  let activeCycleId = "";
-
-  if (metodoPago === "efectivo") {
-    const activeCycleRows = await readLocalMirror<{
-      id: string;
-      closed_at: string | null;
-      sucursal_id: string | null;
-      opened_at: string;
-    }>(tenantId, "cierres_operativos");
-    
-    const activeCycle = activeCycleRows
-      .filter(c => !c.closed_at && (c.sucursal_id === sucursalId || !c.sucursal_id))
-      .sort((a, b) => b.opened_at.localeCompare(a.opened_at))[0];
-
-    if (!activeCycle) {
-      throw new Error("No hay un ciclo operativo abierto para registrar un pago en efectivo.");
-    }
-    activeCycleId = activeCycle.id;
-  }
+  const activeCycleId = await cashCycleId(tenantId, sucursalId, metodoPago);
 
   // 3. Write the payment. On desktop, SQLite is the local-first engine: the
   // command inserts the cxc_pago and updates the local debt balance, and its

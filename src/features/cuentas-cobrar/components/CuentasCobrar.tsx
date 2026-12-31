@@ -10,6 +10,7 @@ import { readLocalInvoices } from "../../billing/lib/invoicesLocal";
 import { readLocalCierres } from "../../cierre/lib/cierresLocal";
 import { listCustomers } from "../../clientes/lib/customers";
 import { supabase } from "../../../shared/lib/supabase";
+import { groupDebtsByInvoice, groupPayments, type DebtRow as CuentaCobrarRow, type InvoiceDebt } from "../lib/invoiceDebts";
 import { RegistrarPagoCxCModal } from "./RegistrarPagoCxCModal";
 import { DetalleCuentaCobrarModal } from "./DetalleCuentaCobrarModal";
 import { fetchBatchCompanyCreditUsed } from "../../menu-links/lib/creditRepo";
@@ -24,20 +25,6 @@ interface CustomerRow {
 interface FacturaRow {
   id: string;
   numero_factura: number | null;
-}
-
-interface CuentaCobrarRow {
-  id: string;
-  tenant_id: string;
-  sucursal_id: string | null;
-  factura_id: string | null;
-  customer_id: string;
-  monto_total: number;
-  monto_pagado: number;
-  fecha_emision: string;
-  fecha_vencimiento: string;
-  estado: "pendiente" | "parcial" | "pagada";
-  observacion: string | null;
 }
 
 interface CxcPagoRow {
@@ -81,7 +68,7 @@ export function CuentasCobrar() {
   const [activeTab, setActiveTab] = useState<'pendientes' | 'pagadas' | 'pagos'>('pendientes');
 
   // Data state
-  const [cuentas, setCuentas] = useState<CuentaCobrarRow[]>([]);
+  const [cuentas, setCuentas] = useState<InvoiceDebt[]>([]);
   const [pagos, setPagos] = useState<CxcPagoRow[]>([]);
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [facturas, setFacturas] = useState<FacturaRow[]>([]);
@@ -93,13 +80,13 @@ export function CuentasCobrar() {
 
   // Payment Modal state
   const [showPayModal, setShowPayModal] = useState(false);
-  const [selectedCuenta, setSelectedCuenta] = useState<CuentaCobrarRow | null>(null);
+  const [selectedCuenta, setSelectedCuenta] = useState<InvoiceDebt | null>(null);
 
   // Details Modal state
   const [showDetailModal, setShowDetailModal] = useState(false);
-  const [detailCuenta, setDetailCuenta] = useState<CuentaCobrarRow | null>(null);
+  const [detailCuenta, setDetailCuenta] = useState<InvoiceDebt | null>(null);
 
-  function openDetailModal(cuenta: CuentaCobrarRow) {
+  function openDetailModal(cuenta: InvoiceDebt) {
     setDetailCuenta(cuenta);
     setShowDetailModal(true);
   }
@@ -146,8 +133,9 @@ export function CuentasCobrar() {
         ciclosData = cyRes.data || [];
       }
 
-      setCuentas(cuentasData);
-      setPagos(pagosData.sort((a, b) => b.fecha_pago.localeCompare(a.fecha_pago)));
+      setCuentas(groupDebtsByInvoice(cuentasData));
+      const invoiceByDebt = new Map(cuentasData.map((c) => [c.id, c.factura_id]));
+      setPagos(groupPayments(pagosData, (id) => invoiceByDebt.get(id)).sort((a, b) => b.fecha_pago.localeCompare(a.fecha_pago)));
       setCustomers(customersData);
       setFacturas(facturasData);
 
@@ -207,7 +195,7 @@ export function CuentasCobrar() {
     }).sort((a, b) => a.fecha_vencimiento.localeCompare(b.fecha_vencimiento));
   }, [cuentas, activeTab]);
 
-  function openAbonarModal(cuenta: CuentaCobrarRow) {
+  function openAbonarModal(cuenta: InvoiceDebt) {
     setSelectedCuenta(cuenta);
     setShowPayModal(true);
   }

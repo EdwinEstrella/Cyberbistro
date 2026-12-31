@@ -3,20 +3,7 @@ import { X, Receipt, DollarSign, Calendar, Info } from "lucide-react";
 import { shouldReadLocalFirst } from "../../../shared/lib/localFirst";
 import { readLocalCxcPagos } from "../../billing/lib/accountsLocal";
 import { supabase } from "../../../shared/lib/supabase";
-
-interface CuentaCobrarRow {
-  id: string;
-  tenant_id: string;
-  sucursal_id: string | null;
-  factura_id: string | null;
-  customer_id: string;
-  monto_total: number;
-  monto_pagado: number;
-  fecha_emision: string;
-  fecha_vencimiento: string;
-  estado: "pendiente" | "parcial" | "pagada";
-  observacion: string | null;
-}
+import { groupPayments, type InvoiceDebt } from "../lib/invoiceDebts";
 
 interface CxcPagoRow {
   id: string;
@@ -33,7 +20,7 @@ interface DetalleCuentaCobrarModalProps {
   isOpen: boolean;
   onClose: () => void;
   tenantId: string | null;
-  cuenta: CuentaCobrarRow | null;
+  cuenta: InvoiceDebt | null;
   clienteNombre: string;
   facturaNumero: string;
 }
@@ -82,17 +69,21 @@ export function DetalleCuentaCobrarModal({
 
         if (useLocal) {
           const allPagos = (await readLocalCxcPagos(currentTenantId)) as unknown as CxcPagoRow[];
-          data = allPagos.filter(d => d.cuenta_cobrar_id === currentCuenta.id);
+          const ids = new Set(currentCuenta.partes.map((parte) => parte.id));
+          data = allPagos.filter((pago) => ids.has(pago.cuenta_cobrar_id));
         } else {
-          const res = await supabase
-            .from("cxc_pagos")
-            .select("*")
-            .eq("cuenta_cobrar_id", currentCuenta.id);
+          const res =
+            currentCuenta.partes.length > 1 && currentCuenta.factura_id
+              ? await supabase
+                  .from("cxc_pagos")
+                  .select("*, cuentas_cobrar!inner(factura_id)")
+                  .eq("cuentas_cobrar.factura_id", currentCuenta.factura_id)
+              : await supabase.from("cxc_pagos").select("*").eq("cuenta_cobrar_id", currentCuenta.id);
           if (res.error) throw res.error;
           data = res.data || [];
         }
 
-        setPagos(data.sort((a, b) => b.fecha_pago.localeCompare(a.fecha_pago)));
+        setPagos(groupPayments(data, () => currentCuenta.factura_id).sort((a, b) => b.fecha_pago.localeCompare(a.fecha_pago)));
       } catch (err: any) {
         setError(err.message || "Error al cargar el historial de cobros.");
       } finally {
