@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import { useSucursal } from "../../app/context/SucursalContext";
 import { useAuth, ensureAuthSessionFresh } from "../../shared/hooks/useAuth";
 import { supabase } from "../../shared/lib/supabase";
@@ -17,6 +18,7 @@ import {
   rejectDigitalOrder,
 } from "./lib/cancelDigitalOrder";
 import { acceptDigitalOrder } from "./lib/acceptDigitalOrder";
+import { fetchOrderInvoices, isChargeableOrder } from "./lib/chargeDigitalOrder";
 import { mapAcceptOrderError } from "./lib/acceptOrderErrors";
 import { countByStatus, ORDER_FILTERS, type OrderFilter } from "./lib/orderFilters";
 import { sortOrdersForQueue } from "./lib/orderQueue";
@@ -61,10 +63,13 @@ function describeCancel(target: CancelTarget | null): { title: string; message: 
 export function Pedidos() {
   const { tenantId, loading: authLoading, tenantAccessValidated } = useAuth();
   const { activeSucursalId } = useSucursal();
+  const navigate = useNavigate();
   const kitchenEnabled = useKitchenEnabled(tenantId);
   const [settings, setSettings] = useState<MenuSettings | null>(null);
   const [orders, setOrders] = useState<DigitalOrder[]>([]);
   const [orderItems, setOrderItems] = useState<DigitalOrderItem[]>([]);
+  /** Invoice number per charged order. Null until it is known: without it nothing can be charged twice by mistake. */
+  const [orderInvoices, setOrderInvoices] = useState<ReadonlyMap<string, number> | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<OrderFilter>("pending");
   const visibleOrders = useMemo(
@@ -147,6 +152,11 @@ export function Pedidos() {
       }
       let loadedOrderItems: DigitalOrderItem[] = [];
 
+      const invoices = await fetchOrderInvoices(tenantId, orderIds).catch((error) => {
+        console.error("[Pedidos] No se pudo leer qué pedidos están cobrados:", error);
+        return null;
+      });
+
       if (orderIds.length > 0) {
         const orderItemsRes = await supabase
           .from("digital_order_items")
@@ -161,6 +171,7 @@ export function Pedidos() {
       setSettings((settingsRes.data as MenuSettings | null) ?? null);
       setOrders(loadedOrders);
       setOrderItems(loadedOrderItems);
+      setOrderInvoices(invoices);
       setLoading(false);
     },
     [activeSucursalId, tenantId, tenantAccessValidated]
@@ -409,6 +420,12 @@ export function Pedidos() {
                   creditUsed={creditUsedMap[extractOrderLinkInfo(order).customerId || ""] || 0}
                   busy={busyIds.has(order.id)}
                   isOffline={isOffline}
+                  invoiceNumber={orderInvoices?.get(order.id) ?? null}
+                  onCharge={
+                    orderInvoices && isChargeableOrder(order)
+                      ? () => navigate("/dashboard", { state: { chargeDigitalOrderId: order.id } })
+                      : undefined
+                  }
                   onAccept={() => void acceptOrder(order)}
                   onCancelOrder={() => setToCancel({ order })}
                   onCancelItem={(item) => setToCancel({ order, item })}

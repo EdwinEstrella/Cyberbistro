@@ -115,7 +115,7 @@ echo "Executing tenant user sales access test suite..."
 docker exec "$CONTAINER_NAME" createdb -U postgres test_tenant_user_sales_access
 docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d test_tenant_user_sales_access -v ON_ERROR_STOP=1 -f test/sql/tenant_user_sales_access.test.sql
 
-for suite in rls_initplan_performance atomic_checkout retire_b_series menu_sold_out_and_empty_calendar; do
+for suite in rls_initplan_performance atomic_checkout retire_b_series menu_sold_out_and_empty_calendar charge_digital_orders; do
   echo "Executing $suite test suite..."
   docker exec "$CONTAINER_NAME" createdb -U postgres "test_$suite"
   docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d "test_$suite" -v ON_ERROR_STOP=1 -f "test/sql/$suite.test.sql"

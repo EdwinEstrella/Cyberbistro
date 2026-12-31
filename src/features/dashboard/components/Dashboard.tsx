@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
 import { toast } from "sonner";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import svgPaths from "../../../imports/svg-qgatbhef3k";
 import { useVentaCartSearch } from "../../../app/context/VentaCartSearchContext";
 import { useSucursal } from "../../../app/context/SucursalContext";
@@ -20,6 +20,13 @@ import { getThermalPrintSettings } from "../../../shared/lib/thermalStorage";
 import { printThermalHtml } from "../../../shared/lib/thermalPrint";
 import { printKitchenComanda } from "../lib/printKitchenComanda";
 import { printDispatchSlip } from "../../../shared/lib/dispatchSlip";
+import {
+  buildCartFromOrder,
+  loadOrderToCharge,
+  orderChargeNote,
+  type OrderToCharge,
+} from "../../pedidos/lib/chargeDigitalOrder";
+import { mapAcceptOrderError } from "../../pedidos/lib/acceptOrderErrors";
 import { loadTenantKitchenSettings } from "../../../shared/lib/tenantKitchenSettings";
 import { printLocalInvoiceReceipt } from "../../../shared/lib/localInvoiceReceipt";
 import { gateFiscalPrint, isEcfInvoiceDocument } from "../../../shared/lib/fiscalPrintGate";
@@ -159,6 +166,7 @@ export function Dashboard() {
   const { tenantId, user, rol, salesAccessGranted, plan, loading: authLoading } = useAuth();
   const { activeSucursalId, loading: sucursalLoading } = useSucursal();
   const location = useLocation();
+  const navigate = useNavigate();
   const { theme } = useTheme();
   const { formatMoney, currencySymbol } = useTenantCurrency();
   const isDark = theme === "dark";
@@ -168,6 +176,8 @@ export function Dashboard() {
   const [menuLoadError, setMenuLoadError] = useState(false);
   const [mesas, setMesas] = useState<MesaBasic[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
+  /** Digital order being charged. Its cart is locked: it must match what the customer ordered. */
+  const [orderToCharge, setOrderToCharge] = useState<OrderToCharge | null>(null);
   const [pickerTarget, setPickerTarget] = useState<{
     mode: "add" | "edit";
     plato: Plato;
@@ -517,6 +527,35 @@ export function Dashboard() {
     setSelectedMesa(mesaToSelect);
   }, [mesas, location.state, location.key]);
 
+  // "Cobrar" in Pedidos opens Venta with the accepted order ready to charge.
+  useEffect(() => {
+    const orderId = (location.state as { chargeDigitalOrderId?: string } | null)?.chargeDigitalOrderId;
+    if (!orderId || !tenantId || !activeSucursalId || menuLoading) return;
+    if (handledNavigationRef.current === location.key) return;
+    handledNavigationRef.current = location.key;
+    void loadOrderToCharge(orderId, tenantId, activeSucursalId)
+      .then((result) => {
+        if (!result.ok) {
+          toast.error(result.message);
+          return;
+        }
+        setSelectedMesa(null);
+        setMesaConsumos([]);
+        setIsTakeout(true);
+        setOrderToCharge(result.order);
+        setCart(buildCartFromOrder(result.order.items, platos));
+      })
+      .catch((error) => toast.error(mapAcceptOrderError(error)))
+      // A page reload must not bring back an order that was already handled.
+      .finally(() => navigate(location.pathname, { replace: true, state: null }));
+  }, [location.state, location.key, location.pathname, tenantId, activeSucursalId, menuLoading, platos, navigate]);
+
+  function leaveOrderToCharge() {
+    setOrderToCharge(null);
+    setCart([]);
+    setIsTakeout(false);
+  }
+
   const categoryOrder = menuCategories.map((category) => category.nombre);
   const categoryColorMap = useMemo(
     () => new Map(menuCategories.map((category) => [category.nombre, category.color])),
@@ -575,6 +614,10 @@ export function Dashboard() {
     hasCartItems || hasCuentaEnMesa;
 
   function handleDishTap(plato: Plato) {
+    if (orderToCharge) {
+      toast("Cobra o quita el pedido digital antes de agregar otros platos.");
+      return;
+    }
     const action = resolveDishTapAction(plato, groupsForDish(plato.id));
     if (action.type === "open_picker") {
       setPickerTarget({
@@ -983,7 +1026,7 @@ export function Dashboard() {
         return;
       }
       setTakeoutCustomer(null);
-      setTakeoutCustomerName("");
+      setTakeoutCustomerName(orderToCharge?.customerName ?? "");
       setCashReceivedInput("");
       setMesaConsumos([]);
       resetSkipFiscal();
@@ -1143,6 +1186,13 @@ export function Dashboard() {
       return;
     }
 
+    const saleKind = orderToCharge ? orderChargeNote(orderToCharge) : null;
+    const typedNote = orderNotes.trim();
+    const saleNote = saleKind
+      ? [typedNote, saleKind].filter(Boolean).join(" · ")
+      : typedNote
+        ? `${typedNote} (Para llevar)`
+        : "Para llevar";
     const localFacturaId = crypto.randomUUID();
     const nowIso = new Date().toISOString();
     let numeroFactura: number;
@@ -1206,7 +1256,8 @@ export function Dashboard() {
       fiscal_status: ncfPart?.ecfType ? "pending_offline" : null,
       fiscal_document_id: ecfDocumentId,
       mesa_numero: 0,
-      notas: orderNotes.trim() ? `${orderNotes.trim()} (Para llevar)` : "Para llevar",
+      notas: saleNote,
+      ...(orderToCharge ? { digital_order_id: orderToCharge.id } : {}),
     };
     if (ncfPart) {
       facturaData.ncf = ncfPart.ncf;
@@ -1280,7 +1331,9 @@ export function Dashboard() {
     // Checkout must not wait for a cloud kitchen-status probe. The local mirror is
     // the authoritative operational snapshot; absent data preserves the legacy
     // default of accepting the order.
-    if (kitchenEnabled) {
+    if (orderToCharge) {
+      // The kitchen already got this order when it was accepted.
+    } else if (kitchenEnabled) {
       const kitchenItems = cart.filter((i) => i.plato.va_a_cocina !== false);
       if (kitchenItems.length > 0) {
         const localCocina = await readLocalMirror<{ activa?: boolean; sucursal_id?: string | null }>(tenantId, "cocina_estado").catch(() => []);
@@ -1416,6 +1469,10 @@ export function Dashboard() {
 
     chargedCartRef.current = cart;
     setCart([]);
+    if (orderToCharge) {
+      setOrderToCharge(null);
+      setIsTakeout(false);
+    }
     setTakeoutCustomer(null);
     setTakeoutCustomerName("");
     setCashReceivedInput("");
@@ -1635,8 +1692,27 @@ export function Dashboard() {
             </span>
           </div>
 
+          {orderToCharge && (
+            <div className="mt-3 flex items-center gap-3 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2">
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="font-bold text-foreground">{orderChargeNote(orderToCharge)}</p>
+                <p className="truncate text-muted-foreground">
+                  {orderToCharge.customerName} · ya está en cocina
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={leaveOrderToCharge}
+                disabled={charging}
+                className="min-h-11 shrink-0 cursor-pointer rounded-lg border border-border bg-muted px-3 text-sm font-semibold text-foreground disabled:opacity-50"
+              >
+                Dejar para después
+              </button>
+            </div>
+          )}
+
           {/* Botones */}
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-[12px] mt-3 sm:mt-[16px]">
+          <div className={`${orderToCharge ? "hidden" : "flex"} flex-wrap items-center justify-center gap-2 sm:gap-[12px] mt-3 sm:mt-[16px]`}>
             {/* Mesa selector */}
             <div className="relative">
               <button
@@ -1867,7 +1943,7 @@ export function Dashboard() {
 
           {cart.map((item) => {
             const cc = getCatColor(item.plato.categoria);
-            const canEditOptions = groupsForDish(item.plato.id).length > 0;
+            const canEditOptions = !orderToCharge && groupsForDish(item.plato.id).length > 0;
             return (
               <div key={item.lineId} className="flex gap-[12px]">
                 {/* Category color indicator */}
@@ -1914,7 +1990,7 @@ export function Dashboard() {
                         )}
                       </div>
                     )}
-                    <button
+                    {!orderToCharge && <button
                       type="button"
                       onClick={() => removeItem(item.lineId)}
                       aria-label={`Eliminar ${item.plato.nombre}`}
@@ -1923,11 +1999,11 @@ export function Dashboard() {
                       <svg fill="none" viewBox="0 0 8.16667 8.16667" className="size-[8px]">
                         <path d={svgPaths.p2317cf00} fill="#FF716C" fillOpacity="0.6" />
                       </svg>
-                    </button>
+                    </button>}
                   </div>
                   <div className="flex items-center justify-between pt-[4px]">
-                    {/* Quantity control */}
-                    <div className="bg-background dark:bg-[#131313] flex gap-[10px] items-center px-[10px] py-[5px] rounded-[6px] border border-black/10 dark:border-[rgba(72,72,71,0.3)]">
+                    {/* Quantity control: the quantities of a digital order are the ones the customer asked for */}
+                    <div className={`${orderToCharge ? "invisible" : ""} bg-background dark:bg-[#131313] flex gap-[10px] items-center px-[10px] py-[5px] rounded-[6px] border border-black/10 dark:border-[rgba(72,72,71,0.3)]`}>
                       <button
                         type="button"
                         onClick={() => changeQty(item.lineId, -1)}

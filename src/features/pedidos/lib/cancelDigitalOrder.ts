@@ -106,5 +106,5 @@ export function getCancelOrderWarning(order: DigitalOrder): string {
   if (order.order_type === "in_store") {
     return `Los platos siguen en la cuenta de la mesa ${order.mesa_numero ?? ""}: quitalos también desde Mesas.`;
   }
-  return "Si ya lo cobraste, la factura no se anula sola.";
+  return "Si la cocina ya lo está preparando, avísale.";
 }
