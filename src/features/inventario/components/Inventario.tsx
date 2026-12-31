@@ -171,9 +171,9 @@ export function Inventario() {
       setPlatos((platosData as PlatoRow[]).sort((a, b) => a.nombre.localeCompare(b.nombre)));
       setProducciones(useLocalProd ? (prodData as ProduccionRow[]).sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()).slice(0, 40) : (prodData as ProduccionRow[]));
       
-      if (platosData.length > 0 && selectedPlatoId === "") {
-        setSelectedPlatoId(platosData[0].id);
-      }
+      // Every reload runs this: only pick a dish when none is selected, or the next ingredient would
+      // be added to another dish.
+      if (platosData.length > 0) setSelectedPlatoId((current) => (current === "" ? platosData[0].id : current));
     } catch (err: any) {
       setMessage(err.message || "Error al cargar inventario");
     } finally {
