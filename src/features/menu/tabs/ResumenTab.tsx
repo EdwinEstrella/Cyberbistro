@@ -28,7 +28,7 @@ const QUICK_ACCESS_CARDS: ReadonlyArray<{
   {
     tab: "envio",
     title: "Envío",
-    desc: "Sin cargo, por zona o con sus propios precios.",
+    desc: "Un solo precio, envío por zona o dos precios.",
     icon: Truck,
   },
   {

@@ -10,9 +10,9 @@ import type { DigitalMenuSettings } from "../../menu-links/lib/publicMenuCalenda
 import { readZoneDrafts, saveDeliverySettings, type ZoneDraft } from "../lib/deliverySettings";
 
 const OPTIONS: { id: DeliveryPricing; title: string; desc: string; Icon: typeof Truck }[] = [
-  { id: "free", title: "Sin cargo aparte", desc: "El que pide con envío paga lo mismo que en el local.", Icon: Truck },
-  { id: "zones", title: "Por zona", desc: "Mismos precios del local, más el envío de la zona que elija el cliente.", Icon: MapPin },
-  { id: "menu", title: "Menú de envío con sus precios", desc: "Tú pones el precio de cada plato para envío. No se cobra nada aparte.", Icon: Tag },
+  { id: "free", title: "Un solo precio", desc: "Con envío se paga lo mismo que en el local. Ej.: 250 en los dos.", Icon: Truck },
+  { id: "zones", title: "Un solo precio, más el envío por zona", desc: "El envío se suma aparte, según el sector. Ej.: 250 del plato + 50 por llevarlo al Centro.", Icon: MapPin },
+  { id: "menu", title: "Dos precios: local y envío", desc: "Cada plato tiene su precio en el local y otro con envío. Ej.: 250 en el local, 275 con envío.", Icon: Tag },
 ];
 
 const newZone = (): ZoneDraft => ({ id: crypto.randomUUID(), name: "", fee: "" });
@@ -157,8 +157,8 @@ export function EnvioTab({
 
       {pricing === "menu" && ownDishCount === 0 && (
         <p className="rounded-[10px] border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-          Tu menú de envío está vacío: después de guardar, copia tus platos ({missingCount}) en Platos.
-          Hasta entonces no se puede pedir con envío ni para recoger.
+          Después de guardar, ve a Platos y copia tus {missingCount} platos: ahí pones el precio con envío.
+          Hasta que lo hagas, nadie puede pedir con envío ni para recoger.
         </p>
       )}
 
