@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   rpc: vi.fn(),
   printKitchenComanda: vi.fn(),
   printDispatchSlip: vi.fn(),
+  blocked: vi.fn(),
 }));
 
 vi.mock("../../../shared/lib/supabase", () => ({
@@ -35,6 +36,7 @@ vi.mock("../../../shared/lib/supabase", () => ({
     },
   },
 }));
+vi.mock("../../cierre/lib/openCycle", () => ({ tableOrderBlockedReason: m.blocked }));
 vi.mock("../../dashboard/lib/printKitchenComanda", () => ({ printKitchenComanda: m.printKitchenComanda }));
 vi.mock("../../../shared/lib/dispatchSlip", () => ({ printDispatchSlip: m.printDispatchSlip }));
 
@@ -57,12 +59,20 @@ describe("acceptDigitalOrder", () => {
     m.calls.length = 0;
     vi.clearAllMocks();
     m.rpc.mockResolvedValue({ error: null });
+    m.blocked.mockResolvedValue(null);
     m.printKitchenComanda.mockResolvedValue(undefined);
     m.printDispatchSlip.mockResolvedValue(null);
     m.results = {
       "digital_orders.update": { data: { id: "o1" } },
       "comandas.insert": { data: { id: "c1", numero_comanda: 9 } },
     };
+  });
+
+  it("leaves a table order pending while the register is closed", async () => {
+    m.blocked.mockResolvedValue("caja cerrada");
+    expect(await run({ order_type: "in_store", mesa_numero: 4 })).toEqual({ ok: false, message: "caja cerrada" });
+    expect(m.calls).toEqual([]);
+    expect(m.printKitchenComanda).not.toHaveBeenCalled();
   });
 
   it("creates the comanda and prints that same row once", async () => {

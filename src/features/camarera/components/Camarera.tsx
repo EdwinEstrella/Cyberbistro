@@ -18,6 +18,7 @@ import { useSucursal } from "../../../app/context/SucursalContext";
 import { buildOrderWrites, persistOrderWrites, splitCartByDestination } from "../../pos/lib/orderWrites";
 import { useKitchenEnabled } from "../../../shared/lib/tenantKitchenSettings";
 import { loadTenantBillingSettings } from "../../../shared/lib/tenantBillingSettings";
+import { tableOrderBlockedReason } from "../../cierre/lib/openCycle";
 import { printDispatchSlip } from "../../../shared/lib/dispatchSlip";
 import {
   optionsFingerprint,
@@ -446,6 +447,13 @@ export function Camarera() {
     if (!tenantId || !selectedMesa || cart.length === 0 || !canEditSelectedMesa) return;
     setSending(true);
     setMessage("");
+
+    const blocked = await tableOrderBlockedReason(tenantId, activeSucursalId);
+    if (blocked) {
+      setMessage(blocked);
+      setSending(false);
+      return;
+    }
 
     const { kitchenItems } = splitCartByDestination(cart, kitchenEnabled);
 

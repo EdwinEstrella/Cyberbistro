@@ -5,29 +5,6 @@ import svgPaths from "../../../imports/svg-qgatbhef3k";
 import { useVentaCartSearch } from "../../../app/context/VentaCartSearchContext";
 import { useSucursal } from "../../../app/context/SucursalContext";
 
-// Checks if there is an open operational cycle for the tenant and sucursal
-async function hasOpenCycle(tenantId: string, sucursalId: string | null): Promise<boolean> {
-  if (!sucursalId) return false;
-  try {
-    const snapshot = await getLocalFirstStatusSnapshot(tenantId);
-    const localMode = snapshot.status === "history_complete" || snapshot.status === "ready_history_syncing";
-    if (localMode) {
-      const cycles = await readLocalCierres(tenantId, { sucursalId });
-      return cycles.some(c => !c.closed_at && (c.sucursal_id === sucursalId || !c.sucursal_id || c.sucursal_id === "main-process-default"));
-    }
-  } catch { /* fall through to online */ }
-  const { data, error } = await supabase
-    .from("cierres_operativos")
-    .select("id, sucursal_id")
-    .eq("tenant_id", tenantId)
-    .is("closed_at", null);
-  if (error) {
-    console.warn("Error checking open cycle:", error);
-    return false;
-  }
-  return (data && (data as any[]).some(c => c.sucursal_id === sucursalId || !c.sucursal_id || c.sucursal_id === "main-process-default"));
-}
-
 import { useLiveTables } from "../../../shared/hooks/useLiveTables";
 import { applyOpenAccounts } from "../lib/openAccounts";
 import { supabase } from "../../../shared/lib/supabase";
@@ -69,7 +46,7 @@ import { type FiscalMode } from "../../../shared/lib/fiscalTypes";
 import { resolveActiveFiscalMode, runFiscalEngine, buildEcfDocumentWrites } from "../../../shared/lib/fiscalEngine";
 import { resolveInitialSkipFiscal, resolveTogglesAfterSkipChange, shouldRunCheckoutFiscal } from "../../../shared/lib/checkoutFiscalSkip";
 import { getLocalFirstStatusSnapshot, readLocalMirror, readLocalOutbox, getDeviceId, shouldReadLocalFirst, LOCAL_NCF_RESERVED_PAYLOAD_FLAG, type LocalFirstWrite } from "../../../shared/lib/localFirst";
-import { readLocalCierres } from "../../cierre/lib/cierresLocal";
+import { hasOpenCycle, tableOrderBlockedReason } from "../../cierre/lib/openCycle";
 import { readLocalPlatos, readLocalMenuCategories } from "../../soporte/lib/catalogLocal";
 import { readLocalMesasEstado, readLocalConsumos, saveLocalConsumos, saveLocalComanda, deleteLocalConsumo } from "../../../shared/lib/ordersLocal";
 import { commitCheckout } from "../../../shared/lib/checkoutCommit";
@@ -885,6 +862,13 @@ export function Dashboard() {
     const tid = tenantId;
     setSending(true);
     setKitchenClosed(false);
+
+    const blocked = await tableOrderBlockedReason(tid, activeSucursalId);
+    if (blocked) {
+      toast.error(blocked);
+      setSending(false);
+      return;
+    }
 
     // Separar items: cocina vs directo
     const { kitchenItems } = splitCartByDestination(cart, kitchenEnabled);
