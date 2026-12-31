@@ -80,7 +80,7 @@ describe("PublicMenuSettingsForm", () => {
     expect(html).toContain("Correo para recibir sugerencias");
     expect(html).toContain("sugerencias@mirestaurante.com");
     expect(html).toContain(
-      "Si lo dejás vacío, las sugerencias se guardan en el sistema pero no se envían por correo."
+      "Si lo dejas vacío, las sugerencias se guardan en el sistema pero no se envían por correo."
     );
   });
 

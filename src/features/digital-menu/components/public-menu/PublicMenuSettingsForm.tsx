@@ -151,7 +151,7 @@ const contactFieldConfigs: ContactFieldConfig[] = [
     type: "email",
     autoComplete: "off",
     helperText:
-      "Si lo dejás vacío, las sugerencias se guardan en el sistema pero no se envían por correo.",
+      "Si lo dejas vacío, las sugerencias se guardan en el sistema pero no se envían por correo.",
   },
 ];
 

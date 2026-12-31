@@ -356,7 +356,7 @@ export function Pedidos() {
                 Pedidos entrantes
               </h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                Respondé pedidos entrantes desde el menú público o corporativo.
+                Responde pedidos entrantes desde el menú público o corporativo.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

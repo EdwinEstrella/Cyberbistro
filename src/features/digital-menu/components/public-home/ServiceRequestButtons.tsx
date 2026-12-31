@@ -7,7 +7,7 @@ export interface ServiceRequestButtonsProps {
 }
 
 export const WAITER_UNAVAILABLE_HINT =
-  "No hay meseros conectados ahora. Pedí la cuenta o avisá en caja.";
+  "No hay meseros conectados ahora. Pide la cuenta o avisa en caja.";
 
 /**
  * Quick action buttons for in-table service requests ("Llamar al mesero" & "Pedir la cuenta").
