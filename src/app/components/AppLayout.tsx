@@ -683,25 +683,28 @@ function AppLayoutContent() {
       }
     };
 
-    let registration: ReturnType<typeof tenantRealtimeSubscriptionManager.acquire> | null = null;
-    void (async () => {
-      const cloudDown = await isDesktopCloudUnavailable().catch(() => false);
-      if (!navigator.onLine || cloudDown || cancelled) return;
-
-      registration = tenantRealtimeSubscriptionManager.acquire(rtChannel, {
+    // Subscribed even when starting offline: the manager keeps retrying until the cloud is back.
+    const registration = tenantRealtimeSubscriptionManager.acquire(
+      rtChannel,
+      {
         INSERT_digital_order: handleDigitalOrderInsert,
         UPDATE_digital_order: handleDigitalOrderEvent,
         DELETE_digital_order: handleDigitalOrderEvent,
         postgres_changes: () => {
-          void window.electronAPI?.triggerSync?.();
+          void window.electronAPI?.triggerSync?.()?.catch(() => undefined);
         },
-      });
-      void registration.ready.catch((e: unknown) => console.warn("[AppLayout] Realtime connect failed:", e));
-    })();
+      },
+      (status) => {
+        if (status !== "SUBSCRIBED") return;
+        // Changes made while disconnected were not announced.
+        void loadPendingCount();
+        void window.electronAPI?.triggerSync?.()?.catch(() => undefined);
+      }
+    );
 
     return () => {
       cancelled = true;
-      registration?.release();
+      registration.release();
     };
   }, [tenantId, tenantAccessValidated]);
   const localFirst = useLocalFirstBootstrap(tenantId, tenantAccessValidated);

@@ -156,7 +156,7 @@ export async function deleteLocalComanda(
 
 export async function readLocalConsumos(
   tenantId: string,
-  options?: { sucursalId?: string | null; comandaId?: string | null; mesaNumero?: number | null; unpaidOnly?: boolean }
+  options?: { sucursalId?: string | null; comandaId?: string | null; mesaNumero?: number | null; unpaidOnly?: boolean; /** Tell a failed read from an empty account. */ throwOnError?: boolean }
 ): Promise<Array<Record<string, unknown>>> {
   const api = getElectronAPI();
   if (api?.listConsumos) {
@@ -185,7 +185,8 @@ export async function readLocalConsumos(
   if (options?.mesaNumero != null) q = q.eq("mesa_numero", options.mesaNumero);
   if (options?.unpaidOnly) q = q.neq("estado", "pagado");
   q = q.order("created_at", { ascending: true });
-  const { data } = await q;
+  const { data, error } = await q;
+  if (error && options?.throwOnError) throw error;
   return (data || []).map((r: Record<string, unknown>) => ({
     ...r,
     opciones: parseConsumoOpciones(r.opciones),
@@ -210,6 +211,28 @@ export async function saveLocalConsumo(
     ? await supabase.from("consumos").upsert([row], { onConflict: "id" })
     : await supabase.from("consumos").update(row).eq("id", row.id).eq("tenant_id", tenantId);
   if (error) console.warn("[ordersLocal] saveLocalConsumo web error:", error);
+}
+
+/**
+ * Saves the dishes of one order together: online it is a single request, so the account never
+ * shows half an order. It throws when they were not saved, because an unsaved dish is never charged.
+ */
+export async function saveLocalConsumos(
+  tenantId: string,
+  payloads: Array<Record<string, unknown>>
+): Promise<void> {
+  if (payloads.length === 0) return;
+  if (getElectronAPI()?.saveConsumo) {
+    await Promise.all(payloads.map((payload) => saveLocalConsumo(tenantId, payload)));
+    return;
+  }
+  const rows = payloads.map((payload) => ({
+    ...payload,
+    tenant_id: tenantId,
+    opciones: parseConsumoOpciones(payload.opciones),
+  }));
+  const { error } = await supabase.from("consumos").upsert(rows, { onConflict: "id" });
+  if (error) throw new Error(`No se pudieron guardar los platos en la cuenta: ${error.message}`);
 }
 
 export async function deleteLocalConsumo(
