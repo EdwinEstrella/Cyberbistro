@@ -340,8 +340,8 @@ export const courseModules: CourseModule[] = [
     ],
   },
   {
-    title: "Cuadrar el negocio",
-    description: "Gastos, cierre de caja y ayuda.",
+    title: "Equipo y empresas",
+    description: "Lo que pagas cada quincena y las empresas que te compran a cuenta.",
     lessons: [
       {
         number: 11,
@@ -383,15 +383,39 @@ export const courseModules: CourseModule[] = [
       },
       {
         number: 12,
-        slug: "cierre",
-        title: "Cierre de caja y analíticas",
-        description: "Cuadra el efectivo y entiende tus números.",
+        slug: "empresas",
+        title: "Empresas y enlaces personalizados",
+        description: "Crea el enlace de cada empresa, escoge sus platos y sus empleados, y cobra todo en un solo corte.",
       },
+    ],
+  },
+  {
+    title: "Cuadrar el negocio",
+    description: "Cierre de caja, reportes, correcciones y ayuda.",
+    lessons: [
       {
         number: 13,
+        slug: "cierre",
+        title: "Cierre de caja",
+        description: "Cobra lo pendiente, cuenta la gaveta y cierra el día con su reporte.",
+      },
+      {
+        number: 14,
+        slug: "analiticas",
+        title: "Analíticas y reporte 607",
+        description: "Busca cualquier factura, compara tus días y mira quién te debe.",
+      },
+      {
+        number: 15,
+        slug: "anular",
+        title: "Anular una venta y notas de crédito",
+        description: "Qué hacer cuando te equivocas en una venta ya cobrada.",
+      },
+      {
+        number: 16,
         slug: "soporte",
         title: "Soporte y dudas comunes",
-        description: "Qué hacer cuando algo no sale como esperabas.",
+        description: "Accesos de tu equipo, códigos de las mesas y qué hacer si algo falla.",
       },
     ],
   },
