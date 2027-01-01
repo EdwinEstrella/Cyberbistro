@@ -218,6 +218,7 @@ $$;
 \i supabase/migrations/20261114210000_menu_delivery_orders.sql
 \i supabase/migrations/20261201190000_menu_modifier_groups.sql
 \i supabase/migrations/20261201200000_digital_menu_modifiers.sql
+\i supabase/migrations/20261231150000_company_orders_negative_dish_ids.sql
 
 -- 4. Test Assertion Helper
 CREATE OR REPLACE FUNCTION test_assert(p_cond boolean, p_msg text)
@@ -515,4 +516,39 @@ BEGIN
   SELECT * INTO v_extra_item FROM public.digital_order_items
   WHERE order_id = (v_order_res->>'order_id')::uuid AND parent_item_id = v_main_item.id;
   PERFORM test_assert(FOUND AND v_extra_item.price_snapshot = 60.00, 'Legacy child extra row preserved');
+END $$;
+
+-- Dishes created on a restaurant computer have a negative id: the link must accept them,
+-- as a dish and as an extra, and still refuse negative quantities.
+DO $$
+DECLARE
+  v_t uuid := gen_random_uuid();
+  v_s uuid := gen_random_uuid();
+  v_m uuid := gen_random_uuid();
+  v_res jsonb;
+  v_ok boolean := false;
+BEGIN
+  INSERT INTO public.tenants (id, nombre_negocio, plan, activa) VALUES (v_t, 'Negativos', 'empresarial', true);
+  INSERT INTO public.sucursales (id, tenant_id) VALUES (v_s, v_t);
+  INSERT INTO public.cierres_operativos (tenant_id, sucursal_id, opened_at, closed_at) VALUES (v_t, v_s, now(), NULL);
+  INSERT INTO public.menus (id, tenant_id, sucursal_id, name, schedule_mode) VALUES (v_m, v_t, v_s, 'M', 'recurring');
+  INSERT INTO public.platos (id, nombre, precio, categoria, disponible, is_extra, tenant_id, sucursal_id) VALUES
+    (-1000000901, 'Local', 200, 'Principales', true, false, v_t, v_s),
+    (-1000000902, 'Extra local', 50, 'Extras', true, true, v_t, v_s);
+  INSERT INTO public.menu_items (tenant_id, menu_id, plato_id, weekdays, sort_order) VALUES
+    (v_t, v_m, -1000000901, '{1,2,3,4,5,6,7}', 0),
+    (v_t, v_m, -1000000902, '{1,2,3,4,5,6,7}', 1);
+  INSERT INTO public.menu_links (tenant_id, sucursal_id, menu_id, label, link_type, token, allow_extras, enabled)
+  VALUES (v_t, v_s, v_m, 'L', 'public', 'tok-negativos', true, true);
+
+  v_res := public.create_order_by_link('tok-negativos', 'Ana', NULL,
+    '[{"plato_id":-1000000901,"quantity":2,"extras":[{"plato_id":-1000000902,"quantity":1}]}]'::jsonb, 'neg-1');
+  PERFORM test_assert((v_res->>'total')::numeric = 450, 'Link accepts dishes and extras with negative ids');
+
+  BEGIN
+    PERFORM public.create_order_by_link('tok-negativos', 'Ana', NULL, '[{"plato_id":-1000000901,"quantity":-2}]'::jsonb, 'neg-2');
+  EXCEPTION WHEN OTHERS THEN
+    v_ok := SQLERRM = 'INVALID_ITEMS';
+  END;
+  PERFORM test_assert(v_ok, 'Negative quantities are still refused');
 END $$;

@@ -35,54 +35,14 @@ function build(mode: PublicMenuMode, deliveryDraft?: DeliveryDraft | null, custo
   });
 }
 
-describe("asMenuPayload delivery_surcharge", () => {
-  it("maps delivery_surcharge to deliverySurcharge and normalizes invalid values to 0", () => {
-    const parsed = asMenuPayload({
-      settings: null,
-      items: [
-        {
-          id: "m1",
-          plato_id: 10,
-          name: "Pollo guisado",
-          description: null,
-          image_url: null,
-          price: 300,
-          category: "Platos Fuertes",
-          sort_order: 1,
-          delivery_surcharge: 25,
-        },
-        {
-          id: "m2",
-          plato_id: 11,
-          name: "Agua",
-          description: null,
-          image_url: null,
-          price: 50,
-          category: "Bebidas",
-          sort_order: 2,
-          delivery_surcharge: -5,
-        },
-        {
-          id: "m3",
-          plato_id: 12,
-          name: "Sopa",
-          description: null,
-          image_url: null,
-          price: 40,
-          category: "Sopas",
-          sort_order: 3,
-        },
-      ],
-      cantidad_mesas: 0,
-      contact: {},
-    });
+describe("asMenuPayload all_items", () => {
+  const dish = (plato_id: number, online: boolean) => ({ id: String(plato_id), plato_id, name: "Plato", price: 10, online });
 
-    expect(parsed.items[0].deliverySurcharge).toBe(25);
-    expect(parsed.items[1].deliverySurcharge).toBe(0);
-    expect(parsed.items[2].deliverySurcharge).toBe(0);
-    expect(
-      "delivery_surcharge" in (parsed.items[0] as unknown as Record<string, unknown>)
-    ).toBe(false);
+  it("prefers the full list and falls back to items", () => {
+    const items = [dish(1, true)];
+    const full = asMenuPayload({ items, all_items: [...items, dish(2, false)] });
+    expect(full.items.map((item) => item.plato_id)).toEqual([1, 2]);
+    expect(asMenuPayload({ items, all_items: null }).items.map((item) => item.plato_id)).toEqual([1]);
   });
 });
 

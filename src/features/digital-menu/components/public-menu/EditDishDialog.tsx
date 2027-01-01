@@ -9,6 +9,8 @@ export interface EditDishDialogProps {
   uploadingImage?: boolean;
   onImageUpload?: (file: File) => Promise<string | null>;
   onClose: () => void;
+  /** Takes the dish out of the delivery menu. */
+  onRemove?: () => void | Promise<void>;
   onSubmit: (values: DishCustomFieldsInput) => void | Promise<void>;
 }
 
@@ -18,6 +20,7 @@ export function EditDishDialog({
   uploadingImage = false,
   onImageUpload,
   onClose,
+  onRemove,
   onSubmit,
 }: EditDishDialogProps) {
   const [editDisplayName, setEditDisplayName] = useState(
@@ -30,7 +33,10 @@ export function EditDishDialog({
     customItem?.image_url || ""
   );
 
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+
   useEffect(() => {
+    setConfirmingRemove(false);
     if (editingPlato) {
       setEditDisplayName(customItem?.display_name || editingPlato.nombre);
       setEditDescription(customItem?.description || "");
@@ -82,6 +88,15 @@ export function EditDishDialog({
         />
 
         <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
+          {onRemove && (
+            <button
+              type="button"
+              onClick={() => (confirmingRemove ? void onRemove() : setConfirmingRemove(true))}
+              className="mr-auto py-2 text-xs font-semibold text-destructive hover:underline cursor-pointer"
+            >
+              {confirmingRemove ? "Sí, quitarlo" : "Quitar del menú de envío"}
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}

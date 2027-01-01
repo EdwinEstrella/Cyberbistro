@@ -55,7 +55,7 @@ export function DebtLockedGate({
   const title = debtMessage?.title ?? "Servicio deshabilitado";
   const message =
     debtMessage?.message ??
-    `El servicio está deshabilitado por pago pendiente. Contactá a soporte para reactivarlo.`;
+    `El servicio está deshabilitado por pago pendiente. Contacta a soporte para reactivarlo.`;
   const amountFormatted = formatDebtAmount(debt.amount ?? 0, debt.currency);
 
   const handleVerify = async () => {

@@ -11,6 +11,8 @@ import { isPlanAtLeast } from "../../shared/lib/planFeatures";
 import {
   canAccessCocinaRoute,
   normalizeTenantRol,
+  canSell,
+  isAppRouteAllowed,
   hasSalesAccess,
   showAjustesInSidebar,
   showSoporteInSidebar,
@@ -48,7 +50,7 @@ import {
 } from "../../shared/lib/tenantDebtAvailability";
 import { tenantRealtimeSubscriptionManager } from "../../shared/lib/tenantRealtimeSubscriptionManager";
 import { canCommitTenantAsyncState } from "../../shared/lib/tenantAccessGuard";
-import { IncomingOrderPrompt } from "../../features/pedidos/components/IncomingOrderPrompt";
+import { AttentionCenter } from "./AttentionCenter";
 import { useWaiterPresencePublisher } from "../../features/digital-menu/hooks/useWaiterPresencePublisher";
 
 import { canUseFeature, type Feature } from "../../shared/lib/planFeatures";
@@ -1163,12 +1165,12 @@ function AppLayoutContent() {
                   }}
                   title={
                      visiblePendingOrdersCount > 0
-                       ? `Tenés ${visiblePendingOrdersCount} pedido(s) pendiente(s)`
+                       ? `Tienes ${visiblePendingOrdersCount} pedido(s) pendiente(s)`
                       : "Notificaciones"
                   }
                   aria-label={
                      visiblePendingOrdersCount > 0
-                       ? `Tenés ${visiblePendingOrdersCount} pedido(s) pendiente(s). Tocá para ver detalles.`
+                       ? `Tienes ${visiblePendingOrdersCount} pedido(s) pendiente(s). Toca para ver detalles.`
                       : "Notificaciones"
                   }
                   className="relative w-[16px] h-[20px] shrink-0 border-none bg-transparent p-0 cursor-pointer"
@@ -1204,18 +1206,18 @@ function AppLayoutContent() {
           </div>
         </div>
       </div>
-      {routerLocation.pathname === "/dashboard" &&
-        tenantId &&
+      {tenantId &&
         tenantAccessValidated &&
         activeSucursalId &&
         !isDebtLocked &&
-        hasSalesAccess(rol, salesAccessGranted) &&
+        canSell(rol, salesAccessGranted) &&
         canUseFeature(plan, "digital_menu") && (
-          <IncomingOrderPrompt
+          <AttentionCenter
             key={`${tenantId}:${activeSucursalId}`}
             tenantId={tenantId}
             sucursalId={activeSucursalId}
-            onOpenPedidos={() => navigate("/pedidos")}
+            pathname={routerLocation.pathname}
+            canOpenPedidos={isAppRouteAllowed(rol, "/pedidos", salesAccessGranted)}
           />
         )}
       {upsellType !== null && (
@@ -1260,7 +1262,7 @@ function AppLayoutContent() {
               <p className="font-['Inter',sans-serif] text-[#adaaaa] text-[13.5px] leading-relaxed">
                 {upsellType === "plan_superior" && (
                   <>
-                    Para acceder a esta funcionalidad necesitás subir a un plan superior al actual. Subí de nivel y desbloqueá herramientas de gestión avanzadas.
+                    Para acceder a esta funcionalidad necesitas subir a un plan superior al actual. Sube de nivel y desbloquea herramientas de gestión avanzadas.
                   </>
                 )}
                 {upsellType === "inventario" && (
@@ -1452,7 +1454,7 @@ function AppLayoutContent() {
         <ConfirmModal
           open={showLogoutConfirm}
           title="Cerrar Sesión"
-          message="¿Seguro que querés cerrar sesión completamente y borrar la memoria de este dispositivo?"
+          message="¿Seguro que quieres cerrar sesión completamente y borrar la memoria de este dispositivo?"
           confirmLabel="Cerrar Sesión"
           variant="primary"
           onConfirm={async () => {

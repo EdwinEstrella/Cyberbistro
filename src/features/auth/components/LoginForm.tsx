@@ -519,7 +519,7 @@ export function Login() {
                           id="saved-login-account"
                           className="min-w-0 flex-1 rounded-[8px] border border-[#484847] bg-[#131313] px-3 py-3 font-['Inter',sans-serif] text-[13px] text-white outline-none focus:border-[#ff906d] h-[44px]"
                         >
-                          <SelectValue placeholder="Elegí una cuenta" />
+                          <SelectValue placeholder="Elige una cuenta" />
                         </SelectTrigger>
                         <SelectContent className="rounded-[8px] border border-[#484847] bg-[#131313] text-white">
                           {savedAccounts.map((account) => (

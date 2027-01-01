@@ -104,7 +104,7 @@ export function PartySizePicker({ value, onChange }: PartySizePickerProps) {
         >
           <div className="flex flex-col">
             <span className="font-semibold text-[#fafafa]">Grupo grande (7 - 99):</span>
-            <span className="text-[11px] text-[#adaaaa]">Usá los botones para ajustar</span>
+            <span className="text-[11px] text-[#adaaaa]">Usa los botones para ajustar</span>
           </div>
 
           <div className="flex items-center gap-2">

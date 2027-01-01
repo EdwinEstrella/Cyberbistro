@@ -99,7 +99,8 @@ function UsuariosPanel() {
       
       setDeletingId(null);
       if (error) {
-        alert(`Error al eliminar: ${error.message}`);
+        setSuccess("");
+        setError(`No se pudo eliminar el usuario: ${error.message}`);
       } else {
         await loadUsers();
       }
@@ -107,7 +108,7 @@ function UsuariosPanel() {
   }
 
   async function handleCreate() {
-    if (!email.trim() || !password.trim() || selectedBranchIds.length === 0) { setError("Completá los campos y asigná al menos una sucursal."); return; }
+    if (!email.trim() || !password.trim() || selectedBranchIds.length === 0) { setError("Completa los campos y asigna al menos una sucursal."); return; }
     if (!tenantId || !tenantUser?.email) return;
 
     const staffEmail = email.trim();
@@ -151,7 +152,7 @@ function UsuariosPanel() {
         });
         if (signInError || !signInData.user?.id) {
           const signInConn = signInError ? formatSupabaseConnectivityError(signInError) : null;
-          setError(signInConn ?? `El correo ${staffEmail} ya está registrado en el sistema. Verificá la contraseña ingresada.`);
+          setError(signInConn ?? `El correo ${staffEmail} ya está registrado en el sistema. Verifica la contraseña ingresada.`);
           setCreating(false);
           return;
         }
@@ -170,7 +171,7 @@ function UsuariosPanel() {
         });
         if (signInError || !signInData.user?.id) {
           const signInConn = signInError ? formatSupabaseConnectivityError(signInError) : null;
-          setError(signInConn ?? `El correo ${staffEmail} ya está registrado en el sistema. Verificá la contraseña ingresada.`);
+          setError(signInConn ?? `El correo ${staffEmail} ya está registrado en el sistema. Verifica la contraseña ingresada.`);
           setCreating(false);
           return;
         }
@@ -263,7 +264,7 @@ function UsuariosPanel() {
                </div>
                <fieldset className="flex flex-col gap-2 rounded-xl border border-black/10 bg-muted/20 p-3 dark:border-white/10">
                  <legend className="px-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Sucursales asignadas</legend>
-                 {sucursales.length === 0 ? <p className="text-xs text-destructive">Creá una sucursal activa antes de registrar personal.</p> : sucursales.map((branch) => (
+                 {sucursales.length === 0 ? <p className="text-xs text-destructive">Crea una sucursal activa antes de registrar personal.</p> : sucursales.map((branch) => (
                    <label key={branch.id} className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
                      <input type="checkbox" checked={selectedBranchIds.includes(branch.id)} onChange={(event) => setSelectedBranchIds((ids) => event.target.checked ? [...ids, branch.id] : ids.filter((id) => id !== branch.id))} />
                      {branch.nombre}
@@ -320,7 +321,7 @@ function ChangePasswordCard() {
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault();
     if (!user?.email || !currentPassword || !newPassword) {
-      setError("Completá ambos campos");
+      setError("Completa ambos campos");
       return;
     }
     setLoading(true);
@@ -362,7 +363,7 @@ function ChangePasswordCard() {
     <div className="bg-card rounded-[24px] border border-black/10 dark:border-white/10 p-6 sm:p-8 shadow-sm h-fit flex flex-col gap-6">
       <h2 className="font-['Space_Grotesk'] text-xl font-bold text-foreground">Cambiar Contraseña</h2>
       <p className="text-xs text-muted-foreground leading-relaxed mb-6">
-        Ingresá tu contraseña actual para verificar tu identidad y luego elegí la nueva.
+        Escribe tu contraseña actual para verificar tu identidad y luego elige la nueva.
       </p>
       
       <form onSubmit={handleChangePassword} className="flex flex-col gap-4 max-w-md">
@@ -439,7 +440,7 @@ function MesasPanel() {
 
   async function handleSave() {
     if (!tenantId) return;
-    if (cantidad < 1 || cantidad > 100) { alert("Máximo 100 mesas."); return; }
+    if (cantidad < 1 || cantidad > 100) { setStatus({ type: "error", message: "Escribe un número entre 1 y 100." }); return; }
     setSaving(true);
     setStatus(null);
     const { error } = await saveCantidadMesas(tenantId, cantidad);
@@ -448,11 +449,9 @@ function MesasPanel() {
       console.error("[MesasPanel] Failed to save cantidad_mesas", error);
       const message = error.message || "No se pudo guardar la configuración.";
       setStatus({ type: "error", message });
-      alert(message);
     } else {
       console.info("[MesasPanel] Saved cantidad_mesas", { tenantId, cantidad });
       setStatus({ type: "success", message: "Configuración guardada." });
-      alert("Configuración guardada.");
     }
   }
 

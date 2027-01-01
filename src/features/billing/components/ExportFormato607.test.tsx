@@ -82,7 +82,7 @@ describe("ExportFormato607View presentational component", () => {
         selectedMonth="2026-08"
         monthOptions={dummyMonthOptions}
         loading={false}
-        errorMessage="No se pudieron cargar las facturas del período. Verificá tu conexión e intentá de nuevo."
+        errorMessage="No se pudieron cargar las facturas del período. Verifica tu conexión e intenta de nuevo."
         successMessage={null}
         summary={null}
         onMonthChange={noop}
@@ -90,7 +90,7 @@ describe("ExportFormato607View presentational component", () => {
       />
     );
 
-    expect(html).toContain("No se pudieron cargar las facturas del período. Verificá tu conexión e intentá de nuevo.");
+    expect(html).toContain("No se pudieron cargar las facturas del período. Verifica tu conexión e intenta de nuevo.");
     expect(html).not.toContain("Formato 607 generado con");
     expect(html).not.toContain("Resumen General de Facturas de Consumo");
   });

@@ -1,5 +1,6 @@
 import { supabase } from "../../../shared/lib/supabase";
 import { printDispatchSlip } from "../../../shared/lib/dispatchSlip";
+import { tableOrderBlockedReason } from "../../cierre/lib/openCycle";
 import { printKitchenComanda } from "../../dashboard/lib/printKitchenComanda";
 import { mapAcceptOrderError } from "./acceptOrderErrors";
 import { buildComandaItemsFromOrderItems, buildComandaNotas } from "./comandaLines";
@@ -31,6 +32,11 @@ export async function acceptDigitalOrder(input: AcceptDigitalOrderInput): Promis
   const isCompany = order.order_type === "company";
   const isInStore = order.order_type === "in_store" && order.mesa_numero !== null;
   const companyName = isCompany ? extractOrderLinkInfo(order).companyName : null;
+
+  if (isInStore) {
+    const blocked = await tableOrderBlockedReason(tenantId, sucursalId);
+    if (blocked) return { ok: false, message: blocked };
+  }
 
   const claimError = isCompany ? await claimCompanyOrder(order) : await claimOrder(order, sucursalId);
   if (claimError) return { ok: false, message: claimError };

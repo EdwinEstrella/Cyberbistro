@@ -167,7 +167,7 @@ export function AjustesFacturacionTab({
             </Field>
             {isEcfActive && (
               <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-                El modo fiscal está gestionado por el asistente de facturación electrónica. Para cambiarlo o desactivarlo, usá el asistente en la pestaña Facturación electrónica.
+                El modo fiscal está gestionado por el asistente de facturación electrónica. Para cambiarlo o desactivarlo, usa el asistente en la pestaña Facturación electrónica.
               </p>
             )}
           </div>

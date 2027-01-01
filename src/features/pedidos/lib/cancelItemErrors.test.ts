@@ -17,7 +17,7 @@ describe('cancelItemErrors', () => {
   describe('mapCancelItemError', () => {
     it('maps ORDER_ALREADY_INVOICED correctly', () => {
       expect(mapCancelItemError(new Error('ORDER_ALREADY_INVOICED'))).toBe(
-        'Este pedido ya fue facturado; para corregirlo emití una nota de crédito.'
+        'Este pedido ya fue facturado; para corregirlo emite una nota de crédito.'
       );
     });
 
@@ -44,13 +44,13 @@ describe('cancelItemErrors', () => {
 
     it('maps UNAUTHORIZED correctly', () => {
       expect(mapCancelItemError({ message: 'UNAUTHORIZED' })).toBe(
-        'No tenés permisos para modificar este pedido.'
+        'No tienes permisos para modificar este pedido.'
       );
     });
 
     it('maps network errors correctly', () => {
       expect(mapCancelItemError(new TypeError('Failed to fetch'))).toBe(
-        'Error de conexión al cancelar el ítem. Verificá tu internet.'
+        'Error de conexión al cancelar el ítem. Verifica tu internet.'
       );
     });
   });

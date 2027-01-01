@@ -168,7 +168,7 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
       />
     );
 
-    expect(html).toContain("El QR de esta mesa no es válido; podés pedir para llevar.");
+    expect(html).toContain("El QR de esta mesa no es válido; puedes pedir para llevar.");
   });
 
   it("does not render invalid QR notice in takeout mode when invalidMesa is false", () => {
@@ -200,7 +200,7 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
       />
     );
 
-    expect(html).not.toContain("El QR de esta mesa no es válido; podés pedir para llevar.");
+    expect(html).not.toContain("El QR de esta mesa no es válido; puedes pedir para llevar.");
   });
 
   it("shows 'Mesa 3' in the top bar in table mode", () => {
@@ -473,30 +473,17 @@ describe("PublicMenuOrderScreen app-shell layout", () => {
     expect(htmlEmptyCart).not.toContain('data-testid="floating-cart-bar"');
   });
 
-  it("adds the delivery surcharge to line totals and floating total only when home delivery is selected", () => {
-    const cartLine: CartLine = {
-      ...sampleItems[0],
-      lineId: "101::::",
-      quantity: 2,
-      deliverySurcharge: 25,
-    };
-
+  it("charges the same dish price for pickup and home delivery", () => {
+    const cartLine: CartLine = { ...sampleItems[0], lineId: "101::::", quantity: 2 };
     const deliveryHtml = renderScreen({
       cart: [cartLine],
       delivery: { mode: "delivery", lat: null, lng: null, reference: "Casa azul" },
       onDeliveryChange: vi.fn(),
     });
 
-    // 2 * (350 + 25) = 750
-    expect(deliveryHtml).toContain("DOP $750.00");
-    expect(deliveryHtml).toContain("Incluye recargo por entrega a domicilio");
-
-    const pickupHtml = renderScreen({ cart: [cartLine] });
-
-    // 2 * 350 = 700
-    expect(pickupHtml).toContain("DOP $700.00");
-    expect(pickupHtml).not.toContain("DOP $750.00");
-    expect(pickupHtml).not.toContain("Incluye recargo por entrega a domicilio");
+    expect(deliveryHtml).toContain("DOP $700.00");
+    expect(renderScreen({ cart: [cartLine] })).toContain("DOP $700.00");
+    expect(deliveryHtml).not.toContain("ecargo");
   });
 
   it("renders restaurant name at 16px and open/closed status in header", () => {

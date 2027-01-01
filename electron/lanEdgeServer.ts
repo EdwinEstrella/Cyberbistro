@@ -268,7 +268,7 @@ export async function startLanEdgeServer(options: StartLanEdgeServerOptions): Pr
     if (!fs.existsSync(filePath)) {
       sendJson(response, 503, {
         ok: false,
-        error: 'La interfaz local todavía no está compilada. Ejecutá npm run build.',
+        error: 'La interfaz local todavía no está compilada. Ejecuta npm run build.',
       })
       return
     }

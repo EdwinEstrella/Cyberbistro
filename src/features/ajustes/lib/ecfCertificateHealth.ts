@@ -64,10 +64,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const ACTION_HINTS: Record<CertificateHealthAction, string> = {
   none: "",
-  request_new: "Solicitá un certificado nuevo a la entidad certificadora y cargalo aquí.",
-  reenter_password: "Volvé a escribir la contraseña del certificado y subilo de nuevo.",
-  upload_again: "Subí el archivo .p12 otra vez.",
-  contact_support: "Contactá a soporte e indicá este mensaje.",
+  request_new: "Solicita un certificado nuevo a la entidad certificadora y cárgalo aquí.",
+  reenter_password: "Vuelve a escribir la contraseña del certificado y súbelo de nuevo.",
+  upload_again: "Sube el archivo .p12 otra vez.",
+  contact_support: "Contacta a soporte e indica este mensaje.",
 };
 
 /** dd/mm/yyyy in UTC so the date does not shift with the device time zone. */
@@ -295,7 +295,7 @@ export function evaluateCertificateHealth(input: CertificateHealthInput): Certif
     return build(
       "warning",
       "SIGNER_NOT_REPRESENTATIVE",
-      "El certificado es de otra persona distinta al representante registrado. Verificá que esté autorizada como firmante en la DGII.",
+      "El certificado es de otra persona distinta al representante registrado. Verifica que esté autorizada como firmante en la DGII.",
       "none",
     );
   }

@@ -74,7 +74,7 @@ export function ServicesTab({
           </h2>
           <p className="text-xs text-[#adaaaa]">
             {isTableMode
-              ? "Todo lo que necesitás durante tu visita"
+              ? "Todo lo que necesitas durante tu visita"
               : "Canales de contacto y ubicación"}
           </p>
         </div>

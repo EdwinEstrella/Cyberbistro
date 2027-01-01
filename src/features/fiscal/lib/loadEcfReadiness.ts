@@ -42,7 +42,7 @@ export async function loadEcfActivationReadiness(args: {
     return {
       result: {
         ready: false,
-        missing: [{ code: "ISSUER", message: "No se pudieron leer los datos fiscales del negocio. Verificá tu conexión e intentá de nuevo." }],
+        missing: [{ code: "ISSUER", message: "No se pudieron leer los datos fiscales del negocio. Verifica tu conexión e intenta de nuevo." }],
       },
     };
   }
@@ -50,7 +50,7 @@ export async function loadEcfActivationReadiness(args: {
     return {
       result: {
         ready: false,
-        missing: [{ code: "CERTIFICATE", message: "No se pudo consultar el certificado digital. Verificá tu conexión e intentá de nuevo." }],
+        missing: [{ code: "CERTIFICATE", message: "No se pudo consultar el certificado digital. Verifica tu conexión e intenta de nuevo." }],
       },
     };
   }

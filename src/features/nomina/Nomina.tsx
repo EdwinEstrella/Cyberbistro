@@ -307,7 +307,7 @@ export function Nomina() {
       periodo: previewPayment.period,
       frecuencia: previewPayment.frequency,
       fechaPagoIso: paymentDateIso,
-      salarioBase: previewPayment.baseSalaryCents / 100,
+      salarioBase: previewPayment.periodSalaryCents / 100,
       adicionales: previewPayment.adjustmentsDeltaCents > 0 ? previewPayment.adjustmentsDeltaCents / 100 : 0,
       deducciones: previewPayment.adjustmentsDeltaCents < 0 ? Math.abs(previewPayment.adjustmentsDeltaCents) / 100 : 0,
       totalDebido: previewPayment.totalDueCents / 100,
@@ -426,7 +426,7 @@ export function Nomina() {
         .from("nomina_pagos")
         .select(`
           id, empleado_id, periodo, monto_base, total_bonos, total_descuentos,
-          monto_neto, monto_pagado, monto_pendiente, created_at,
+          monto_neto, monto_pagado, monto_pendiente, created_at, ajustes,
           nomina_empleados (id, nombre_completo, cargo, frecuencia_pago, salario_base_mensual)
         `)
         .order("created_at", { ascending: false });
@@ -452,7 +452,7 @@ export function Nomina() {
             totalDueCents: Number(cp.monto_neto || 0),
             amountPaidCents: Number(cp.monto_pagado || 0),
             pendingCents: Number(cp.monto_pendiente || 0),
-            receiptSnapshot: "",
+            receiptSnapshot: Array.isArray(cp.ajustes) && cp.ajustes.length > 0 ? JSON.stringify({ adjustments: cp.ajustes }) : "",
             createdAt: cp.created_at || new Date().toISOString(),
           } satisfies PayrollPaymentRecord;
         })
@@ -1653,7 +1653,7 @@ export function Nomina() {
                 {paymentContext && paymentContext.pendingCents <= 0 && (
                   <div className="p-3 rounded-[10px] bg-[rgba(89,238,80,0.1)] border border-[rgba(89,238,80,0.3)] text-[#59ee50] text-[12px] flex items-center gap-2">
                     <CheckCircle className="size-4 shrink-0" />
-                    <span>Este período ya fue liquidado en su totalidad. Para corregir o rehacer el pago, podés anular el recibo en la pestaña <b>Recibos de Nómina</b>.</span>
+                    <span>Este período ya fue liquidado en su totalidad. Para corregir o rehacer el pago, puedes anular el recibo en la pestaña <b>Recibos de Nómina</b>.</span>
                   </div>
                 )}
 

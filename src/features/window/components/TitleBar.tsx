@@ -366,12 +366,12 @@ export function TitleBar({
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setDropdownOpen(false);
-                                  showConfirm(`¿Estás seguro de que querés eliminar la sucursal "${suc.nombre}"?`, async () => {
+                                  showConfirm(`¿Estás seguro de que quieres eliminar la sucursal "${suc.nombre}"?`, async () => {
                                     const res = deleteSucursal
                                       ? await deleteSucursal(suc.id)
                                       : { success: false, error: "No hay contexto de sucursal disponible." };
                                     if (!res.success) {
-                                      alert(res.error);
+                                      toast.error(res.error ?? "No se pudo eliminar la sucursal.");
                                     }
                                   }, "Eliminar Sucursal");
                                 }}

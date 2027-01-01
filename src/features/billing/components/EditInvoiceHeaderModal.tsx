@@ -95,7 +95,7 @@ export function EditInvoiceHeaderModal({ invoice, tenantId, onClose, onSaved }: 
             <input
               id="edit-inv-ncf"
               type="text"
-              maxLength={11}
+              maxLength={13}
               placeholder="Ej: E320000000001"
               disabled={ncfLocked}
               value={form.ncf}

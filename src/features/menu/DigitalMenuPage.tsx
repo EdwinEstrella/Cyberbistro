@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { FeatureGuard } from "../../app/components/FeatureGuard";
@@ -12,20 +12,19 @@ import { usePublicMenuDishes } from "../digital-menu/hooks/usePublicMenuDishes";
 import { usePublicMenuSettings } from "../digital-menu/hooks/usePublicMenuSettings";
 import { usePublicMenuShare } from "../digital-menu/hooks/usePublicMenuShare";
 import { usePublicMenuTableQrs } from "../digital-menu/hooks/usePublicMenuTableQrs";
-import { collectDeliverySurchargeCategories } from "../digital-menu/lib/deliverySurcharges";
-import { getBusinessToday } from "../menu-links/lib/menuBusinessDate";
-import { fetchSoldOutForDate } from "../menu-links/lib/menuLinksRepo";
+import { parseDeliveryPricing } from "../digital-menu/lib/deliveryPricing";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import { DIGITAL_MENU_TABS, resolveDigitalMenuTab, type DigitalMenuTabId } from "./lib/digitalMenuTabs";
-import { buildWebDishes } from "./lib/webDishes";
+import { buildWebDishes, dishesNotInDigitalMenu } from "./lib/webDishes";
 import { AparienciaTab } from "./tabs/AparienciaTab";
 import { EnlaceTab } from "./tabs/EnlaceTab";
+import { EnvioTab } from "./tabs/EnvioTab";
 import { HorariosTab } from "./tabs/HorariosTab";
 import { PedidosTab } from "./tabs/PedidosTab";
 import { PlatosWebTab } from "./tabs/PlatosWebTab";
 import { ResumenTab } from "./tabs/ResumenTab";
 
-/** What customers see from their phone. Dishes and prices are managed in /carta. */
+/** What customers see from their phone. Dishes are created in /carta; here they get photos and, if wanted, a delivery price. */
 export function DigitalMenuPage() {
   const [searchParams] = useSearchParams();
   const tab = searchParams.get("tab");
@@ -48,9 +47,6 @@ function DigitalMenuWorkspace() {
   const { activeSucursalId } = useSucursal();
   const { formatMoney } = useTenantCurrency();
   const activeTab = resolveDigitalMenuTab(searchParams.get("tab"));
-
-  const [soldOutTodayIds, setSoldOutTodayIds] = useState<ReadonlySet<number>>(() => new Set());
-  const [soldOutVersion, setSoldOutVersion] = useState(0);
 
   const adminData = usePublicMenuAdminData({
     tenantId: tenantId ?? "",
@@ -80,24 +76,15 @@ function DigitalMenuWorkspace() {
     businessName: settingsHook.form.title || "Restaurante",
   });
 
-  useEffect(() => {
-    let active = true;
-    if (!tenantId) return;
-    fetchSoldOutForDate(tenantId, getBusinessToday())
-      .then((ids) => {
-        if (active) setSoldOutTodayIds(new Set(ids));
-      })
-      .catch(() => {
-        if (active) setSoldOutTodayIds(new Set());
-      });
-    return () => {
-      active = false;
-    };
-  }, [tenantId, soldOutVersion]);
-
+  const pricing = parseDeliveryPricing(settingsHook.settings?.delivery_pricing);
   const webDishes = useMemo(
-    () => buildWebDishes(dishesHook.platos, dishesHook.menuItems, soldOutTodayIds),
-    [dishesHook.platos, dishesHook.menuItems, soldOutTodayIds]
+    () => buildWebDishes(dishesHook.platos, dishesHook.menuItems, pricing),
+    [dishesHook.platos, dishesHook.menuItems, pricing]
+  );
+
+  const missingDishes = useMemo(
+    () => dishesNotInDigitalMenu(dishesHook.platos, dishesHook.menuItems),
+    [dishesHook.platos, dishesHook.menuItems]
   );
 
   const setActiveTab = useCallback(
@@ -120,32 +107,48 @@ function DigitalMenuWorkspace() {
   const enabled = settingsHook.form.enabled;
   const publicMenuUrl = enabled && shareHook.resolvedSlug ? shareHook.qrUrl : "";
   const openMenuEditor = (menuId: string) => navigate(`/menu-links/menus/${menuId}`);
-  const assignedMenuId = calendarHook.assignedMenu?.id ?? null;
 
   const renderTab = () => {
     switch (activeTab) {
       case "resumen":
         return (
           <ResumenTab
+            tableDishCount={dishesHook.platos.filter((plato) => plato.disponible).length}
             dishes={webDishes}
             digitalMenuEnabled={enabled}
             onSelectTab={setActiveTab}
             onOpenLocalMenu={() => navigate("/carta")}
           />
         );
+      case "envio":
+        return (
+          <EnvioTab
+            key={settingsHook.settings?.id ?? "none"}
+            settings={settingsHook.settings}
+            onSaved={settingsHook.setSettings}
+            missingCount={missingDishes.length}
+            ownDishCount={dishesHook.menuItems.filter((item) => item.precio != null).length}
+            onCopyLocalMenu={() => dishesHook.handleCopyFromLocalMenu(missingDishes)}
+            onOpenDishes={() => setActiveTab("platos")}
+            onOpenAppearance={() => setActiveTab("apariencia")}
+          />
+        );
       case "platos":
         return (
           <PlatosWebTab
+            ownMenu={pricing === "menu"}
+            onOpenDelivery={() => setActiveTab("envio")}
             dishes={webDishes}
+            missingDishes={missingDishes}
+            copying={dishesHook.copyingDishes}
+            onCopyDishes={dishesHook.handleCopyFromLocalMenu}
+            onRemoveDish={dishesHook.handleRemoveDish}
+            onSavePrice={dishesHook.handleUpdateDishPrice}
             formatMoney={formatMoney}
-            hasCalendar={assignedMenuId !== null}
+            hasCalendar={Boolean(calendarHook.assignedMenu)}
             uploadingImage={dishesHook.uploadingImage}
             onImageUpload={dishesHook.handleImageUpload}
             onSaveCustomFields={dishesHook.handleUpdateDishCustomFields}
-            onToggleVisibility={dishesHook.handleToggleDishVisibility}
-            onOpenSoldOutToday={() =>
-              assignedMenuId ? openMenuEditor(assignedMenuId) : setActiveTab("horarios")
-            }
             onOpenLocalMenu={() => navigate("/carta")}
           />
         );
@@ -172,8 +175,6 @@ function DigitalMenuWorkspace() {
             form={settingsHook.form}
             onUpdateField={settingsHook.updateField}
             contactErrors={settingsHook.contactErrors}
-            deliverySurchargeErrors={settingsHook.deliverySurchargeErrors}
-            categories={collectDeliverySurchargeCategories(dishesHook.platos)}
             savingSettings={settingsHook.savingSettings}
             onSubmit={settingsHook.handleSaveSettings}
           />
@@ -225,10 +226,7 @@ function DigitalMenuWorkspace() {
         tabs={DIGITAL_MENU_TABS}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        onReload={() => {
-          void adminData.loadData();
-          setSoldOutVersion((version) => version + 1);
-        }}
+        onReload={() => void adminData.loadData()}
         actions={
           <button
             type="button"

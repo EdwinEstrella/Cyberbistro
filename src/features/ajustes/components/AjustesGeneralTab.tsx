@@ -118,7 +118,7 @@ export function AjustesGeneralTab({
                       Link del menú digital
                     </div>
                     <p className="break-all text-xs text-muted-foreground">
-                      {config.menu_url.trim() || "Activá el menú desde Pedidos para generar el enlace público."}
+                      {config.menu_url.trim() || "Activa el menú desde Pedidos para generar el enlace público."}
                     </p>
                   </div>
                   <button
@@ -162,7 +162,7 @@ export function AjustesGeneralTab({
                     Mi negocio tiene cocina
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    Si lo desactivás, los pedidos no crean comandas para cocina. Se imprimirá un papelito de pedido por caja para quien despacha.
+                    Si lo desactivas, los pedidos no crean comandas para cocina. Se imprimirá un papelito de pedido por caja para quien despacha.
                   </span>
                 </span>
               </label>

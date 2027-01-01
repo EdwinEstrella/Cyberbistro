@@ -2,7 +2,6 @@ import { enqueueLocalWrite, getDeviceId, readLocalMirror } from "../../../shared
 import { supabase } from "../../../shared/lib/supabase";
 import { isNetworkError } from "./menuLinksRepo";
 import { buildPublicMenuUrl } from "./menuLinkUrl";
-import { parseSurchargeAmount } from "../../digital-menu/lib/deliveryPricing";
 
 export interface PublicContact {
   wifi_name?: string;
@@ -28,9 +27,10 @@ export interface DigitalMenuSettings {
   banner_url: string | null;
   theme?: { accentColor?: string } | null;
   public_contact?: PublicContact | null;
-  /** Per-category home-delivery surcharges: `{ "<category name>": amount }`. */
-  delivery_surcharges?: Record<string, number> | null;
   menu_id: string | null;
+  /** free | zones | menu: see deliveryPricing.ts. */
+  delivery_pricing?: string;
+  delivery_zones?: unknown;
   updated_at: string;
 }
 
@@ -142,21 +142,6 @@ export interface SavePublicMenuSettingsInput {
   bannerUrl?: string | null;
   accentColor?: string;
   publicContact?: PublicContact | null;
-  deliverySurcharges?: Record<string, number> | null;
-}
-
-function sanitizeDeliverySurcharges(
-  value: Record<string, unknown> | null | undefined
-): Record<string, number> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const result: Record<string, number> = {};
-  for (const [rawKey, rawValue] of Object.entries(value)) {
-    const category = rawKey.trim();
-    const amount = parseSurchargeAmount(rawValue);
-    if (!category || amount === null) continue;
-    if (amount > 0) result[category] = amount;
-  }
-  return result;
 }
 
 export async function savePublicMenuSettings(
@@ -169,12 +154,6 @@ export async function savePublicMenuSettings(
     (input.publicContact !== undefined
       ? input.publicContact
       : input.existingSettings?.public_contact) ?? {};
-
-  const resolvedDeliverySurcharges = sanitizeDeliverySurcharges(
-    input.deliverySurcharges !== undefined
-      ? input.deliverySurcharges
-      : input.existingSettings?.delivery_surcharges
-  );
 
   const payload: Omit<DigitalMenuSettings, "menu_id" | "public_contact"> & {
     public_contact: PublicContact;
@@ -190,7 +169,6 @@ export async function savePublicMenuSettings(
     banner_url: input.bannerUrl?.trim() || null,
     theme: { accentColor: input.accentColor || "#f97316" },
     public_contact: resolvedPublicContact,
-    delivery_surcharges: resolvedDeliverySurcharges,
     updated_at: new Date().toISOString(),
   };
 
@@ -223,6 +201,7 @@ export async function savePublicMenuSettings(
     });
 
     return {
+      ...input.existingSettings,
       ...payload,
       menu_id: input.existingSettings?.menu_id ?? null,
     };

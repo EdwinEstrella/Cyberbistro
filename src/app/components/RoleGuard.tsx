@@ -18,7 +18,7 @@ function TenantAccessDenied({
     <div className="flex-1 flex flex-col items-center justify-center min-h-[240px] gap-4 px-6 text-center">
       <p className="font-['Space_Grotesk',sans-serif] text-[#e5e5e5] text-[15px] max-w-md">
         {reason === 'blocked'
-          ? 'Tu cuenta está bloqueada. Contactá al administrador del sistema para recuperar el acceso.'
+          ? 'Tu cuenta está bloqueada. Contacta al administrador del sistema para recuperar el acceso.'
           : 'Esta cuenta no está vinculada a ningún negocio. El administrador debe darte acceso desde Soporte.'}
       </p>
       <div className="flex flex-wrap gap-3 justify-center">

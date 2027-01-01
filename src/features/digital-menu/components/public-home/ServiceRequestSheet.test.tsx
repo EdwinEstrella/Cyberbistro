@@ -36,7 +36,7 @@ describe("ServiceRequestSheet", () => {
     expect(html).toContain('data-testid="service-request-code-input"');
     expect(html).toMatch(/inputmode="numeric"/i);
     expect(html).toMatch(/maxlength="4"/i);
-    expect(html).toContain("Ingresá el código de 4 dígitos que está en tu mesa");
+    expect(html).toContain("Ingresa el código de 4 dígitos que está en tu mesa");
     expect(html).toContain('data-testid="service-request-submit-button"');
     expect(html).toContain("disabled"); // empty code initially disabled
   });
@@ -81,7 +81,7 @@ describe("ServiceRequestSheet", () => {
         isOpen={true}
         kind="waiter"
         status="error"
-        codeError="Código incorrecto. Verificá el código en la mesa."
+        codeError="Código incorrecto. Verifica el código en la mesa."
         generalError="El restaurante se encuentra cerrado en este momento"
         onSubmit={vi.fn()}
         onClose={vi.fn()}
@@ -89,7 +89,7 @@ describe("ServiceRequestSheet", () => {
     );
 
     expect(html).toContain('data-testid="service-request-code-error"');
-    expect(html).toContain("Código incorrecto. Verificá el código en la mesa.");
+    expect(html).toContain("Código incorrecto. Verifica el código en la mesa.");
     expect(html).toContain('data-testid="service-request-general-error"');
     expect(html).toContain("El restaurante se encuentra cerrado en este momento");
   });

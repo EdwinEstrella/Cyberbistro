@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../shared/ui/select";
+import { toDateTimeInputValue } from "../../../shared/lib/businessDate";
 import { DateTimePicker } from "../../../shared/ui/date-picker";
 
 const RD = (n: number) =>
@@ -70,7 +71,7 @@ export function RegistrarCompraModal({
     monto_servicios: "",
     tipo_bien_servicio: "09",
     is_fiscal: true,
-    fecha_compra: new Date().toISOString().slice(0, 16),
+    fecha_compra: toDateTimeInputValue(),
   });
 
   const [purchaseItems, setPurchaseItems] = useState<{
@@ -191,7 +192,7 @@ export function RegistrarCompraModal({
       });
 
       onSuccess("Compra registrada y stock actualizado correctamente.");
-      setCompraForm({ proveedor_id: "", tipo_pago: "contado", metodo_pago: "efectivo", monto_pagado: "", numero_factura: "", observacion: "", itbis_facturado: "", itbis_retenido: "", retencion_isr: "", impuesto_selectivo: "", otros_impuestos: "", propina_legal: "", monto_servicios: "", tipo_bien_servicio: "09", is_fiscal: true, fecha_compra: new Date().toISOString().slice(0, 16) });
+      setCompraForm({ proveedor_id: "", tipo_pago: "contado", metodo_pago: "efectivo", monto_pagado: "", numero_factura: "", observacion: "", itbis_facturado: "", itbis_retenido: "", retencion_isr: "", impuesto_selectivo: "", otros_impuestos: "", propina_legal: "", monto_servicios: "", tipo_bien_servicio: "09", is_fiscal: true, fecha_compra: toDateTimeInputValue() });
       setProviderQuery("");
       setPurchaseItems([{ id: crypto.randomUUID(), producto_id: "", cantidad: "", costo_unitario: "" }]);
       onClose();
@@ -225,7 +226,7 @@ export function RegistrarCompraModal({
                   const exactProvider = proveedores.find(provider => provider.nombre.toLocaleLowerCase() === query.trim().toLocaleLowerCase());
                   setCompraForm(prev => ({ ...prev, proveedor_id: exactProvider?.id || "" }));
                 }}
-                placeholder="Escribí para buscar"
+                placeholder="Escribe para buscar"
                 className="bg-[#111] border border-[rgba(72,72,71,0.4)] rounded-[10px] px-3 py-2.5 font-['Inter',sans-serif] text-white text-[13px] outline-none focus:border-[#ff906d]/60 transition-colors"
               />
               <div className="max-h-28 overflow-y-auto rounded-[10px] border border-[rgba(72,72,71,0.2)] bg-[#111]">
@@ -247,7 +248,7 @@ export function RegistrarCompraModal({
                     </button>
                   ))}
                 {providerQuery.trim() && !proveedores.some(provider => provider.nombre.toLocaleLowerCase().includes(providerQuery.trim().toLocaleLowerCase())) && (
-                  <p className="px-3 py-2 font-['Inter',sans-serif] text-[11px] text-[#adaaaa]">No existe. Crealo desde la pestaña Proveedores.</p>
+                  <p className="px-3 py-2 font-['Inter',sans-serif] text-[11px] text-[#adaaaa]">No existe. Créalo desde la pestaña Proveedores.</p>
                 )}
               </div>
             </div>
@@ -435,7 +436,7 @@ export function RegistrarCompraModal({
             <div className="bg-[rgba(255,113,108,0.08)] border border-[rgba(255,113,108,0.25)] rounded-[12px] p-3 text-[13px] text-[#ff716c] font-['Inter',sans-serif] shrink-0 text-left flex items-start gap-2">
               <span className="text-[16px] leading-none">⚠️</span>
               <p>
-                <strong>Ciclo cerrado:</strong> Abrí un ciclo operativo antes de registrar una compra. Todas las compras, pagos y cuentas por pagar deben quedar vinculados a su ciclo.
+                <strong>Ciclo cerrado:</strong> Abre un ciclo operativo antes de registrar una compra. Todas las compras, pagos y cuentas por pagar deben quedar vinculados a su ciclo.
               </p>
             </div>
           )}

@@ -2,7 +2,6 @@ import type { PublicContact } from "../../menu-links/lib/publicMenuCalendar";
 import type { CartLine, PublicMenuItem, PublicMenuPayload, PublicMenuSettings } from "./types";
 import type { PublicMenuMode } from "./publicMenuMode";
 import { toDeliveryRpcArgs, type DeliveryDraft } from "./deliveryOrder";
-import { normalizeDeliverySurcharge } from "./deliveryPricing";
 import { toOrderItemOptions, withParsedModifierGroups } from "./modifierMapper";
 
 export type { PublicMenuPayload, PublicMenuSettings, PublicMenuItem, CartLine };
@@ -14,18 +13,11 @@ export const formatCurrency = (value: number, code: string) =>
   }).format(value || 0);
 
 export function asMenuPayload(value: unknown): PublicMenuPayload {
-  const payload = value as Partial<PublicMenuPayload> | null;
-  const rawItems = Array.isArray(payload?.items) ? payload.items : [];
-  const items = withParsedModifierGroups<PublicMenuItem>(rawItems).map((item) => {
-    const { delivery_surcharge: rawSurcharge, ...rest } = item as unknown as Record<
-      string,
-      unknown
-    >;
-    return {
-      ...(rest as unknown as PublicMenuItem),
-      deliverySurcharge: normalizeDeliverySurcharge(rawSurcharge),
-    };
-  });
+  // "all_items" comes only when tables see dishes that are not offered outside.
+  const payload = value as (Partial<PublicMenuPayload> & { all_items?: unknown }) | null;
+  const listed = Array.isArray(payload?.all_items) ? payload.all_items : payload?.items;
+  const rawItems = Array.isArray(listed) ? listed : [];
+  const items = withParsedModifierGroups<PublicMenuItem>(rawItems);
 
   return {
     settings: payload?.settings ?? null,

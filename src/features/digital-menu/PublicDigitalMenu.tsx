@@ -17,6 +17,8 @@ import {
 } from "./lib/publicMenuPayload";
 import { resolvePublicMenuMode } from "./lib/publicMenuMode";
 import { EMPTY_DELIVERY_DRAFT, validateDeliveryDraft, type DeliveryDraft } from "./lib/deliveryOrder";
+import { itemsForCustomer, repriceCart, zonesForCustomer } from "./lib/deliveryPricing";
+import { OrderChannelChooser } from "./components/public-app/OrderChannelChooser";
 import type { OptionSnapshot } from "../menu/lib/modifiers";
 import {
   addToCartWithNote,
@@ -42,7 +44,7 @@ export function PublicDigitalMenu() {
     cantidad_mesas: 0,
     contact: {},
   });
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const [cartLines, setCart] = useState<CartLine[]>([]);
   const [recentDishes, setRecentDishes] = useState<RecentDish[]>(() => loadRecentDishes(slug));
 
   useEffect(() => {
@@ -66,6 +68,8 @@ export function PublicDigitalMenu() {
 
   // Pickup / home delivery (takeout orders only)
   const [delivery, setDelivery] = useState<DeliveryDraft>(EMPTY_DELIVERY_DRAFT);
+  // Outside the restaurant prices depend on this choice, so it comes before the menu.
+  const [channelChosen, setChannelChosen] = useState(false);
 
   // UI state
   const [loading, setLoading] = useState(true);
@@ -83,6 +87,16 @@ export function PublicDigitalMenu() {
         cantidadMesas: menu.cantidad_mesas,
       }),
     [searchParams, menu.cantidad_mesas]
+  );
+
+  const items = useMemo(
+    () => itemsForCustomer(menu.items, mode, delivery.mode),
+    [menu.items, mode, delivery.mode]
+  );
+  const cart = useMemo(() => repriceCart(cartLines, items), [cartLines, items]);
+  const zones = useMemo(
+    () => zonesForCustomer(menu.settings, mode, delivery.mode),
+    [menu.settings, mode, delivery.mode]
   );
 
   // Stable session ID
@@ -192,11 +206,11 @@ export function PublicDigitalMenu() {
   // Place order
   async function placeOrder() {
     if (!customerName.trim()) {
-      setError("Indicá tu nombre para confirmar el pedido.");
+      setError("Indica tu nombre para confirmar el pedido.");
       return;
     }
     if (cart.length === 0) {
-      setError("Agregá al menos un producto al carrito.");
+      setError("Agrega al menos un producto al carrito.");
       return;
     }
     if (mode.kind === "table") {
@@ -205,11 +219,11 @@ export function PublicDigitalMenu() {
         return;
       }
       if (partySize === null) {
-        setError("Elegí la cantidad de personas para continuar.");
+        setError("Elige la cantidad de personas para continuar.");
         return;
       }
     } else {
-      const deliveryError = validateDeliveryDraft(delivery, customerPhone);
+      const deliveryError = validateDeliveryDraft(delivery, customerPhone, zones);
       if (deliveryError) {
         setError(deliveryError);
         return;
@@ -248,7 +262,9 @@ export function PublicDigitalMenu() {
         return;
       }
       if (msg.toLowerCase().includes("código de mesa incorrecto")) {
-        setMesaCodeError("Código incorrecto. Verificá el código en la mesa.");
+        setMesaCodeError("Código incorrecto. Verifica el código en la mesa.");
+      } else if (msg.toLowerCase().includes("un pedido activo")) {
+        setError("Ya tienes un pedido activo. Pide ayuda al personal para agregar más.");
       } else {
         setError(msg);
       }
@@ -256,9 +272,7 @@ export function PublicDigitalMenu() {
     }
 
     const result = data as { order_id?: string; total?: number; numero_pedido?: number } | null;
-    const currentTotal = getCartTotal(cart, {
-      isHomeDelivery: mode.kind !== "table" && delivery.mode === "delivery",
-    });
+    const currentTotal = getCartTotal(cart);
     const orderTotal = Number(result?.total ?? currentTotal);
     const numeroPedido = result?.numero_pedido ?? null;
 
@@ -266,7 +280,8 @@ export function PublicDigitalMenu() {
     setCart([]);
     setNotes("");
     setMesaCodigo("");
-    setDelivery(EMPTY_DELIVERY_DRAFT);
+    // Same choice and area for the next order; the exact spot is asked again.
+    setDelivery({ ...EMPTY_DELIVERY_DRAFT, mode: delivery.mode, zoneId: delivery.zoneId });
     setHasActiveInStoreOrder(mode.kind === "table");
     setSuccess({
       message: `Pedido enviado. Total: ${formatCurrency(orderTotal, menu.settings?.currency ?? "DOP")}`,
@@ -326,7 +341,7 @@ export function PublicDigitalMenu() {
             </p>
             <h1 className={`mt-2 text-xl font-bold text-[#fafafa] ${publicMenuTheme.headingFontClass}`}>Este enlace no está activo.</h1>
             <p className="mt-2 text-xs text-[#adaaaa] leading-relaxed">
-              Verificá el código QR o pedí un enlace actualizado al restaurante.
+              Verifica el código QR o pide un enlace actualizado al restaurante.
             </p>
           </div>
         </div>
@@ -348,11 +363,11 @@ export function PublicDigitalMenu() {
             </div>
             <h1 className={`text-xl font-bold text-[#fafafa] ${publicMenuTheme.headingFontClass}`}>Tu pedido está en camino</h1>
             <p className="mt-2 text-xs text-[#adaaaa] leading-relaxed">
-              Ya tenés un pedido activo en la Mesa {mode.mesa}. Cuando esté listo, el personal te lo
+              Ya tienes un pedido activo en la Mesa {mode.mesa}. Cuando esté listo, el personal te lo
               notificará.
             </p>
             <p className="mt-3 text-[11px] text-[#adaaaa]">
-              Si necesitás agregar algo, solicitá asistencia al camarero.
+              Si necesitas agregar algo, solicita asistencia al camarero.
             </p>
             <button
               type="button"
@@ -373,6 +388,20 @@ export function PublicDigitalMenu() {
     );
   }
 
+  if (mode.kind === "takeout" && !channelChosen) {
+    return (
+      <OrderChannelChooser
+        title={menu.settings.title || menu.settings.business_name}
+        logoUrl={menu.settings.logo_url}
+        invalidMesa={mode.invalidMesa}
+        onChoose={(deliveryMode) => {
+          setDelivery((current) => ({ ...current, mode: deliveryMode }));
+          setChannelChosen(true);
+        }}
+      />
+    );
+  }
+
   // Menu + Order Screen
   return (
     <PublicMenuOrderScreen
@@ -380,7 +409,7 @@ export function PublicDigitalMenu() {
       mode={mode}
       partySize={partySize}
       onPartySizeChange={setPartySize}
-      items={menu.items}
+      items={items}
       cart={cart}
       onAddItem={addItem}
       onAddItemWithDetails={addItemWithDetails}
@@ -398,6 +427,7 @@ export function PublicDigitalMenu() {
       mesaCodeError={mesaCodeError}
       delivery={delivery}
       onDeliveryChange={setDelivery}
+      deliveryZones={zones}
       error={error}
       success={success}
       placing={placing}

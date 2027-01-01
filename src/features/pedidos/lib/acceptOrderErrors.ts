@@ -22,7 +22,7 @@ export function mapAcceptOrderError(error: unknown): string {
   }
 
   if (message.includes('ORDER_ALREADY_INVOICED')) {
-    return 'Este pedido ya fue facturado; para corregirlo emití una nota de crédito.';
+    return 'Este pedido ya fue facturado; para corregirlo emite una nota de crédito.';
   }
   if (message.includes('ORDER_NOT_PENDING')) {
     return 'Este pedido ya fue procesado por otra persona.';
@@ -34,7 +34,7 @@ export function mapAcceptOrderError(error: unknown): string {
     return 'El pedido no fue encontrado.';
   }
   if (message.includes('UNAUTHORIZED')) {
-    return 'No tenés permisos para realizar esta acción.';
+    return 'No tienes permisos para realizar esta acción.';
   }
   if (message.includes('PAYMENTS_EXIST')) {
     return 'No se puede revertir: la cuenta ya tiene pagos registrados.';

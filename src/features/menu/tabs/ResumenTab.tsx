@@ -4,12 +4,15 @@ import {
   Palette,
   QrCode,
   ShoppingBag,
+  Truck,
   UtensilsCrossed,
 } from "lucide-react";
 import type { DigitalMenuTabId } from "../lib/digitalMenuTabs";
 import type { WebDish } from "../lib/webDishes";
 
 export interface ResumenTabProps {
+  /** Active dishes of the local menu: what tables see. */
+  tableDishCount: number;
   dishes: readonly WebDish[];
   digitalMenuEnabled: boolean;
   onSelectTab: (tabId: DigitalMenuTabId) => void;
@@ -23,15 +26,21 @@ const QUICK_ACCESS_CARDS: ReadonlyArray<{
   icon: typeof UtensilsCrossed;
 }> = [
   {
+    tab: "envio",
+    title: "Envío",
+    desc: "Un solo precio, envío por zona o dos precios.",
+    icon: Truck,
+  },
+  {
     tab: "platos",
-    title: "Fotos y visibilidad",
-    desc: "Foto, nombre público y qué platos se muestran.",
+    title: "Platos",
+    desc: "Foto, nombre y descripción de cada plato.",
     icon: UtensilsCrossed,
   },
   {
     tab: "horarios",
     title: "Horarios y calendarios",
-    desc: "Asigna menús por día de la semana.",
+    desc: "Qué platos se piden cada día con envío o para recoger.",
     icon: Calendar,
   },
   {
@@ -55,21 +64,21 @@ const QUICK_ACCESS_CARDS: ReadonlyArray<{
 ];
 
 export function ResumenTab({
+  tableDishCount,
   dishes,
   digitalMenuEnabled,
   onSelectTab,
   onOpenLocalMenu,
 }: ResumenTabProps) {
   const stats = [
-    { label: "Visibles", value: dishes.filter((dish) => dish.visible).length },
-    { label: "Ocultos", value: dishes.filter((dish) => !dish.visible).length },
+    { label: "En la mesa", value: tableDishCount },
+    { label: "Con envío", value: dishes.filter((dish) => dish.plato.disponible).length },
     { label: "Sin foto", value: dishes.filter((dish) => !dish.imageUrl).length },
-    { label: "Agotados hoy", value: dishes.filter((dish) => dish.soldOutToday).length },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-3 gap-4">
         {stats.map((stat) => (
           <div key={stat.label} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
             <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -113,15 +122,23 @@ export function ResumenTab({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Los platos, precios y categorías se crean en{" "}
+        En la mesa tus clientes ven el menú del local. Con envío, lo que elijas en{" "}
+        <button
+          type="button"
+          onClick={() => onSelectTab("envio")}
+          className="text-xs text-primary font-semibold hover:underline cursor-pointer"
+        >
+          Envío
+        </button>
+        . Los platos nuevos se crean en{" "}
         <button
           type="button"
           onClick={onOpenLocalMenu}
           className="text-xs text-primary font-semibold hover:underline cursor-pointer"
         >
           Menú
-        </button>{" "}
-        y aparecen aquí solos.
+        </button>
+        .
       </p>
 
       <div className="space-y-3">

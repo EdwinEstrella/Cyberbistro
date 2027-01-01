@@ -57,7 +57,7 @@ describe("PublicMenuTableQrSection & usePublicMenuTableQrs helpers", () => {
         <PublicMenuTableQrSection {...defaultProps} tableCount={0} />
       );
 
-      expect(html).toContain("Configurá la cantidad de mesas en Ajustes para generar los QR.");
+      expect(html).toContain("Configura la cantidad de mesas en Ajustes para generar los QR.");
       expect(html).not.toContain("Imprimir todos");
     });
 

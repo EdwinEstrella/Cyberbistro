@@ -12,6 +12,8 @@ export interface PublicMenuSettings {
   phone: string | null;
   address: string | null;
   currency: string;
+  delivery_pricing?: string;
+  delivery_zones?: unknown;
 }
 
 export interface PublicMenuItem {
@@ -20,12 +22,15 @@ export interface PublicMenuItem {
   name: string;
   description: string | null;
   image_url: string | null;
+  /** Local price: what tables and pickup pay. */
   price: number;
+  /** What home delivery pays. Missing on menus read before it existed. */
+  delivery_price?: number;
+  /** false: only offered inside the restaurant. */
+  online?: boolean;
   category: string;
   sort_order: number;
   modifier_groups?: ModifierGroup[];
-  /** Extra per-unit amount charged only on home-delivery orders. */
-  deliverySurcharge?: number;
 }
 
 export type CartLine = PublicMenuItem & {

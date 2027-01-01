@@ -1,32 +1,9 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
 import { toast } from "sonner";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import svgPaths from "../../../imports/svg-qgatbhef3k";
 import { useVentaCartSearch } from "../../../app/context/VentaCartSearchContext";
 import { useSucursal } from "../../../app/context/SucursalContext";
-
-// Checks if there is an open operational cycle for the tenant and sucursal
-async function hasOpenCycle(tenantId: string, sucursalId: string | null): Promise<boolean> {
-  if (!sucursalId) return false;
-  try {
-    const snapshot = await getLocalFirstStatusSnapshot(tenantId);
-    const localMode = snapshot.status === "history_complete" || snapshot.status === "ready_history_syncing";
-    if (localMode) {
-      const cycles = await readLocalCierres(tenantId, { sucursalId });
-      return cycles.some(c => !c.closed_at && (c.sucursal_id === sucursalId || !c.sucursal_id || c.sucursal_id === "main-process-default"));
-    }
-  } catch { /* fall through to online */ }
-  const { data, error } = await supabase
-    .from("cierres_operativos")
-    .select("id, sucursal_id")
-    .eq("tenant_id", tenantId)
-    .is("closed_at", null);
-  if (error) {
-    console.warn("Error checking open cycle:", error);
-    return false;
-  }
-  return (data && (data as any[]).some(c => c.sucursal_id === sucursalId || !c.sucursal_id || c.sucursal_id === "main-process-default"));
-}
 
 import { useLiveTables } from "../../../shared/hooks/useLiveTables";
 import { applyOpenAccounts } from "../lib/openAccounts";
@@ -43,6 +20,13 @@ import { getThermalPrintSettings } from "../../../shared/lib/thermalStorage";
 import { printThermalHtml } from "../../../shared/lib/thermalPrint";
 import { printKitchenComanda } from "../lib/printKitchenComanda";
 import { printDispatchSlip } from "../../../shared/lib/dispatchSlip";
+import {
+  buildCartFromOrder,
+  loadOrderToCharge,
+  orderChargeNote,
+  type OrderToCharge,
+} from "../../pedidos/lib/chargeDigitalOrder";
+import { mapAcceptOrderError } from "../../pedidos/lib/acceptOrderErrors";
 import { loadTenantKitchenSettings } from "../../../shared/lib/tenantKitchenSettings";
 import { printLocalInvoiceReceipt } from "../../../shared/lib/localInvoiceReceipt";
 import { gateFiscalPrint, isEcfInvoiceDocument } from "../../../shared/lib/fiscalPrintGate";
@@ -69,7 +53,8 @@ import { type FiscalMode } from "../../../shared/lib/fiscalTypes";
 import { resolveActiveFiscalMode, runFiscalEngine, buildEcfDocumentWrites } from "../../../shared/lib/fiscalEngine";
 import { resolveInitialSkipFiscal, resolveTogglesAfterSkipChange, shouldRunCheckoutFiscal } from "../../../shared/lib/checkoutFiscalSkip";
 import { getLocalFirstStatusSnapshot, readLocalMirror, readLocalOutbox, getDeviceId, shouldReadLocalFirst, LOCAL_NCF_RESERVED_PAYLOAD_FLAG, type LocalFirstWrite } from "../../../shared/lib/localFirst";
-import { readLocalCierres } from "../../cierre/lib/cierresLocal";
+import { buildCreditSaleWrites } from "../../cuentas-cobrar/lib/creditSale";
+import { getOpenCycleId, hasOpenCycle, tableOrderBlockedReason } from "../../cierre/lib/openCycle";
 import { readLocalPlatos, readLocalMenuCategories } from "../../soporte/lib/catalogLocal";
 import { readLocalMesasEstado, readLocalConsumos, saveLocalConsumos, saveLocalComanda, deleteLocalConsumo } from "../../../shared/lib/ordersLocal";
 import { commitCheckout } from "../../../shared/lib/checkoutCommit";
@@ -182,6 +167,7 @@ export function Dashboard() {
   const { tenantId, user, rol, salesAccessGranted, plan, loading: authLoading } = useAuth();
   const { activeSucursalId, loading: sucursalLoading } = useSucursal();
   const location = useLocation();
+  const navigate = useNavigate();
   const { theme } = useTheme();
   const { formatMoney, currencySymbol } = useTenantCurrency();
   const isDark = theme === "dark";
@@ -191,6 +177,8 @@ export function Dashboard() {
   const [menuLoadError, setMenuLoadError] = useState(false);
   const [mesas, setMesas] = useState<MesaBasic[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
+  /** Digital order being charged. Its cart is locked: it must match what the customer ordered. */
+  const [orderToCharge, setOrderToCharge] = useState<OrderToCharge | null>(null);
   const [pickerTarget, setPickerTarget] = useState<{
     mode: "add" | "edit";
     plato: Plato;
@@ -540,6 +528,35 @@ export function Dashboard() {
     setSelectedMesa(mesaToSelect);
   }, [mesas, location.state, location.key]);
 
+  // "Cobrar" in Pedidos opens Venta with the accepted order ready to charge.
+  useEffect(() => {
+    const orderId = (location.state as { chargeDigitalOrderId?: string } | null)?.chargeDigitalOrderId;
+    if (!orderId || !tenantId || !activeSucursalId || menuLoading) return;
+    if (handledNavigationRef.current === location.key) return;
+    handledNavigationRef.current = location.key;
+    void loadOrderToCharge(orderId, tenantId, activeSucursalId)
+      .then((result) => {
+        if (!result.ok) {
+          toast.error(result.message);
+          return;
+        }
+        setSelectedMesa(null);
+        setMesaConsumos([]);
+        setIsTakeout(true);
+        setOrderToCharge(result.order);
+        setCart(buildCartFromOrder(result.order.items, platos));
+      })
+      .catch((error) => toast.error(mapAcceptOrderError(error)))
+      // A page reload must not bring back an order that was already handled.
+      .finally(() => navigate(location.pathname, { replace: true, state: null }));
+  }, [location.state, location.key, location.pathname, tenantId, activeSucursalId, menuLoading, platos, navigate]);
+
+  function leaveOrderToCharge() {
+    setOrderToCharge(null);
+    setCart([]);
+    setIsTakeout(false);
+  }
+
   const categoryOrder = menuCategories.map((category) => category.nombre);
   const categoryColorMap = useMemo(
     () => new Map(menuCategories.map((category) => [category.nombre, category.color])),
@@ -598,6 +615,10 @@ export function Dashboard() {
     hasCartItems || hasCuentaEnMesa;
 
   function handleDishTap(plato: Plato) {
+    if (orderToCharge) {
+      toast("Cobra o quita el pedido digital antes de agregar otros platos.");
+      return;
+    }
     const action = resolveDishTapAction(plato, groupsForDish(plato.id));
     if (action.type === "open_picker") {
       setPickerTarget({
@@ -869,7 +890,7 @@ export function Dashboard() {
       return null;
     }
     if (isFiado && amount >= total) {
-      alert("Si el monto cubre o supera el total, por favor seleccioná Efectivo u otro medio de pago.");
+      alert("Si el monto cubre o supera el total, por favor selecciona Efectivo u otro medio de pago.");
       return null;
     }
 
@@ -885,6 +906,13 @@ export function Dashboard() {
     const tid = tenantId;
     setSending(true);
     setKitchenClosed(false);
+
+    const blocked = await tableOrderBlockedReason(tid, activeSucursalId);
+    if (blocked) {
+      toast.error(blocked);
+      setSending(false);
+      return;
+    }
 
     // Separar items: cocina vs directo
     const { kitchenItems } = splitCartByDestination(cart, kitchenEnabled);
@@ -999,7 +1027,7 @@ export function Dashboard() {
         return;
       }
       setTakeoutCustomer(null);
-      setTakeoutCustomerName("");
+      setTakeoutCustomerName(orderToCharge?.customerName ?? "");
       setCashReceivedInput("");
       setMesaConsumos([]);
       resetSkipFiscal();
@@ -1007,7 +1035,7 @@ export function Dashboard() {
       return;
     }
 
-    alert("⚠️ No hay ninguna mesa seleccionada.\n\n• Seleccioná una mesa, o\n• Activá 'Para llevar' para cobrar sin mesa");
+    alert("⚠️ No hay ninguna mesa seleccionada.\n\n• Selecciona una mesa, o\n• Activa 'Para llevar' para cobrar sin mesa");
   }
 
   async function imprimirPrecuentaTakeout() {
@@ -1159,6 +1187,21 @@ export function Dashboard() {
       return;
     }
 
+    const creditInitialPayment = isFiado ? Number(cashReceived.amount ?? 0) : 0;
+    const creditCycleId = creditInitialPayment > 0 ? await getOpenCycleId(tenantId, activeSucursalId) : null;
+    if (creditInitialPayment > 0 && !creditCycleId) {
+      alert("No se pudo comprobar la caja abierta para registrar el abono. Inténtalo de nuevo.");
+      setCharging(false);
+      return;
+    }
+
+    const saleKind = orderToCharge ? orderChargeNote(orderToCharge) : null;
+    const typedNote = orderNotes.trim();
+    const saleNote = saleKind
+      ? [typedNote, saleKind].filter(Boolean).join(" · ")
+      : typedNote
+        ? `${typedNote} (Para llevar)`
+        : "Para llevar";
     const localFacturaId = crypto.randomUUID();
     const nowIso = new Date().toISOString();
     let numeroFactura: number;
@@ -1222,7 +1265,8 @@ export function Dashboard() {
       fiscal_status: ncfPart?.ecfType ? "pending_offline" : null,
       fiscal_document_id: ecfDocumentId,
       mesa_numero: 0,
-      notas: orderNotes.trim() ? `${orderNotes.trim()} (Para llevar)` : "Para llevar",
+      notas: saleNote,
+      ...(orderToCharge ? { digital_order_id: orderToCharge.id } : {}),
     };
     if (ncfPart) {
       facturaData.ncf = ncfPart.ncf;
@@ -1254,31 +1298,18 @@ export function Dashboard() {
     const kitchenPrints: Array<{ id: string; label: string; print: () => ReturnType<typeof printThermalHtml> }> = [];
 
       if (isFiado && takeoutCustomer) {
-        const cxcId = crypto.randomUUID();
-        const dueDate = new Date();
-        dueDate.setDate(dueDate.getDate() + 30);
-        checkoutWrites.push({
+        checkoutWrites.push(...buildCreditSaleWrites({
           tenantId,
-          tableName: "cuentas_cobrar",
-          rowId: cxcId,
-          op: "insert",
-          payload: {
-            id: cxcId,
-            tenant_id: tenantId,
-            sucursal_id: activeSucursalId,
-            factura_id: localFacturaId,
-            customer_id: takeoutCustomer.id,
-            monto_total: total,
-            monto_pagado: cashReceived.amount ?? 0.00,
-            fecha_emision: nowIso,
-            fecha_vencimiento: dueDate.toISOString(),
-            estado: "pendiente",
-            observacion: `Registrada automáticamente desde POS (Para llevar, Factura #${numeroFactura})`,
-            created_at: nowIso,
-            updated_at: nowIso,
-          },
+          sucursalId: activeSucursalId,
+          facturaId: localFacturaId,
+          customerId: takeoutCustomer.id,
+          total,
+          initialPayment: creditInitialPayment,
+          cycleId: creditCycleId,
+          nowIso,
+          observacion: `Registrada automáticamente desde POS (Para llevar, Factura #${numeroFactura})`,
           deviceId,
-        });
+        }));
       }
 
       if (ncfPart?.ecfType) {
@@ -1296,7 +1327,9 @@ export function Dashboard() {
     // Checkout must not wait for a cloud kitchen-status probe. The local mirror is
     // the authoritative operational snapshot; absent data preserves the legacy
     // default of accepting the order.
-    if (kitchenEnabled) {
+    if (orderToCharge) {
+      // The kitchen already got this order when it was accepted.
+    } else if (kitchenEnabled) {
       const kitchenItems = cart.filter((i) => i.plato.va_a_cocina !== false);
       if (kitchenItems.length > 0) {
         const localCocina = await readLocalMirror<{ activa?: boolean; sucursal_id?: string | null }>(tenantId, "cocina_estado").catch(() => []);
@@ -1432,6 +1465,10 @@ export function Dashboard() {
 
     chargedCartRef.current = cart;
     setCart([]);
+    if (orderToCharge) {
+      setOrderToCharge(null);
+      setIsTakeout(false);
+    }
     setTakeoutCustomer(null);
     setTakeoutCustomerName("");
     setCashReceivedInput("");
@@ -1464,7 +1501,7 @@ export function Dashboard() {
             No autenticado
           </div>
           <p className="text-[#6b7280] font-['Inter',sans-serif] text-[14px] m-0">
-            Iniciá sesión para usar el punto de venta.
+            Inicia sesión para usar el punto de venta.
           </p>
         </div>
       </div>
@@ -1525,19 +1562,19 @@ export function Dashboard() {
         ) : menuLoadError ? (
           <div className="flex items-center justify-center py-[40px] px-4">
             <span className="font-['Space_Grotesk',sans-serif] text-[#6b7280] text-[14px] text-center">
-              No se pudo cargar la carta. Intentá nuevamente.
+              No se pudo cargar la carta. Intenta nuevamente.
             </span>
           </div>
         ) : !activeSucursalId ? (
           <div className="flex items-center justify-center py-[40px] px-4">
             <span className="font-['Space_Grotesk',sans-serif] text-[#6b7280] text-[14px] text-center">
-              No tenés sucursal configurada todavía.
+              No tienes sucursal configurada todavía.
             </span>
           </div>
         ) : platos.length === 0 ? (
           <div className="flex items-center justify-center py-[40px] px-4">
             <span className="font-['Space_Grotesk',sans-serif] text-[#6b7280] text-[14px] text-center">
-              No tenés menú agregado todavía.
+              No tienes menú agregado todavía.
             </span>
           </div>
         ) : filteredPlatosForGrid.length === 0 ? (
@@ -1549,7 +1586,7 @@ export function Dashboard() {
             </span>
             {cartSearchNorm ? (
               <span className="font-['Inter',sans-serif] text-[#adaaaa] text-[12px] text-center">
-                La búsqueda del encabezado recorre toda la carta; borrá el texto para volver al filtro por
+                La búsqueda del encabezado recorre toda la carta; borra el texto para volver al filtro por
                 categoría.
               </span>
             ) : null}
@@ -1651,8 +1688,25 @@ export function Dashboard() {
             </span>
           </div>
 
+          {orderToCharge && (
+            <div className="mt-3 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2.5 text-center">
+              <p className="text-sm font-bold text-foreground">{orderChargeNote(orderToCharge)}</p>
+              <p className="break-words text-sm text-muted-foreground">
+                {orderToCharge.customerName} · ya está en cocina
+              </p>
+              <button
+                type="button"
+                onClick={leaveOrderToCharge}
+                disabled={charging}
+                className="mt-2 min-h-11 w-full cursor-pointer rounded-lg border border-border bg-muted px-3 text-sm font-semibold text-foreground disabled:opacity-50"
+              >
+                Dejar para después
+              </button>
+            </div>
+          )}
+
           {/* Botones */}
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-[12px] mt-3 sm:mt-[16px]">
+          <div className={`${orderToCharge ? "hidden" : "flex"} flex-wrap items-center justify-center gap-2 sm:gap-[12px] mt-3 sm:mt-[16px]`}>
             {/* Mesa selector */}
             <div className="relative">
               <button
@@ -1867,10 +1921,10 @@ export function Dashboard() {
             <div className="flex flex-col items-center justify-center py-[24px] gap-[8px]">
               <span className="font-['Inter',sans-serif] text-[#6b7280] text-[12px] text-center px-2">
                 {!selectedMesa
-                  ? "Seleccioná una mesa y hacé clic en los platos para agregarlos."
+                  ? "Selecciona una mesa y haz clic en los platos para agregarlos."
                   : mesaAccountLoading
                     ? "Cargando cuenta de la mesa…"
-                    : "No hay consumos en esta mesa todavía. Agregá platos y enviá a cocina."}
+                    : "No hay consumos en esta mesa todavía. Agrega platos y envía a cocina."}
               </span>
             </div>
           )}
@@ -1883,7 +1937,7 @@ export function Dashboard() {
 
           {cart.map((item) => {
             const cc = getCatColor(item.plato.categoria);
-            const canEditOptions = groupsForDish(item.plato.id).length > 0;
+            const canEditOptions = !orderToCharge && groupsForDish(item.plato.id).length > 0;
             return (
               <div key={item.lineId} className="flex gap-[12px]">
                 {/* Category color indicator */}
@@ -1930,7 +1984,7 @@ export function Dashboard() {
                         )}
                       </div>
                     )}
-                    <button
+                    {!orderToCharge && <button
                       type="button"
                       onClick={() => removeItem(item.lineId)}
                       aria-label={`Eliminar ${item.plato.nombre}`}
@@ -1939,11 +1993,11 @@ export function Dashboard() {
                       <svg fill="none" viewBox="0 0 8.16667 8.16667" className="size-[8px]">
                         <path d={svgPaths.p2317cf00} fill="#FF716C" fillOpacity="0.6" />
                       </svg>
-                    </button>
+                    </button>}
                   </div>
                   <div className="flex items-center justify-between pt-[4px]">
-                    {/* Quantity control */}
-                    <div className="bg-background dark:bg-[#131313] flex gap-[10px] items-center px-[10px] py-[5px] rounded-[6px] border border-black/10 dark:border-[rgba(72,72,71,0.3)]">
+                    {/* Quantity control: the quantities of a digital order are the ones the customer asked for */}
+                    <div className={`${orderToCharge ? "invisible" : ""} bg-background dark:bg-[#131313] flex gap-[10px] items-center px-[10px] py-[5px] rounded-[6px] border border-black/10 dark:border-[rgba(72,72,71,0.3)]`}>
                       <button
                         type="button"
                         onClick={() => changeQty(item.lineId, -1)}
@@ -1987,7 +2041,7 @@ export function Dashboard() {
               <div className="bg-[rgba(89,238,80,0.06)] border border-[rgba(89,238,80,0.15)] rounded-[8px] px-[10px] py-[8px]">
                 <span className="font-['Inter',sans-serif] text-muted-foreground text-[10px] leading-snug">
                   Carrito sin enviar: <span className="text-[#59ee50] font-semibold">{formatMoney(cartTotal)}</span>
-                  . Tocá <span className="text-foreground font-semibold">Cocina</span> para sumarlo a la cuenta de la mesa antes de cobrar todo junto.
+                  . Toca <span className="text-foreground font-semibold">Cocina</span> para sumarlo a la cuenta de la mesa antes de cobrar todo junto.
                 </span>
               </div>
             )}
@@ -2321,9 +2375,9 @@ export function Dashboard() {
                         value={takeoutCustomer}
                         onChange={(customer) => {
                           setTakeoutCustomer(customer);
-                          if (customer) setTakeoutCustomerName(customer.name);
+                          setTakeoutCustomerName(customer?.name ?? orderToCharge?.customerName ?? "");
                         }}
-                        onQueryChange={setTakeoutCustomerName}
+                        onQueryChange={(query) => setTakeoutCustomerName(query || (orderToCharge?.customerName ?? ""))}
                         compact
                       />
                     </div>
@@ -2333,7 +2387,9 @@ export function Dashboard() {
                       </div>
                     )}
                     <p className="px-1 text-[11px] font-['Inter',sans-serif] text-zinc-500">
-                      Si no seleccionás un cliente, el nombre escrito se imprimirá sin crear un registro nuevo.
+                      {orderToCharge && !takeoutCustomer
+                        ? `La factura sale a nombre de ${takeoutCustomerName}. Elige un cliente solo si quieres cambiarlo.`
+                        : "Si no seleccionas un cliente, el nombre escrito se imprimirá sin crear un registro nuevo."}
                     </p>
                   </div>
 

@@ -65,6 +65,10 @@ const SALES_PATHS: readonly string[] = [
   GASTOS_PATH,
   NOMINA_PATH,
   BILLING_PATH,
+  "/pedidos",
+  "/clientes",
+  "/cuentas-cobrar",
+  "/cuentas-pagar",
   HISTORIAL_PATH,
   "/fiscal",
 ];
@@ -115,9 +119,14 @@ export function canDeleteInvoices(rol: string | null): boolean {
   return normalizeTenantRol(rol) === "admin";
 }
 
+/** Who works the register: sales, and the owner, who often sells with their own user. */
+export function canSell(rol: string | null, salesAccessGranted = false): boolean {
+  return normalizeTenantRol(rol) === "admin" || hasSalesAccess(rol, salesAccessGranted);
+}
+
 /** Admin and sales may correct an invoice header (NCF, client, notes). */
 export function canEditInvoiceHeader(rol: string | null, salesAccessGranted = false): boolean {
-  return normalizeTenantRol(rol) === "admin" || hasSalesAccess(rol, salesAccessGranted);
+  return canSell(rol, salesAccessGranted);
 }
 
 /**

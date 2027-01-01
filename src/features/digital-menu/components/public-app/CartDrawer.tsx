@@ -2,15 +2,14 @@ import { useEffect, useRef } from "react";
 import { X, Trash2, CheckCircle2, ArrowRight, Minus, Plus } from "lucide-react";
 import { formatOptionsSummary } from "../../../menu/lib/modifiers";
 import {
-  getCartDeliverySurchargeTotal,
   getCartLineSubtotal,
   getCartLineUnitPrice,
 } from "../../lib/cartOperations";
-import { HOME_DELIVERY_SURCHARGE_NOTE } from "../../lib/deliveryPricing";
 import type { CartLine } from "../../lib/types";
 import { publicMenuTheme } from "./publicMenuTheme";
 import { DeliveryPicker } from "./DeliveryPicker";
 import { PartySizePicker } from "../public-home/PartySizePicker";
+import type { DeliveryZone } from "../../lib/deliveryPricing";
 import type { DeliveryDraft } from "../../lib/deliveryOrder";
 
 export interface CartDrawerProps {
@@ -44,6 +43,7 @@ export interface CartDrawerProps {
   /** Home delivery choice. Optional: without both props the drawer behaves as pickup-only. */
   delivery?: DeliveryDraft;
   onDeliveryChange?: (next: DeliveryDraft) => void;
+  deliveryZones?: readonly DeliveryZone[];
   /**
    * On wide screens (lg and up) keep the cart permanently visible as a sticky left column instead of a modal
    * overlay. Phones keep the slide-in panel. Without this prop the drawer is always an overlay.
@@ -84,13 +84,11 @@ export function CartDrawer({
   currencyFormatter,
   delivery,
   onDeliveryChange,
+  deliveryZones = [],
   dockOnDesktop = false,
 }: CartDrawerProps) {
   const isHomeDelivery = !isTableMode && delivery?.mode === "delivery";
-  const deliverySurchargeTotal = isHomeDelivery
-    ? getCartDeliverySurchargeTotal(cart)
-    : 0;
-  const pricingOptions = { isHomeDelivery };
+  const chosenZone = deliveryZones.find((zone) => zone.id === delivery?.zoneId);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -240,15 +238,15 @@ export function CartDrawer({
                 <div className="py-12 text-center space-y-2">
                   <p className="text-sm font-semibold text-[#fafafa]">Tu pedido está vacío</p>
                   <p className="text-xs text-[#adaaaa]">
-                    Elegí platos del menú para armar tu pedido.
+                    Elige platos del menú para armar tu pedido.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-2.5">
                   {cart.map((line) => {
                     const lineKey = line.lineId;
-                    const unitPrice = getCartLineUnitPrice(line, pricingOptions);
-                    const lineSubtotal = getCartLineSubtotal(line, pricingOptions);
+                    const unitPrice = getCartLineUnitPrice(line);
+                    const lineSubtotal = getCartLineSubtotal(line);
                     const optionsSummary = formatOptionsSummary(line.opciones);
 
                     return (
@@ -368,7 +366,12 @@ export function CartDrawer({
 
                   {/* Pickup / home delivery: only for public takeout orders, never for tables */}
                   {!isTableMode && delivery && onDeliveryChange && (
-                    <DeliveryPicker value={delivery} onChange={onDeliveryChange} />
+                    <DeliveryPicker
+                      value={delivery}
+                      onChange={onDeliveryChange}
+                      zones={deliveryZones}
+                      formatFee={(fee) => currencyFormatter(fee, currency)}
+                    />
                   )}
 
                   <input
@@ -414,20 +417,18 @@ export function CartDrawer({
                   <span>Subtotal</span>
                   <span>{currencyFormatter(total, currency)}</span>
                 </div>
+                {deliveryZones.length > 0 && (
+                  <div className="flex items-center justify-between text-xs text-[#adaaaa]">
+                    <span>Envío{chosenZone ? ` · ${chosenZone.name}` : ""}</span>
+                    <span>{chosenZone ? currencyFormatter(chosenZone.fee, currency) : "Elige tu zona"}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-sm font-bold text-[#fafafa]">
                   <span>Total</span>
                   <span className="text-[#ff906d] font-extrabold text-base tabular-nums">
-                    {currencyFormatter(total, currency)}
+                    {currencyFormatter(total + (chosenZone?.fee ?? 0), currency)}
                   </span>
                 </div>
-                {isHomeDelivery && deliverySurchargeTotal > 0 && (
-                  <p
-                    data-testid="cart-delivery-surcharge-note"
-                    className="text-[10px] text-[#ffb59c] leading-snug"
-                  >
-                    {HOME_DELIVERY_SURCHARGE_NOTE}
-                  </p>
-                )}
               </div>
 
               {/* Action Button: "Pedir →" - Note: The word "Pagar" is strictly forbidden */}
@@ -442,7 +443,7 @@ export function CartDrawer({
               </button>
               {isTableMode && partySize === null && cart.length > 0 && (
                 <p className="text-[10px] text-amber-400 text-center font-medium">
-                  Elegí la cantidad de personas para continuar
+                  Elige la cantidad de personas para continuar
                 </p>
               )}
 

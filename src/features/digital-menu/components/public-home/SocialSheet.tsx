@@ -58,7 +58,7 @@ export function SocialSheet({ isOpen, onClose, contact }: SocialSheetProps) {
       isOpen={isOpen}
       onClose={onClose}
       title="Nuestras redes sociales"
-      description="Seguinos para enterarte de promociones y novedades."
+      description="Síguenos para enterarte de promociones y novedades."
     >
       <div className="space-y-2.5">
         {items.map((item) => {

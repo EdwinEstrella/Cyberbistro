@@ -1,67 +1,43 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ensureAuthSessionFresh } from "../../../shared/hooks/useAuth";
-import { isDesktopCloudUnavailable } from "../../../shared/lib/cloudAvailability";
+import { useEffect, useRef, useState } from "react";
 import { loadTenantKitchenSettings } from "../../../shared/lib/tenantKitchenSettings";
-import { tenantRealtimeSubscriptionManager } from "../../../shared/lib/tenantRealtimeSubscriptionManager";
 import { acceptDigitalOrder } from "../lib/acceptDigitalOrder";
 import { mapAcceptOrderError } from "../lib/acceptOrderErrors";
-import { fetchPendingOrders, type PendingOrder } from "../lib/pendingOrders";
+import type { PendingOrder } from "../lib/pendingOrders";
 import { IncomingOrderCard } from "./IncomingOrderCard";
 
-const SAFETY_REFETCH_MS = 30_000;
 /** A card that just appeared ignores clicks, so a double click never accepts the next order too. */
 const NEW_CARD_GUARD_MS = 700;
 
 interface IncomingOrderPromptProps {
   tenantId: string;
   sucursalId: string;
-  onOpenPedidos: () => void;
+  pending: readonly PendingOrder[];
+  /** Orders left for later: they stay as a notice in the corner. */
+  postponedIds: ReadonlySet<string>;
+  onPostpone: (orderId: string) => void;
+  onAccepted: (orderId: string) => void;
+  onRefresh: () => Promise<void>;
+  /** Missing for roles that cannot open Pedidos. */
+  onOpenPedidos?: () => void;
 }
 
 /**
  * Shows digital orders to the cashier on top of Venta, without leaving the sale.
  * Floating and non-modal on purpose: the sale in progress stays usable behind it.
  */
-export function IncomingOrderPrompt({ tenantId, sucursalId, onOpenPedidos }: IncomingOrderPromptProps) {
-  const [pending, setPending] = useState<PendingOrder[]>([]);
-  const [postponedIds, setPostponedIds] = useState<ReadonlySet<string>>(new Set());
+export function IncomingOrderPrompt({
+  tenantId,
+  sucursalId,
+  pending,
+  postponedIds,
+  onPostpone,
+  onAccepted,
+  onRefresh,
+  onOpenPedidos,
+}: IncomingOrderPromptProps) {
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const acceptingRef = useRef(false);
-  const latestRequest = useRef(0);
-
-  const refresh = useCallback(async () => {
-    const request = ++latestRequest.current;
-    try {
-      if (!navigator.onLine || (await isDesktopCloudUnavailable())) return;
-      await ensureAuthSessionFresh();
-      const next = await fetchPendingOrders(tenantId, sucursalId);
-      // An older, slower answer must not bring back an order that was already handled.
-      if (request === latestRequest.current) setPending(next);
-    } catch (e) {
-      console.warn("[IncomingOrderPrompt] No se pudieron leer los pedidos:", e);
-    }
-  }, [tenantId, sucursalId]);
-
-  useEffect(() => {
-    void refresh();
-    const onChange = () => void refresh();
-    const registration = tenantRealtimeSubscriptionManager.acquire(
-      `cocina:${tenantId}`,
-      { INSERT_digital_order: onChange, UPDATE_digital_order: onChange, DELETE_digital_order: onChange },
-      (status) => {
-        if (status === "SUBSCRIBED") onChange();
-      }
-    );
-    const interval = setInterval(onChange, SAFETY_REFETCH_MS);
-    window.addEventListener("online", onChange);
-    return () => {
-      latestRequest.current++;
-      registration.release();
-      clearInterval(interval);
-      window.removeEventListener("online", onChange);
-    };
-  }, [refresh, tenantId]);
 
   const current = pending.find(({ order }) => !postponedIds.has(order.id));
   const currentId = current?.order.id;
@@ -78,14 +54,14 @@ export function IncomingOrderPrompt({ tenantId, sucursalId, onOpenPedidos }: Inc
     try {
       const kitchenEnabled = await loadTenantKitchenSettings(tenantId);
       const result = await acceptDigitalOrder({ order, items, tenantId, sucursalId, kitchenEnabled });
-      if (result.ok) setPending((rows) => rows.filter((row) => row.order.id !== order.id));
+      if (result.ok) onAccepted(order.id);
       else setError(result.message);
     } catch (e) {
       setError(mapAcceptOrderError(e));
     } finally {
       acceptingRef.current = false;
       setAcceptingId(null);
-      void refresh();
+      void onRefresh();
     }
   }
 
@@ -107,7 +83,7 @@ export function IncomingOrderPrompt({ tenantId, sucursalId, onOpenPedidos }: Inc
           waitingCount={pending.length}
           accepting={acceptingId === current.order.id}
           onAccept={() => void accept(current)}
-          onLater={() => setPostponedIds((ids) => new Set(ids).add(current.order.id))}
+          onLater={() => onPostpone(current.order.id)}
           onOpenPedidos={onOpenPedidos}
         />
       )}

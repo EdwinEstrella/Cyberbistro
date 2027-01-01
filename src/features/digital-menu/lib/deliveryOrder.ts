@@ -11,6 +11,8 @@ export interface DeliveryDraft {
   lat: number | null;
   lng: number | null;
   reference: string;
+  /** Chosen area, for businesses that charge delivery by area. */
+  zoneId?: string | null;
 }
 
 export const DELIVERY_REFERENCE_MAX = 300;
@@ -31,8 +33,14 @@ export function isValidCoordinatePair(lat: unknown, lng: unknown): lat is number
 }
 
 /** Returns a Spanish message for the first problem, or null when the draft can be submitted. */
-export function validateDeliveryDraft(draft: DeliveryDraft, customerPhone: string): string | null {
+export function validateDeliveryDraft(
+  draft: DeliveryDraft,
+  customerPhone: string,
+  zones: readonly { id: string }[] = []
+): string | null {
   if (draft.mode !== "delivery") return null;
+
+  if (zones.length > 0 && !zones.some((zone) => zone.id === draft.zoneId)) return "Elige tu zona de envío.";
 
   if (customerPhone.trim() === "") return "Ingresa tu teléfono para coordinar la entrega.";
 
@@ -62,6 +70,7 @@ export function toDeliveryRpcArgs(draft: DeliveryDraft): Record<string, unknown>
     p_delivery_lat: hasCoordinates ? draft.lat : null,
     p_delivery_lng: hasCoordinates ? draft.lng : null,
     p_delivery_reference: draft.reference.trim() || null,
+    ...(draft.zoneId ? { p_delivery_zone: draft.zoneId } : {}),
   };
 }
 

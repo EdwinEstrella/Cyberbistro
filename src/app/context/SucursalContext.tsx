@@ -320,11 +320,11 @@ export function SucursalProvider({ children }: { children: ReactNode }) {
     }
 
     if (sucursalId === activeSucursalId) {
-      return { success: false, error: "No podés eliminar la sucursal activa. Cambiá a otra primero." };
+      return { success: false, error: "No puedes eliminar la sucursal activa. Cambia a otra primero." };
     }
 
     if (sucursales.length <= 1) {
-      return { success: false, error: "No podés eliminar la única sucursal de tu negocio." };
+      return { success: false, error: "No puedes eliminar la única sucursal de tu negocio." };
     }
 
     try {

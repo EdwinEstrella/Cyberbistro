@@ -91,7 +91,7 @@ describe("resolveNcfForNewInvoice", () => {
     });
 
     await expect(resolveNcfForNewInvoice("tenant-1", "E32")).rejects.toThrow(
-      "No se pudo reservar el e-NCF. Intentá de nuevo."
+      "No se pudo reservar el e-NCF. Intenta de nuevo."
     );
   });
 });

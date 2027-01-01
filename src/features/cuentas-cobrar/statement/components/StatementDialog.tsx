@@ -215,7 +215,7 @@ export function StatementDialog({
 
     try {
       if (!(await canAttemptCloudRead())) {
-        setInvoiceError("Sin conexión con la nube. Revisá tu conexión e intentá de nuevo.");
+        setInvoiceError("Sin conexión con la nube. Revisa tu conexión e intenta de nuevo.");
         return;
       }
 
@@ -240,7 +240,7 @@ export function StatementDialog({
 
     try {
       if (!(await canAttemptCloudRead())) {
-        setInvoiceError("Sin conexión con la nube. Revisá tu conexión e intentá de nuevo.");
+        setInvoiceError("Sin conexión con la nube. Revisa tu conexión e intenta de nuevo.");
         return;
       }
 
@@ -477,7 +477,7 @@ export function StatementDialog({
                     Facturación consolidada (e-CF E31)
                   </h3>
                   <p className="text-xs text-zinc-400 leading-relaxed">
-                    Emití un e-CF mensual de crédito fiscal consolidando todos los consumos del período
+                    Emite un e-CF mensual de crédito fiscal consolidando todos los consumos del período
                     a nombre de la empresa, sin duplicar deuda en cuentas por cobrar.
                   </p>
                 </div>
@@ -676,7 +676,7 @@ export function StatementDialog({
                             : invoicePreview.blocked_reason === "ITBIS_NOT_INCLUDED_UNSUPPORTED"
                             ? "La factura consolidada requiere que los precios incluyan ITBIS (Ajustes → Facturación → ITBIS incluido en precio). Así el total de la factura coincide con lo que debe la empresa."
                             : invoicePreview.blocked_reason === "TOTAL_MISMATCH"
-                            ? "No se pudo emitir: el total no coincide con la deuda. Contactá a soporte."
+                            ? "No se pudo emitir: el total no coincide con la deuda. Contacta a soporte."
                             : invoicePreview.blocked_reason}
                         </span>
                       </div>

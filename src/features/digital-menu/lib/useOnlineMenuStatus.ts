@@ -27,16 +27,14 @@ export function useOnlineMenuStatus({ token, slug }: UseOnlineMenuStatusOptions)
         : { p_public_slug: trimmedSlug };
 
       const { data, error } = await supabase.rpc("get_online_menu_status", args);
-      if (error) {
-        setIsOpen(false);
-        return false;
-      }
+      // A failed check says nothing about the restaurant: keep the last known answer.
+      // The server still refuses orders while the restaurant is closed.
+      if (error) return false;
 
       const open = parseOnlineMenuStatus(data);
       setIsOpen(open);
       return open;
     } catch {
-      setIsOpen(false);
       return false;
     } finally {
       setChecking(false);

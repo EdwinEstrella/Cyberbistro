@@ -1146,6 +1146,7 @@ function buildAdjustmentReason(payload: Record<string, unknown>): string {
 function mapFrequency(value: string, tableName: string): string {
   if (value === "monthly") return "mensual";
   if (value === "biweekly") return "quincenal";
+  if (value === "weekly") return "semanal";
   unsupportedValue(`${tableName}.frequency`, value);
 }
 

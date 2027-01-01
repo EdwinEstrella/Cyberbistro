@@ -137,7 +137,6 @@ export function NewInsumoModal({
             sucursal_id: activeSucursalId,
             producto_id: id,
             tipo: "ajuste",
-            shadow_dirty: true,
             cantidad: stock,
             stock_antes: 0,
             stock_despues: stock,

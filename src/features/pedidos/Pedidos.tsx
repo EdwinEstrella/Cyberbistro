@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import { useSucursal } from "../../app/context/SucursalContext";
 import { useAuth, ensureAuthSessionFresh } from "../../shared/hooks/useAuth";
 import { supabase } from "../../shared/lib/supabase";
@@ -17,6 +18,7 @@ import {
   rejectDigitalOrder,
 } from "./lib/cancelDigitalOrder";
 import { acceptDigitalOrder } from "./lib/acceptDigitalOrder";
+import { fetchOrderInvoices, isChargeableOrder } from "./lib/chargeDigitalOrder";
 import { mapAcceptOrderError } from "./lib/acceptOrderErrors";
 import { countByStatus, ORDER_FILTERS, type OrderFilter } from "./lib/orderFilters";
 import { sortOrdersForQueue } from "./lib/orderQueue";
@@ -61,10 +63,13 @@ function describeCancel(target: CancelTarget | null): { title: string; message: 
 export function Pedidos() {
   const { tenantId, loading: authLoading, tenantAccessValidated } = useAuth();
   const { activeSucursalId } = useSucursal();
+  const navigate = useNavigate();
   const kitchenEnabled = useKitchenEnabled(tenantId);
   const [settings, setSettings] = useState<MenuSettings | null>(null);
   const [orders, setOrders] = useState<DigitalOrder[]>([]);
   const [orderItems, setOrderItems] = useState<DigitalOrderItem[]>([]);
+  /** Invoice number per charged order. Null until it is known: without it nothing can be charged twice by mistake. */
+  const [orderInvoices, setOrderInvoices] = useState<ReadonlyMap<string, number> | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<OrderFilter>("pending");
   const visibleOrders = useMemo(
@@ -104,31 +109,22 @@ export function Pedidos() {
         .select("id, tenant_id, public_slug")
         .eq("tenant_id", tenantId);
 
-      const fetchOrders = (withDelivery: boolean) =>
-        supabase
-          .from("digital_orders")
-          .select(
-            `id, tenant_id, customer_name, customer_phone, notes, status, total, created_at,
-             order_type, mesa_numero, numero_pedido, sucursal_id, menu_link_id, employee_name, comanda_id,
-             ${withDelivery ? "delivery_mode, delivery_lat, delivery_lng, delivery_reference," : ""}
-             menu_links(label, link_type, customer_id, customer:customers(id, name, credit_limit))`
-          )
-          .eq("tenant_id", tenantId)
-          .eq("sucursal_id", activeSucursalId)
-          // Cancelled orders leave the screen for good: the owner wants no history of them.
-          .neq("status", "rejected")
-          .order("created_at", { ascending: false })
-          .limit(50);
+      const ordersQuery = supabase
+        .from("digital_orders")
+        .select(
+          "*, menu_links(label, link_type, customer_id, customer:customers(id, name, credit_limit))"
+        )
+        .eq("tenant_id", tenantId)
+        .eq("sucursal_id", activeSucursalId)
+        // Cancelled orders leave the screen for good: the owner wants no history of them.
+        .neq("status", "rejected")
+        .order("created_at", { ascending: false })
+        .limit(50);
 
-      const [settingsRes, firstOrdersRes] = await Promise.all([
+      const [settingsRes, ordersRes] = await Promise.all([
         settingsQuery.eq("sucursal_id", activeSucursalId).maybeSingle(),
-        fetchOrders(true),
+        ordersQuery,
       ]);
-      // Rolling deploys: if the delivery columns are not in the database yet, keep the screen working without them.
-      const ordersRes = firstOrdersRes.error?.message?.includes("delivery_")
-        ? await fetchOrders(false)
-        : firstOrdersRes;
-
       if (settingsRes.error) console.error(settingsRes.error.message);
       if (ordersRes.error) console.error(ordersRes.error.message);
 
@@ -147,12 +143,15 @@ export function Pedidos() {
       }
       let loadedOrderItems: DigitalOrderItem[] = [];
 
+      const invoices = await fetchOrderInvoices(tenantId, orderIds).catch((error) => {
+        console.error("[Pedidos] No se pudo leer qué pedidos están cobrados:", error);
+        return null;
+      });
+
       if (orderIds.length > 0) {
         const orderItemsRes = await supabase
           .from("digital_order_items")
-          .select(
-            "id, order_id, plato_id, name_snapshot, price_snapshot, quantity, subtotal, status, parent_item_id, notes, opciones"
-          )
+          .select("*")
           .in("order_id", orderIds);
         if (orderItemsRes.error) console.error(orderItemsRes.error.message);
         loadedOrderItems = (orderItemsRes.data ?? []) as unknown as DigitalOrderItem[];
@@ -161,6 +160,7 @@ export function Pedidos() {
       setSettings((settingsRes.data as MenuSettings | null) ?? null);
       setOrders(loadedOrders);
       setOrderItems(loadedOrderItems);
+      setOrderInvoices(invoices);
       setLoading(false);
     },
     [activeSucursalId, tenantId, tenantAccessValidated]
@@ -333,7 +333,7 @@ export function Pedidos() {
     return <div className="p-8 text-muted-foreground">Cargando pedidos...</div>;
 
   if (!activeSucursalId)
-    return <div className="p-8 text-muted-foreground">Seleccioná una sucursal para ver los pedidos.</div>;
+    return <div className="p-8 text-muted-foreground">Selecciona una sucursal para ver los pedidos.</div>;
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-background p-4 sm:p-8">
@@ -356,7 +356,7 @@ export function Pedidos() {
                 Pedidos entrantes
               </h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                Respondé pedidos entrantes desde el menú público o corporativo.
+                Responde pedidos entrantes desde el menú público o corporativo.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -409,6 +409,12 @@ export function Pedidos() {
                   creditUsed={creditUsedMap[extractOrderLinkInfo(order).customerId || ""] || 0}
                   busy={busyIds.has(order.id)}
                   isOffline={isOffline}
+                  invoiceNumber={orderInvoices?.get(order.id) ?? null}
+                  onCharge={
+                    orderInvoices && isChargeableOrder(order)
+                      ? () => navigate("/dashboard", { state: { chargeDigitalOrderId: order.id } })
+                      : undefined
+                  }
                   onAccept={() => void acceptOrder(order)}
                   onCancelOrder={() => setToCancel({ order })}
                   onCancelItem={(item) => setToCancel({ order, item })}

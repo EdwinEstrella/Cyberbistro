@@ -17,10 +17,7 @@ export async function fetchPendingOrders(tenantId: string, sucursalId: string): 
   const { data, error } = await supabase
     .from("digital_orders")
     .select(
-      `id, tenant_id, customer_name, customer_phone, notes, status, total, created_at,
-       order_type, mesa_numero, numero_pedido, sucursal_id, menu_link_id, employee_name, comanda_id,
-       delivery_mode, delivery_lat, delivery_lng, delivery_reference,
-       menu_links(label, link_type, customer_id, customer:customers(id, name, credit_limit))`
+      "*, menu_links(label, link_type, customer_id, customer:customers(id, name, credit_limit))"
     )
     .eq("tenant_id", tenantId)
     .eq("sucursal_id", sucursalId)
@@ -40,7 +37,7 @@ export async function fetchPendingOrders(tenantId: string, sucursalId: string): 
   const [itemsRes, creditUsed] = await Promise.all([
     supabase
       .from("digital_order_items")
-      .select("id, order_id, plato_id, name_snapshot, price_snapshot, quantity, subtotal, status, parent_item_id, notes, opciones")
+      .select("*")
       .in("order_id", orders.map((order) => order.id)),
     customerIds.length > 0
       ? fetchBatchCompanyCreditUsed(tenantId, customerIds).catch(() => ({}) as Record<string, number>)

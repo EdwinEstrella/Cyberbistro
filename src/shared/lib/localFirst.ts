@@ -1087,7 +1087,7 @@ export async function enqueueLocalWrite(args: {
 
   if (mode === "web-server-first") {
     if (!isOnline) {
-      throw new Error("La versión web requiere conexión para escribir datos. Usá la app de escritorio para operar offline.");
+      throw new Error("La versión web requiere conexión para escribir datos. Usa la app de escritorio para operar offline.");
     }
 
     await writeDirectlyToServer(mirrorArgs);

@@ -26,3 +26,11 @@ export function toDominicanLocalDate(dateOrIso: string | Date): string {
   }
   return dominicanDateFormatter.format(date);
 }
+
+/**
+ * Value for a date and time field ('YYYY-MM-DDTHH:mm') in the computer's own time, which is how the
+ * field is read back. `toISOString()` would show UTC there and move the date four hours ahead.
+ */
+export function toDateTimeInputValue(date: Date = new Date()): string {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}

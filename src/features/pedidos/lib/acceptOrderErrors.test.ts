@@ -4,14 +4,14 @@ import { mapAcceptOrderError } from './acceptOrderErrors';
 describe('mapAcceptOrderError', () => {
   it('maps ORDER_ALREADY_INVOICED to user-friendly message', () => {
     expect(mapAcceptOrderError('ORDER_ALREADY_INVOICED')).toBe(
-      'Este pedido ya fue facturado; para corregirlo emití una nota de crédito.'
+      'Este pedido ya fue facturado; para corregirlo emite una nota de crédito.'
     );
     expect(
       mapAcceptOrderError(new Error('rpc error: ORDER_ALREADY_INVOICED'))
-    ).toBe('Este pedido ya fue facturado; para corregirlo emití una nota de crédito.');
+    ).toBe('Este pedido ya fue facturado; para corregirlo emite una nota de crédito.');
     expect(
       mapAcceptOrderError({ message: 'ORDER_ALREADY_INVOICED' })
-    ).toBe('Este pedido ya fue facturado; para corregirlo emití una nota de crédito.');
+    ).toBe('Este pedido ya fue facturado; para corregirlo emite una nota de crédito.');
   });
 
   it('maps ORDER_NOT_PENDING to user-friendly message', () => {
@@ -40,7 +40,7 @@ describe('mapAcceptOrderError', () => {
 
   it('maps UNAUTHORIZED', () => {
     expect(mapAcceptOrderError('UNAUTHORIZED')).toBe(
-      'No tenés permisos para realizar esta acción.'
+      'No tienes permisos para realizar esta acción.'
     );
   });
 

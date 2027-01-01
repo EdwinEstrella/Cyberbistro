@@ -232,8 +232,8 @@ describe("commercial approval runs", () => {
     expect(describeRunError("INVALID_TEST_SET", "x", "commercial_approval")).toBe("El archivo no es un Set de Aprobaciones Comerciales válido de la DGII. Detalle: x");
     expect(describeRunError("UNKNOWN", undefined, "commercial_approval")).toBe("No se pudo procesar el Set de Aprobaciones Comerciales.");
     expect(describeRunError("DGII_TIMEOUT", undefined, "commercial_approval")).toBe(describeRunError("DGII_TIMEOUT"));
-    expect(validateTestSetFile({ name: "set.xls", size: 10 }, "commercial_approval")).toBe("Seleccioná el archivo .xlsx del Set de Aprobaciones Comerciales.");
-    expect(validateTestSetFile({ name: "set.xls", size: 10 })).toBe("Seleccioná el archivo .xlsx del Set de Pruebas.");
+    expect(validateTestSetFile({ name: "set.xls", size: 10 }, "commercial_approval")).toBe("Selecciona el archivo .xlsx del Set de Aprobaciones Comerciales.");
+    expect(validateTestSetFile({ name: "set.xls", size: 10 })).toBe("Selecciona el archivo .xlsx del Set de Pruebas.");
     expect(interpretRunResponse({ code: "UNKNOWN" }, "commercial_approval")).toMatchObject({ ok: false, message: "No se pudo procesar el Set de Aprobaciones Comerciales." });
   });
 
@@ -260,7 +260,7 @@ describe("simulation runs", () => {
   it("has its own copy, run type and messages", () => {
     expect(isRunType("simulation")).toBe(true);
     expect(RUN_COPY.simulation.title).toBe("Simulación e-CF (Paso 4 de la DGII)");
-    expect(RUN_COPY.simulation.description).toContain("Cargá el mismo Excel del Set de Pruebas (Paso 2)");
+    expect(RUN_COPY.simulation.description).toContain("Carga el mismo Excel del Set de Pruebas (Paso 2)");
     expect(RUN_COPY.simulation.description).toContain("impuestos adicionales");
     expect(RUN_COPY.simulation.description).toContain("fecha del Excel");
     expect(RUN_COPY.simulation.description).toContain("menores a 250 mil se descargan");

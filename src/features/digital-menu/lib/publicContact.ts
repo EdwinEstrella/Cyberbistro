@@ -99,7 +99,7 @@ export function normalizePublicContact(input: unknown): PublicContactValidationR
   if (whatsapp !== null) {
     const cleaned = whatsapp.replace(WHATSAPP_CLEAN_REGEX, "").replace(/^\+/, "");
     if (!DIGITS_ONLY_REGEX.test(cleaned)) {
-      errors.whatsapp = "Ingresá un número de WhatsApp válido con código de país (entre 8 y 15 dígitos).";
+      errors.whatsapp = "Ingresa un número de WhatsApp válido con código de país (entre 8 y 15 dígitos).";
     } else {
       value.whatsapp = cleaned;
     }
@@ -112,7 +112,7 @@ export function normalizePublicContact(input: unknown): PublicContactValidationR
       instagram,
       INSTAGRAM_HANDLE_REGEX,
       ["instagram.com", "instagr.am"],
-      "Ingresá un usuario o enlace válido de Instagram."
+      "Ingresa un usuario o enlace válido de Instagram."
     );
     if (res.error) {
       errors.instagram = res.error;
@@ -128,7 +128,7 @@ export function normalizePublicContact(input: unknown): PublicContactValidationR
       facebook,
       FACEBOOK_HANDLE_REGEX,
       ["facebook.com", "fb.com"],
-      "Ingresá un usuario o enlace válido de Facebook."
+      "Ingresa un usuario o enlace válido de Facebook."
     );
     if (res.error) {
       errors.facebook = res.error;
@@ -144,7 +144,7 @@ export function normalizePublicContact(input: unknown): PublicContactValidationR
       tiktok,
       TIKTOK_HANDLE_REGEX,
       ["tiktok.com"],
-      "Ingresá un usuario o enlace válido de TikTok."
+      "Ingresa un usuario o enlace válido de TikTok."
     );
     if (res.error) {
       errors.tiktok = res.error;
@@ -158,7 +158,7 @@ export function normalizePublicContact(input: unknown): PublicContactValidationR
   if (googleReviewUrl !== null) {
     const parsed = isValidHttpsUrl(googleReviewUrl);
     if (!parsed) {
-      errors.google_review_url = "Ingresá un enlace válido que comience con https:// para la reseña de Google.";
+      errors.google_review_url = "Ingresa un enlace válido que comience con https:// para la reseña de Google.";
     } else {
       value.google_review_url = googleReviewUrl;
     }
@@ -169,7 +169,7 @@ export function normalizePublicContact(input: unknown): PublicContactValidationR
   if (mapsUrl !== null) {
     const parsed = isValidHttpsUrl(mapsUrl);
     if (!parsed) {
-      errors.maps_url = "Ingresá un enlace válido que comience con https:// para Google Maps.";
+      errors.maps_url = "Ingresa un enlace válido que comience con https:// para Google Maps.";
     } else {
       value.maps_url = mapsUrl;
     }
@@ -179,7 +179,7 @@ export function normalizePublicContact(input: unknown): PublicContactValidationR
   const suggestionEmail = getCleanString("suggestion_email");
   if (suggestionEmail !== null) {
     if (suggestionEmail.length > 254 || !EMAIL_REGEX.test(suggestionEmail)) {
-      errors.suggestion_email = "Ingresá un correo electrónico válido para recibir sugerencias.";
+      errors.suggestion_email = "Ingresa un correo electrónico válido para recibir sugerencias.";
     } else {
       value.suggestion_email = suggestionEmail;
     }

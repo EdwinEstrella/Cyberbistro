@@ -46,8 +46,11 @@ test("exposes the local-first login controls through semantic selectors", async 
       win?.focus();
     });
     await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
-    await rememberMe.press("Space");
-    await expect(rememberMe).toBeChecked();
+    // The refocus can still land between the focus and the key, so press again only if it was lost.
+    await expect(async () => {
+      if (!(await rememberMe.isChecked())) await rememberMe.press("Space");
+      await expect(rememberMe).toBeChecked({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
 
     await page.getByRole("button", { name: "Registrar Nueva Unidad" }).click();
     await expect(page).toHaveURL(/#\/register$/);

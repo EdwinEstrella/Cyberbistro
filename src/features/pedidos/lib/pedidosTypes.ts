@@ -35,6 +35,8 @@ export type DigitalOrder = {
   delivery_lat?: number | null;
   delivery_lng?: number | null;
   delivery_reference?: string | null;
+  /** Area whose fee was charged. */
+  delivery_zone?: string | null;
   comanda_id?: string | null;
   menu_links?: MenuLinkJoined | MenuLinkJoined[] | null;
 };
@@ -51,6 +53,8 @@ export type DigitalOrderItem = {
   parent_item_id: string | null;
   notes?: string | null;
   opciones?: unknown;
+  /** 'delivery_fee' is charged like a dish but never goes to the kitchen. */
+  kind?: 'dish' | 'delivery_fee' | string;
 };
 
 export type CancelItemRpcResult = {

@@ -94,7 +94,7 @@ describe("formato607Export", () => {
     it("throws if selected month is invalid", async () => {
       await expect(
         executeFormato607Export("tenant-1", "invalid-month", "txt")
-      ).rejects.toThrow("Seleccioná un mes válido para exportar.");
+      ).rejects.toThrow("Selecciona un mes válido para exportar.");
     });
 
     it("loads data, generates TXT, triggers download, and returns success summary", async () => {

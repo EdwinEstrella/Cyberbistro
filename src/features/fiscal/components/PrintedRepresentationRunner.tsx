@@ -77,7 +77,7 @@ export function PrintedRepresentationRunner({ tenantId, environment }: PrintedRe
   if (!supported) {
     return (
       <div className="mt-4 rounded-xl border border-dashed border-primary/35 bg-muted/20 p-5 text-xs text-muted-foreground">
-        La representación impresa se genera con la Simulación e-CF de los ambientes de Pruebas (TesteCF) o Certificación (CerteCF). Cambiá el ambiente en el paso Ambiente y certificado.
+        La representación impresa se genera con la Simulación e-CF de los ambientes de Pruebas (TesteCF) o Certificación (CerteCF). Cambia el ambiente en el paso Ambiente y certificado.
       </div>
     );
   }
@@ -117,7 +117,7 @@ export function PrintedRepresentationRunner({ tenantId, environment }: PrintedRe
         text: `Se generaron ${generated} de ${picks.length} representaciones.${failed ? ` ${failed} con error.` : ""}${missing ? ` Faltan ${missing} tipos en la simulación.` : ""}`,
       });
     } catch {
-      setStatus({ kind: "error", text: "No se pudieron generar las representaciones impresas. Intentá de nuevo." });
+      setStatus({ kind: "error", text: "No se pudieron generar las representaciones impresas. Intenta de nuevo." });
     } finally {
       setBusy(null);
     }
@@ -149,7 +149,7 @@ export function PrintedRepresentationRunner({ tenantId, environment }: PrintedRe
     <div className="mt-4 space-y-4 rounded-xl border border-dashed border-primary/35 bg-muted/20 p-5">
       <div className="flex items-center gap-2 text-sm font-bold text-foreground"><FileText className="size-4 text-primary" /> Representaciones impresas para el portal</div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Cloudix toma, por cada casilla del portal, el primer comprobante aceptado de la Simulación e-CF (Paso 4) y genera su PDF tal como fue firmado y enviado, con el QR de validación de la DGII, el código de seguridad y la fecha de firma. Descargá los PDF y subí cada uno en su casilla del portal.
+        Cloudix toma, por cada casilla del portal, el primer comprobante aceptado de la Simulación e-CF (Paso 4) y genera su PDF tal como fue firmado y enviado, con el QR de validación de la DGII, el código de seguridad y la fecha de firma. Descarga los PDF y sube cada uno en su casilla del portal.
       </p>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -166,7 +166,7 @@ export function PrintedRepresentationRunner({ tenantId, environment }: PrintedRe
 
       {!run && !loading && (
         <div className="rounded-xl border border-border bg-background py-6 text-center text-xs font-semibold text-muted-foreground">
-          No hay comprobantes de simulación. Generá y enviá los del Paso 4 primero.
+          No hay comprobantes de simulación. Genera y envía los del Paso 4 primero.
         </div>
       )}
 

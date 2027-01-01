@@ -7,6 +7,7 @@ import { supabase } from "./supabase";
 export type CheckoutErrorCode =
   | "already_paid"
   | "items_changed"
+  | "order_not_chargeable"
   | "number_taken"
   | "not_deployed"
   | "unconfirmed"
@@ -36,6 +37,9 @@ function toCheckoutError(error: { message?: string; code?: string }): CheckoutEr
   }
   if (message.includes("CHECKOUT_ITEMS_CHANGED")) {
     return new CheckoutError("items_changed", "La cuenta cambió mientras cobrabas. Revisa el total actualizado y vuelve a cobrar.");
+  }
+  if (message.includes("CHECKOUT_ORDER_NOT_CHARGEABLE")) {
+    return new CheckoutError("order_not_chargeable", "Este pedido fue cancelado o ya no se puede cobrar. Revísalo en Pedidos.");
   }
   if (message.includes("CHECKOUT_NUMBER_TAKEN")) {
     return new CheckoutError("number_taken", "Ese número de factura ya existe. Vuelve a cobrar para recibir uno nuevo.");

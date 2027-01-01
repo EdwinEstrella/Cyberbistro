@@ -7,10 +7,6 @@ import {
   mapCalendarError,
 } from "../../menu-links/lib/publicMenuCalendar";
 import { normalizePublicContact } from "../lib/publicContact";
-import {
-  buildDeliverySurchargesPayload,
-  deliverySurchargeFormValuesFromSettings,
-} from "../lib/deliverySurcharges";
 
 export interface PublicMenuSettingsFormState {
   enabled: boolean;
@@ -29,8 +25,6 @@ export interface PublicMenuSettingsFormState {
   google_review_url: string;
   maps_url: string;
   suggestion_email: string;
-  /** Raw per-category home-delivery surcharge inputs keyed by category name. */
-  deliverySurcharges: Record<string, string>;
 }
 
 export function createSettingsFormState(
@@ -56,9 +50,6 @@ export function createSettingsFormState(
       google_review_url: contact.google_review_url || "",
       maps_url: contact.maps_url || "",
       suggestion_email: contact.suggestion_email || "",
-      deliverySurcharges: deliverySurchargeFormValuesFromSettings(
-        settings.delivery_surcharges
-      ),
     };
   }
   return {
@@ -78,7 +69,6 @@ export function createSettingsFormState(
     google_review_url: "",
     maps_url: "",
     suggestion_email: "",
-    deliverySurcharges: {},
   };
 }
 
@@ -100,25 +90,18 @@ export function validatePublicMenuSettingsForm(form: PublicMenuSettingsFormState
   valid: boolean;
   resolvedSlug: string;
   normalizedContact: PublicContact;
-  surcharges: Record<string, number>;
   slugError?: string;
   contactErrors: Partial<Record<keyof PublicContact, string>>;
-  deliverySurchargeErrors: Record<string, string>;
   firstError?: string;
 } {
-  const surchargeValidation = buildDeliverySurchargesPayload(
-    form.deliverySurcharges ?? {}
-  );
   const resolvedSlug = form.slug.trim().toLowerCase().replace(/[^a-z0-9-_]/g, "");
   if (!resolvedSlug) {
     return {
       valid: false,
       resolvedSlug: "",
       normalizedContact: {},
-      surcharges: {},
       slugError: "El slug público es obligatorio.",
       contactErrors: {},
-      deliverySurchargeErrors: {},
       firstError: "El slug público es obligatorio.",
     };
   }
@@ -131,22 +114,8 @@ export function validatePublicMenuSettingsForm(form: PublicMenuSettingsFormState
       valid: false,
       resolvedSlug,
       normalizedContact,
-      surcharges: surchargeValidation.surcharges,
       contactErrors: errors,
-      deliverySurchargeErrors: surchargeValidation.errors,
       firstError: errors[errorKeys[0]],
-    };
-  }
-
-  if (!surchargeValidation.valid) {
-    return {
-      valid: false,
-      resolvedSlug,
-      normalizedContact,
-      surcharges: surchargeValidation.surcharges,
-      contactErrors: {},
-      deliverySurchargeErrors: surchargeValidation.errors,
-      firstError: surchargeValidation.firstError,
     };
   }
 
@@ -154,9 +123,7 @@ export function validatePublicMenuSettingsForm(form: PublicMenuSettingsFormState
     valid: true,
     resolvedSlug,
     normalizedContact,
-    surcharges: surchargeValidation.surcharges,
     contactErrors: {},
-    deliverySurchargeErrors: {},
   };
 }
 
@@ -176,16 +143,12 @@ export function usePublicMenuSettings({
     createSettingsFormState(initialSettings, tenantId)
   );
   const [contactErrors, setContactErrors] = useState<Partial<Record<keyof PublicContact, string>>>({});
-  const [deliverySurchargeErrors, setDeliverySurchargeErrors] = useState<
-    Record<string, string>
-  >({});
   const [savingSettings, setSavingSettings] = useState(false);
 
   useEffect(() => {
     setSettings(initialSettings);
     setForm(createSettingsFormState(initialSettings, tenantId));
     setContactErrors({});
-    setDeliverySurchargeErrors({});
   }, [initialSettings, tenantId]);
 
   const updateField = useCallback(
@@ -194,9 +157,6 @@ export function usePublicMenuSettings({
       value: PublicMenuSettingsFormState[K]
     ) => {
       setForm((prev) => ({ ...prev, [field]: value }));
-      if (field === "deliverySurcharges") {
-        setDeliverySurchargeErrors({});
-      }
       setContactErrors((prev) => {
         if (!prev[field as unknown as keyof PublicContact]) return prev;
         const next = { ...prev };
@@ -219,11 +179,9 @@ export function usePublicMenuSettings({
         toast.error(validation.firstError);
       }
       setContactErrors(validation.contactErrors);
-      setDeliverySurchargeErrors(validation.deliverySurchargeErrors);
       return;
     }
     setContactErrors({});
-    setDeliverySurchargeErrors({});
 
     try {
       setSavingSettings(true);
@@ -239,7 +197,6 @@ export function usePublicMenuSettings({
         bannerUrl: form.bannerUrl,
         accentColor: form.accentColor,
         publicContact: validation.normalizedContact,
-        deliverySurcharges: validation.surcharges,
       });
 
       setSettings(updated);
@@ -261,7 +218,6 @@ export function usePublicMenuSettings({
     updateField,
     contactErrors,
     setContactErrors,
-    deliverySurchargeErrors,
     menuId,
     savingSettings,
     handleSaveSettings,

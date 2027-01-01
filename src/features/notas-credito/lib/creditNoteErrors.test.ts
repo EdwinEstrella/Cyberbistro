@@ -3,7 +3,7 @@ import { CREDIT_NOTE_REASON_MAX_LENGTH, mapCreditNoteError, validateCreditNoteRe
 
 describe("validateCreditNoteReason", () => {
   it("requires a non-blank reason and trims it", () => {
-    expect(validateCreditNoteReason("   ")).toEqual({ ok: false, message: "Escribí el motivo de la nota de crédito." });
+    expect(validateCreditNoteReason("   ")).toEqual({ ok: false, message: "Escribe el motivo de la nota de crédito." });
     expect(validateCreditNoteReason("  Devolución  ")).toEqual({ ok: true, value: "Devolución" });
   });
   it("caps at the DGII RazonModificacion limit", () => {

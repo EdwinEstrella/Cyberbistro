@@ -434,7 +434,7 @@ export async function buildFacturaReceiptHtml(
         <div class="center" style="margin: 12px 0 8px">
           <img src="${qrDataUrl}" style="width: 120px; height: 120px;" />
           <div style="font-size:11px;margin-top:4px;word-wrap:break-word;padding:0 10px;">
-            ¡Escaneá para ver nuestro Menú!
+            ¡Escanea para ver nuestro Menú!
           </div>
         </div>
       `;
@@ -848,6 +848,8 @@ export interface CierreDiaThermalData {
   subtotalPagado: number;
   itbisPagado: number;
   propinaPagado?: number;
+  /** Sold on credit in the cycle: not collected yet, so it is outside the total. */
+  totalCredito?: number;
   gastosTotal?: number;
   gastosCantidad?: number;
   netoOperativo?: number;
@@ -926,6 +928,7 @@ export function buildCierreDiaReceiptHtml(
     <tr class="header-row"><td>Subtotal</td><td style="text-align:right">${rd(data.subtotalPagado, tenant)}</td></tr>
     <tr class="header-row"><td>ITBIS</td><td style="text-align:right">${rd(data.itbisPagado, tenant)}</td></tr>
     ${(data.propinaPagado ?? 0) > 0 ? `<tr class="header-row"><td>Propina legal</td><td style="text-align:right">${rd(data.propinaPagado ?? 0, tenant)}</td></tr>` : ""}
+    ${(data.totalCredito ?? 0) > 0 ? `<tr class="header-row"><td>Vendido a crédito</td><td style="text-align:right">${rd(data.totalCredito ?? 0, tenant)}</td></tr>` : ""}
     <tr class="header-row"><td>Efectivo inicial</td><td style="text-align:right">${rd(data.efectivoInicial ?? 0, tenant)}</td></tr>
     <tr class="header-row"><td>Caja esperada</td><td style="text-align:right;font-weight:bold">${rd(data.cajaEsperada ?? data.totalPagado - (data.gastosTotal ?? 0), tenant)}</td></tr>
   </table>
@@ -1011,7 +1014,7 @@ export function buildNominaReceiptHtml(
   </table>
   <div class="divider"></div>
   <table>
-    <tr class="header-row"><td>Salario base</td><td style="text-align:right">${rd(data.salarioBase, tenant)}</td></tr>
+    <tr class="header-row"><td>Salario del período</td><td style="text-align:right">${rd(data.salarioBase, tenant)}</td></tr>
     ${
       adicionalesItems.length > 0
         ? adicionalesItems

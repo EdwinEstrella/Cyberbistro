@@ -27,7 +27,7 @@ describe("WifiSheet", () => {
       />
     );
 
-    expect(html).toContain("Conectate al Wi-Fi");
+    expect(html).toContain("Conéctate al Wi-Fi");
     expect(html).toContain("CyberGuest");
     expect(html).toContain("SecretPassword123");
     expect(html).toContain('aria-label="Copiar nombre de red"');
@@ -61,7 +61,7 @@ describe("WhatsAppSheet", () => {
       />
     );
 
-    expect(html).toContain("Contactanos por WhatsApp");
+    expect(html).toContain("Contáctanos por WhatsApp");
     expect(html).toContain('href="https://wa.me/18095551234"');
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');

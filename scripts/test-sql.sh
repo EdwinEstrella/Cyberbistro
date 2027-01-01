@@ -57,6 +57,7 @@ docker cp supabase/migrations/20261110180000_public_menu_service.sql "$CONTAINER
 docker cp supabase/migrations/20261114210000_menu_delivery_orders.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
 docker cp supabase/migrations/20261201190000_menu_modifier_groups.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
 docker cp supabase/migrations/20261201200000_digital_menu_modifiers.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
+docker cp supabase/migrations/20261231150000_company_orders_negative_dish_ids.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
 docker cp supabase/migrations/20261221120000_delivery_category_surcharge.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
 docker cp supabase/migrations/20261208150000_tenant_user_sales_access.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
 docker cp test/sql/corporate_menu_links.test.sql "$CONTAINER_NAME":/workspace/test/sql/
@@ -67,6 +68,10 @@ docker cp test/sql/public_menu_calendar.test.sql "$CONTAINER_NAME":/workspace/te
 docker cp test/sql/public_menu_service.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/digital_menu_modifiers.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/delivery_category_surcharge.test.sql "$CONTAINER_NAME":/workspace/test/sql/
+docker cp supabase/migrations/20261231120000_menu_sold_out_and_empty_calendar.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
+docker cp test/sql/menu_sold_out_and_empty_calendar.test.sql "$CONTAINER_NAME":/workspace/test/sql/
+docker cp supabase/migrations/20261231140000_digital_menu_own_prices.sql "$CONTAINER_NAME":/workspace/supabase/migrations/
+docker cp test/sql/digital_menu_own_prices.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/tenant_user_sales_access.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 
 docker exec "$CONTAINER_NAME" mkdir -p /workspace/test/sql/fixtures
@@ -77,6 +82,12 @@ docker cp test/sql/retire_b_series.test.sql "$CONTAINER_NAME":/workspace/test/sq
 docker cp test/sql/fixtures/online_db.sql "$CONTAINER_NAME":/workspace/test/sql/fixtures/
 docker cp test/sql/rls_initplan_performance.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/atomic_checkout.test.sql "$CONTAINER_NAME":/workspace/test/sql/
+for migration in 20260829160000_add-payroll-schema 20261231130000_charge_digital_orders 20261231135000_delivery_fee_line 20261231160000_payroll_online_expense_and_weekly; do
+  docker cp "supabase/migrations/$migration.sql" "$CONTAINER_NAME":/workspace/supabase/migrations/
+done
+for suite in charge_digital_orders payroll_online; do
+  docker cp "test/sql/$suite.test.sql" "$CONTAINER_NAME":/workspace/test/sql/
+done
 
 echo "Executing corporate menu links test suite..."
 docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -v ON_ERROR_STOP=1 -f test/sql/corporate_menu_links.test.sql
@@ -113,7 +124,7 @@ echo "Executing tenant user sales access test suite..."
 docker exec "$CONTAINER_NAME" createdb -U postgres test_tenant_user_sales_access
 docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d test_tenant_user_sales_access -v ON_ERROR_STOP=1 -f test/sql/tenant_user_sales_access.test.sql
 
-for suite in rls_initplan_performance atomic_checkout retire_b_series; do
+for suite in rls_initplan_performance atomic_checkout retire_b_series menu_sold_out_and_empty_calendar digital_menu_own_prices charge_digital_orders payroll_online; do
   echo "Executing $suite test suite..."
   docker exec "$CONTAINER_NAME" createdb -U postgres "test_$suite"
   docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -d "test_$suite" -v ON_ERROR_STOP=1 -f "test/sql/$suite.test.sql"

@@ -67,7 +67,7 @@ export function DocumentSigner({ tenantId, environment, documentType, title, hel
       }
       const fileName = resolveSignedFileName(outcome.fileName, file.name);
       saveXml(fileName, outcome.signedXml);
-      setStatus({ kind: "success", text: `Documento firmado y descargado como ${fileName}. Subilo al portal de la DGII.` });
+      setStatus({ kind: "success", text: `Documento firmado y descargado como ${fileName}. Súbelo al portal de la DGII.` });
     } catch {
       setStatus({ kind: "error", text: "No se pudo firmar el documento." });
     } finally {

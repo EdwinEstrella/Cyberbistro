@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canDeleteInvoices,
   canEditInvoiceHeader,
+  canSell,
   canViewBillingSummaries,
   hasSalesAccess,
   isAppRouteAllowed,
@@ -55,6 +56,12 @@ describe("sales access granted to an accounting user", () => {
 });
 
 describe("invoice permissions by role", () => {
+  it("the owner and sales work the register, nobody else", () => {
+    for (const rol of ["admin", "cajera", "ventas"]) expect(canSell(rol)).toBe(true);
+    expect(canSell("contabilidad", true)).toBe(true);
+    for (const rol of ["contabilidad", "mesero", "cocina", null]) expect(canSell(rol)).toBe(false);
+  });
+
   it("only admin can delete invoices", () => {
     expect(canDeleteInvoices("admin")).toBe(true);
     for (const rol of ["cajera", "ventas", "vendedor", "cajero", "contabilidad", "mesero", "cocina", null]) {
@@ -91,6 +98,14 @@ describe("invoice permissions by role", () => {
 });
 
 describe("app route permissions by role", () => {
+  it("lets sales open every screen their menu shows", () => {
+    for (const path of ["/pedidos", "/clientes", "/cuentas-cobrar", "/cuentas-pagar"]) {
+      expect(isAppRouteAllowed("cajera", path)).toBe(true);
+      expect(isAppRouteAllowed("mesero", path)).toBe(false);
+      expect(isAppRouteAllowed("cocina", path)).toBe(false);
+    }
+  });
+
   it("allows contabilidad and cajera to access /historial and legacy /fiscal", () => {
     expect(isAppRouteAllowed("cajera", "/historial")).toBe(true);
     expect(isAppRouteAllowed("cajera", "/fiscal")).toBe(true);

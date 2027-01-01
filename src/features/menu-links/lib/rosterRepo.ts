@@ -152,17 +152,30 @@ export async function bulkInsertLinkEmployees(
   try {
     if (employees.length === 0) return { insertedCount: 0 };
 
-    const records = employees.map((e) => ({
-      tenant_id: tenantId,
-      menu_link_id: linkId,
-      full_name: e.fullName.trim(),
-      document_id: e.documentId,
-      active: true,
-    }));
+    // The unique index is on lower(full_name), an expression the API cannot target in
+    // onConflict. So reuse the id of whoever is already listed, and save all in one request.
+    const { data: existing, error: readError } = await supabase
+      .from("menu_link_employees")
+      .select("id, full_name, document_id")
+      .eq("menu_link_id", linkId);
+    if (readError) throw readError;
+    const byName = new Map((existing ?? []).map((e) => [String(e.full_name).trim().toLowerCase(), e]));
+
+    const records = employees.map((e) => {
+      const known = byName.get(e.fullName.trim().toLowerCase());
+      return {
+        id: known?.id ?? crypto.randomUUID(),
+        tenant_id: tenantId,
+        menu_link_id: linkId,
+        full_name: e.fullName.trim(),
+        document_id: e.documentId ?? known?.document_id ?? null,
+        active: true,
+      };
+    });
 
     const { data, error } = await supabase
       .from("menu_link_employees")
-      .upsert(records, { onConflict: "menu_link_id,lower(full_name)" })
+      .upsert(records, { onConflict: "id" })
       .select("id");
 
     if (error) {

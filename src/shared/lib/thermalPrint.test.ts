@@ -118,7 +118,7 @@ describe("thermalPrint", () => {
       expect(mocks.toastInfo).toHaveBeenCalledWith(
         "Impresión cancelada.",
         expect.objectContaining({
-          description: "Podés reimprimir Factura #4 con el ID print-cancel-result.",
+          description: "Puedes reimprimir Factura #4 con el ID print-cancel-result.",
           duration: 6000,
         })
       );
@@ -141,7 +141,7 @@ describe("thermalPrint", () => {
       expect(mocks.toastInfo).toHaveBeenCalledWith(
         "Impresión cancelada.",
         expect.objectContaining({
-          description: "Podés reimprimir Factura #5 con el ID print-cancel-throw.",
+          description: "Puedes reimprimir Factura #5 con el ID print-cancel-throw.",
           duration: 6000,
         })
       );

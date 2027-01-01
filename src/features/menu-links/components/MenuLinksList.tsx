@@ -67,6 +67,14 @@ export function MenuLinksList({ tenantId, sucursalId }: MenuLinksListProps) {
       ? "Llegaste al máximo de 6 links del plan Corporativo."
       : "Llegaste al máximo de 2 links del plan Empresarial. El plan Corporativo permite hasta 6.";
 
+  // Stable: the dialog reloads its list whenever these change.
+  const handleRequireRosterChange = useCallback((linkId: string, requireRoster: boolean) => {
+    setLinks((prev) => prev.map((l) => (l.id === linkId ? { ...l, require_roster: requireRoster } : l)));
+  }, []);
+  const handleRosterCountChange = useCallback((linkId: string, count: number) => {
+    setRosterCounts((prev) => ({ ...prev, [linkId]: count }));
+  }, []);
+
   const loadData = useCallback(async () => {
     if (!tenantId) return;
     setLoading(true);
@@ -319,10 +327,10 @@ export function MenuLinksList({ tenantId, sucursalId }: MenuLinksListProps) {
                                       ? "bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30 hover:bg-purple-500/25"
                                       : "bg-muted text-muted-foreground border-border hover:bg-muted/80"
                                   }`}
-                                  title={link.require_roster ? "Roster activo: solo empleados autorizados" : "Configurar empleados autorizados"}
+                                  title={link.require_roster ? "Solo pueden pedir los empleados autorizados" : "Configurar empleados autorizados"}
                                 >
                                   <Users className="size-3" />
-                                  {rosterCounts[link.id] !== undefined ? `${rosterCounts[link.id]} empleados` : "Roster"}
+                                  {rosterCounts[link.id] !== undefined ? `${rosterCounts[link.id]} empleados` : "Empleados"}
                                   {link.require_roster && <span className="size-1.5 rounded-full bg-purple-500" />}
                                 </button>
                               </div>
@@ -582,29 +590,8 @@ export function MenuLinksList({ tenantId, sucursalId }: MenuLinksListProps) {
           link={rosterModalLink}
           tenantId={tenantId}
           plan={plan}
-          onRequireRosterChange={(linkId, req) => {
-            setLinks((prev) => prev.map((l) => (l.id === linkId ? { ...l, require_roster: req } : l)));
-          }}
-          onRosterCountChange={(linkId, count) => {
-            setRosterCounts((prev) => ({ ...prev, [linkId]: count }));
-          }}
-        />
-      )}
-
-      {/* Authorized Employees Dialog */}
-      {rosterModalLink && (
-        <AuthorizedEmployeesDialog
-          open={Boolean(rosterModalLink)}
-          onClose={() => setRosterModalLink(null)}
-          link={rosterModalLink}
-          tenantId={tenantId}
-          plan={plan}
-          onRequireRosterChange={(linkId, req) => {
-            setLinks((prev) => prev.map((l) => (l.id === linkId ? { ...l, require_roster: req } : l)));
-          }}
-          onRosterCountChange={(linkId, count) => {
-            setRosterCounts((prev) => ({ ...prev, [linkId]: count }));
-          }}
+          onRequireRosterChange={handleRequireRosterChange}
+          onRosterCountChange={handleRosterCountChange}
         />
       )}
 

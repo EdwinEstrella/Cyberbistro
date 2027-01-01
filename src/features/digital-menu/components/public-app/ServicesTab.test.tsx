@@ -33,7 +33,7 @@ describe("ServicesTab", () => {
     expect(html).toContain("WiFi");
     expect(html).toContain("WhatsApp");
     expect(html).toContain("Redes sociales");
-    expect(html).toContain("Calificanos en Google");
+    expect(html).toContain("Califícanos en Google");
     expect(html).toContain("Cómo llegar");
   });
 
@@ -54,7 +54,7 @@ describe("ServicesTab", () => {
     expect(html).not.toContain("Juegos");
     expect(html).toContain("WhatsApp");
     expect(html).toContain("Redes sociales");
-    expect(html).toContain("Calificanos en Google");
+    expect(html).toContain("Califícanos en Google");
     expect(html).toContain("Cómo llegar");
   });
 });

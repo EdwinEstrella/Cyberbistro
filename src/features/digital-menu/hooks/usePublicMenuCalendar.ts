@@ -94,7 +94,7 @@ export function usePublicMenuCalendar({
       const updated = await removePublicMenuCalendar(tenantId, sucursalId, settings);
       onSettingsUpdated(updated);
       toast.success(
-        "Calendario quitado. El menú público mostrará la lista de platos visibles."
+        "Calendario quitado. Tus platos se pueden pedir todos los días."
       );
     } catch (err: unknown) {
       const msg = mapCalendarError(err);
@@ -106,17 +106,17 @@ export function usePublicMenuCalendar({
 
   const handleCreateAndAssignMenu = async (
     values: CreateCalendarMenuValues
-  ): Promise<boolean> => {
-    if (!tenantId) return false;
+  ): Promise<string | null> => {
+    if (!tenantId) return null;
 
     if (!settings?.id) {
       toast.error("Guarda primero la configuración del menú público antes de asignar un calendario.");
-      return false;
+      return null;
     }
 
     if (!values.name.trim()) {
       toast.error("El nombre del nuevo menú es obligatorio.");
-      return false;
+      return null;
     }
 
     try {
@@ -136,12 +136,12 @@ export function usePublicMenuCalendar({
       const updated = await assignPublicMenuCalendar(tenantId, sucursalId, created.id, settings);
       onSettingsUpdated(updated);
 
-      toast.success(`Menú "${created.name}" creado y asignado como calendario público.`);
-      return true;
+      toast.success(`Menú "${created.name}" creado. Marca sus platos y guarda.`);
+      return created.id;
     } catch (err: unknown) {
       const msg = mapCalendarError(err);
       toast.error(msg);
-      return false;
+      return null;
     } finally {
       setCreatingMenu(false);
     }

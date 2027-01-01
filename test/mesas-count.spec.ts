@@ -179,41 +179,12 @@ async function saveMesasCount(page: Page, count: number): Promise<void> {
   await input.fill(String(count));
   await expect(input).toHaveValue(String(count), { timeout: 5_000 });
 
-  const alertModal = page.locator('div.fixed', { hasText: 'Configuración guardada.' }).last();
-  const nativeDialogPromise = page
-    .waitForEvent('dialog', { timeout: 15_000 })
-    .then((dialog) => ({ type: 'native' as const, dialog }))
-    .catch(() => Promise.reject(new Error('Native save dialog was not shown.')));
-  const visibleStatusPromise = page.getByRole('status', { name: /Configuración guardada\./i })
-    .waitFor({ state: 'visible', timeout: 20_000 })
-    .then(() => ({ type: 'status' as const }))
-    .catch(() => Promise.reject(new Error('Visible save status was not shown.')));
-  const customAlertPromise = alertModal
-    .waitFor({ state: 'visible', timeout: 15_000 })
-    .then(() => ({ type: 'custom' as const }))
-    .catch(() => Promise.reject(new Error('Custom save alert was not shown.')));
-
   await page.getByRole('button', { name: /Guardar Distribución/i }).click();
-  await expect(page.getByRole('button', { name: /Guardando/i })).toBeVisible({ timeout: 5_000 }).catch(() => undefined);
-
-  const alertResult = await Promise.any([nativeDialogPromise, customAlertPromise, visibleStatusPromise]).catch(() => null);
-  if (alertResult === null) {
-    throw new Error(`Expected mesas save confirmation alert/status was not shown. Previous value: ${previousValue}; attempted value: ${count}.`);
-  }
-
-  if (alertResult.type === 'native') {
-    expect(alertResult.dialog.message()).toContain('Configuración guardada.');
-    await alertResult.dialog.accept();
-  } else if (alertResult.type === 'custom') {
-    await alertModal.getByRole('button', { name: /Aceptar/i }).click();
-  } else {
-    // Soporte shows the inline status AND the custom alert; when the status wins the race the modal is still open
-    // and would swallow every later click, so dismiss it if it shows up.
-    await alertModal.waitFor({ state: 'visible', timeout: 3_000 })
-      .then(() => alertModal.getByRole('button', { name: /Aceptar/i }).click())
-      .catch(() => undefined);
-  }
-  await expect(alertModal).toBeHidden({ timeout: 5_000 });
+  // role="status" takes no accessible name from its text, so it is matched by content.
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Configuración guardada.' }),
+    `Save confirmation not shown. Previous value: ${previousValue}; attempted value: ${count}.`,
+  ).toBeVisible({ timeout: 20_000 });
 
   await expect(page.getByRole('button', { name: /Guardar Distribución/i })).toBeEnabled({ timeout: 15_000 });
 }

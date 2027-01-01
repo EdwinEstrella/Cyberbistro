@@ -16,7 +16,7 @@ export function ReceptorUrlFields({ portalField, onCopied }: ReceptorUrlFieldsPr
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(value);
     }
-    onCopied(`Copiado: pegalo en el campo de ${target} del portal DGII (sin https:// ni /fe/...).`);
+    onCopied(`Copiado: pégalo en el campo de ${target} del portal DGII (sin https:// ni /fe/...).`);
   }
 
   return (

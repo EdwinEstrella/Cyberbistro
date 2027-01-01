@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../shared/ui/select";
+import { toDateTimeInputValue } from "../../../shared/lib/businessDate";
 import { DateTimePicker } from "../../../shared/ui/date-picker";
 
 interface EditarCompraFiscalModalProps {
@@ -40,12 +41,12 @@ export function EditarCompraFiscalModal({
 
   useEffect(() => {
     if (compra) {
-      let safeDate = new Date().toISOString().slice(0, 16);
+      let safeDate = toDateTimeInputValue();
       try {
         if (compra.fecha_compra) {
           const d = new Date(compra.fecha_compra);
           if (!isNaN(d.getTime())) {
-            safeDate = d.toISOString().slice(0, 16);
+            safeDate = toDateTimeInputValue(d);
           }
         }
       } catch (e) {

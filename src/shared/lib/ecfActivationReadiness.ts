@@ -59,14 +59,14 @@ export function evaluateEcfActivationReadiness(input: EcfReadinessInput): EcfRea
   if (!canUseFeature(input.plan, "dgii_ecf")) {
     missing.push({
       code: "PLAN",
-      message: "Tu plan actual no incluye la facturación electrónica. Cambiá al Plan Profesional para activarla.",
+      message: "Tu plan actual no incluye la facturación electrónica. Cambia al Plan Profesional para activarla.",
     });
   }
 
   if (!isEcfEnvironment(input.environment)) {
     missing.push({
       code: "ENVIRONMENT",
-      message: "Elegí el ambiente de la DGII (Pruebas, Certificación o Producción) antes de activar.",
+      message: "Elige el ambiente de la DGII (Pruebas, Certificación o Producción) antes de activar.",
     });
   }
 
@@ -74,7 +74,7 @@ export function evaluateEcfActivationReadiness(input: EcfReadinessInput): EcfRea
   if (!issuer.complete) {
     missing.push({
       code: "ISSUER",
-      message: `${issuer.message} Completá los datos del emisor en el paso 1.`,
+      message: `${issuer.message} Completa los datos del emisor en el paso 1.`,
     });
   }
 
@@ -103,8 +103,8 @@ export function evaluateEcfActivationReadiness(input: EcfReadinessInput): EcfRea
     missing.push({
       code: "SEQUENCES",
       message: firstError
-        ? `${firstError} Corregí las secuencias e-CF en el paso 3.`
-        : "Configurá al menos un tipo de comprobante e-CF con su rango autorizado en el paso 3.",
+        ? `${firstError} Corrige las secuencias e-CF en el paso 3.`
+        : "Configura al menos un tipo de comprobante e-CF con su rango autorizado en el paso 3.",
     });
   } else {
     for (const [type, range] of Object.entries(ranges)) {
@@ -113,7 +113,7 @@ export function evaluateEcfActivationReadiness(input: EcfReadinessInput): EcfRea
         if (expiry.error) {
           missing.push({
             code: "SEQUENCES",
-            message: `${expiry.error} Corregí las secuencias e-CF en el paso 3.`,
+            message: `${expiry.error} Corrige las secuencias e-CF en el paso 3.`,
           });
           break;
         }
@@ -178,7 +178,7 @@ export function decideEcfSaveGate(args: {
   if (nextMode !== "dgii_ecf") return { decision: "allow", message: null };
   const switchingIn = previousMode !== "dgii_ecf";
   if (switchingIn) {
-    if (!readiness) return { decision: "block", message: "No se pudo verificar la configuración e-CF. Intentá de nuevo." };
+    if (!readiness) return { decision: "block", message: "No se pudo verificar la configuración e-CF. Intenta de nuevo." };
     if (readiness.ready) return { decision: "allow", message: null };
     return { decision: "block", message: `No se puede activar la facturación electrónica. ${formatReadinessIssues(readiness)}` };
   }

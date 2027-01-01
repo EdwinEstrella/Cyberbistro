@@ -1,7 +1,7 @@
 import { ncfTypeRequiresClientRnc } from "../../../shared/lib/ncf";
 
 export const FISCAL_CUSTOMER_REQUIRED_MESSAGE =
-  "Falta el cliente: buscá por nombre o RNC y seleccioná uno con RNC y nombre para emitir este comprobante.";
+  "Falta el cliente: busca por nombre o RNC y selecciona uno con RNC y nombre para emitir este comprobante.";
 
 export interface FiscalCustomerRequirementParams {
   fiscalActive: boolean;

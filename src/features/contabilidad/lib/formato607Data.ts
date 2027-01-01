@@ -137,7 +137,7 @@ export async function fetchTenantEmitterRnc(tenantId: string): Promise<string> {
   }
   const { data, error } = await supabase.from("tenants").select("rnc").eq("id", tenantId).maybeSingle();
   if (error) {
-    throw new Error("No se pudo leer el RNC de tu negocio. Verificá tu conexión e intentá de nuevo.");
+    throw new Error("No se pudo leer el RNC de tu negocio. Verifica tu conexión e intenta de nuevo.");
   }
   return data?.rnc || "";
 }
@@ -156,7 +156,7 @@ export function assembleFormato607Data(
   const normalizedRnc = normalizeDgiiRnc(emitterRnc);
   if (normalizedRnc.length !== 9 && normalizedRnc.length !== 11) {
     throw new Error(
-      "Falta el RNC de tu negocio. Configurá el RNC o cédula de tu restaurante (el emisor del reporte) en la pantalla de Ajustes antes de exportar."
+      "Falta el RNC de tu negocio. Configura el RNC o cédula de tu restaurante (el emisor del reporte) en la pantalla de Ajustes antes de exportar."
     );
   }
   if (!/^\d{6}$/.test(period)) {

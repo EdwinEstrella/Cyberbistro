@@ -4,6 +4,7 @@ import type { OptionSnapshot } from "../../menu/lib/modifiers";
 import type { PublicMenuMode } from "../lib/publicMenuMode";
 import type { PublicContact } from "../../menu-links/lib/publicMenuCalendar";
 import type { DeliveryDraft } from "../lib/deliveryOrder";
+import type { DeliveryZone } from "../lib/deliveryPricing";
 import { getCartTotal } from "../lib/cartOperations";
 import type { CartLine, PublicMenuItem, PublicMenuSettings } from "../lib/types";
 import { AppTopBar } from "./public-app/AppTopBar";
@@ -11,6 +12,7 @@ import { CategoryChips } from "./public-app/CategoryChips";
 import { DishRow } from "./public-app/DishRow";
 import { BottomTabBar } from "./public-app/BottomTabBar";
 import { CartDrawer } from "./public-app/CartDrawer";
+import { MenuCover } from "./public-app/MenuCover";
 import { DishDetailScreen } from "./public-app/DishDetailScreen";
 import { ServicesTab } from "./public-app/ServicesTab";
 import { FloatingCartBar } from "./public-app/FloatingCartBar";
@@ -49,6 +51,8 @@ export interface PublicMenuOrderScreenProps {
   /** Home delivery choice for takeout orders (optional: omitted means pickup only). */
   delivery?: DeliveryDraft;
   onDeliveryChange?: (next: DeliveryDraft) => void;
+  /** Areas with their fee; empty when delivery is not charged by area. */
+  deliveryZones?: readonly DeliveryZone[];
   error: string | null;
   success: { message: string; numeroPedido: number | null } | null;
   placing: boolean;
@@ -85,6 +89,7 @@ export function PublicMenuOrderScreen({
   mesaCodeError,
   delivery,
   onDeliveryChange,
+  deliveryZones = [],
   error,
   success,
   placing,
@@ -158,8 +163,8 @@ export function PublicMenuOrderScreen({
   }, [cart]);
 
   const isTableMode = mode.kind === "table";
-  const isHomeDelivery = !isTableMode && delivery?.mode === "delivery";
-  const total = getCartTotal(cart, { isHomeDelivery });
+  const total = getCartTotal(cart);
+  const deliveryFee = deliveryZones.find((zone) => zone.id === delivery?.zoneId)?.fee ?? 0;
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const handleQuickAdd = (item: PublicMenuItem) => {
@@ -230,7 +235,7 @@ export function PublicMenuOrderScreen({
                 className="flex w-full items-center gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/10 p-3.5 text-xs text-amber-300 shadow-md"
               >
                 <AlertTriangle className="size-5 shrink-0 text-amber-400" />
-                <span>El QR de esta mesa no es válido; podés pedir para llevar.</span>
+                <span>El QR de esta mesa no es válido; puedes pedir para llevar.</span>
               </div>
             </div>
           )}
@@ -244,6 +249,11 @@ export function PublicMenuOrderScreen({
                   : publicMenuTheme.scrollPaddingNoCart
               }`}
             >
+              <MenuCover
+                bannerUrl={settings.banner_url}
+                description={settings.description}
+              />
+
               {/* Sticky Category Chips & Search */}
               <CategoryChips
                 categories={categories}
@@ -326,7 +336,7 @@ export function PublicMenuOrderScreen({
           {/* Floating Cart Summary Bar above tab bar: coral rounded-full */}
           <FloatingCartBar
             itemCount={itemCount}
-            total={total}
+            total={total + deliveryFee}
             currency={settings.currency}
             currencyFormatter={currencyFormatter}
             onOpenCart={handleOpenCart}
@@ -374,6 +384,7 @@ export function PublicMenuOrderScreen({
           currencyFormatter={currencyFormatter}
           delivery={delivery}
           onDeliveryChange={onDeliveryChange}
+          deliveryZones={deliveryZones}
         />
 
         {/* Dish Detail Full-Screen */}

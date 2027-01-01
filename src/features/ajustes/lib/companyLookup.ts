@@ -15,7 +15,7 @@ export async function lookupCompanyByRnc(
 ): Promise<CompanyLookupResponse> {
   const trimmed = rawRnc.trim();
   if (!trimmed) {
-    return { success: false, error: "Ingresá un RNC válido." };
+    return { success: false, error: "Ingresa un RNC válido." };
   }
 
   try {

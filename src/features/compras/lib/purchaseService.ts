@@ -1,5 +1,6 @@
 import { enqueueLocalWrite, readLocalMirror, getDeviceId } from "../../../shared/lib/localFirst";
 import { readLocalCierres } from "../../cierre/lib/cierresLocal";
+import { toDominicanLocalDate } from "../../../shared/lib/businessDate";
 import { calculateCostPerFraction } from "../../../shared/lib/presentationUnits";
 
 export interface PurchaseItemInput {
@@ -140,7 +141,7 @@ export async function registrarCompra(input: PurchaseInput): Promise<{ compraId:
   let providerName = "Proveedor";
 
   const activeCycleRows = await readLocalCierres(tenantId, { sucursalId });
-  const purchaseDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santo_Domingo" }).format(new Date(fechaCompraFinal));
+  const purchaseDay = toDominicanLocalDate(fechaCompraFinal);
   
   // 1. Prioridad: Ciclo operativo actualmente abierto para esta sucursal
   let activeCycle = activeCycleRows
@@ -226,10 +227,10 @@ export async function registrarCompra(input: PurchaseInput): Promise<{ compraId:
   }
   const providerRnc = foundProv?.rnc?.replace(/\D/g, "") || "";
   if (isFiscal && (!proveedorId || !providerRnc || !/^[0-9]{9,11}$/.test(providerRnc))) {
-    throw new Error("Seleccioná un proveedor con RNC o cédula válido para registrar una compra fiscal.");
+    throw new Error("Selecciona un proveedor con RNC o cédula válido para registrar una compra fiscal.");
   }
   if (isFiscal && !numeroFactura.trim()) {
-    throw new Error("Indicá el NCF o número de comprobante de la compra.");
+    throw new Error("Indica el NCF o número de comprobante de la compra.");
   }
 
   // 1. Fetch products catalog details
@@ -337,8 +338,8 @@ export async function registrarCompra(input: PurchaseInput): Promise<{ compraId:
         tipoIdentificacion: providerRnc.length === 9 ? "1" : "2",
         tipoBienServicio: tipoBienServicio || "09",
         ncf: numeroFactura.trim().toUpperCase(),
-        fechaComprobante: fechaCompraFinal.slice(0, 10),
-        fechaPago: tipoPago === "credito" ? null : fechaCompraFinal.slice(0, 10),
+        fechaComprobante: purchaseDay,
+        fechaPago: tipoPago === "credito" ? null : purchaseDay,
         montoServicios: montoServicios || 0,
         montoBienes: montoBienes || totalCompra,
         totalFacturado: (montoServicios || 0) + (montoBienes || totalCompra),
@@ -363,7 +364,7 @@ export async function registrarCompra(input: PurchaseInput): Promise<{ compraId:
       payable: ((tipoPago === "credito" || tipoPago === "parcial") && (totalAPagar - resolvedMontoPagado) > 0) ? {
         id: crypto.randomUUID(),
         totalAmount: totalAPagar - resolvedMontoPagado,
-        fechaEmision: fechaCompraFinal.slice(0, 10),
+        fechaEmision: purchaseDay,
         observacion: observacion || `Registrada automáticamente desde Módulo de Compras (ID: ${compraId})`,
       } : null,
     });
@@ -428,8 +429,8 @@ export async function registrarCompra(input: PurchaseInput): Promise<{ compraId:
       tipo_bien_servicio: tipoBienServicio || "09",
       ncf: numeroFactura.trim().toUpperCase(),
       ncf_modificado: null,
-      fecha_comprobante: fechaCompraFinal.slice(0, 10),
-      fecha_pago: tipoPago === "credito" ? null : fechaCompraFinal.slice(0, 10),
+      fecha_comprobante: purchaseDay,
+      fecha_pago: tipoPago === "credito" ? null : purchaseDay,
       monto_servicios: montoServicios || 0,
       monto_bienes: montoBienes || totalCompra,
       total_facturado: (montoServicios || 0) + (montoBienes || totalCompra),
@@ -638,7 +639,7 @@ export async function actualizarDatosFiscalesCompra(
         rnc_cedula: providerRnc,
         tipo_identificacion: providerRnc.length === 9 ? "1" : "2",
         ncf: updates.numeroFactura.trim().toUpperCase(),
-        fecha_comprobante: updates.fechaCompra.slice(0, 10),
+        fecha_comprobante: toDominicanLocalDate(updates.fechaCompra),
       },
       deviceId
     });

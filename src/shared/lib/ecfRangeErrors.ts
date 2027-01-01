@@ -23,10 +23,10 @@ export class EcfRangeError extends Error {
 
 export function ecfRangeErrorMessage(code: EcfRangeErrorCode, tipo: string, end: number | null): string {
   if (code === "ECF_RANGE_NOT_CONFIGURED") {
-    return `No hay un rango autorizado de ${tipo} configurado. Cargá el rango aprobado por la DGII en Facturación electrónica → Activación.`;
+    return `No hay un rango autorizado de ${tipo} configurado. Carga el rango aprobado por la DGII en Facturación electrónica → Activación.`;
   }
   const upTo = end != null ? ` (hasta ${end})` : "";
-  return `Se agotó el rango autorizado de ${tipo}${upTo}. Solicitá un nuevo rango en la Oficina Virtual de la DGII y cargalo en Activación.`;
+  return `Se agotó el rango autorizado de ${tipo}${upTo}. Solicita un nuevo rango en la Oficina Virtual de la DGII y cárgalo en Activación.`;
 }
 
 /** Maps an RPC error (`message`/`details`) to a typed range error, or null when it is something else. */

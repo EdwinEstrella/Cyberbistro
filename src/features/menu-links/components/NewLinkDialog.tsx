@@ -72,7 +72,7 @@ export function NewLinkDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sucursalId) {
-      setError("Seleccioná una sucursal antes de crear un link.");
+      setError("Selecciona una sucursal antes de crear un link.");
       return;
     }
 
@@ -159,7 +159,7 @@ export function NewLinkDialog({
         {!sucursalId && (
           <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-medium">
             <AlertCircle className="size-4 shrink-0" />
-            <span>Seleccioná una sucursal antes de crear un link.</span>
+            <span>Selecciona una sucursal antes de crear un link.</span>
           </div>
         )}
 

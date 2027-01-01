@@ -219,7 +219,7 @@ export function TestSetRunner({ tenantId, environment, runType = "test_set", tit
         }
         if (action === "poll") {
           if (++pollRounds > MAX_POLL_ROUNDS) {
-            return setStatus({ kind: "info", text: "La DGII sigue procesando documentos. Consultá el estado más tarde y volvé a enviar." });
+            return setStatus({ kind: "info", text: "La DGII sigue procesando documentos. Consulta el estado más tarde y vuelve a enviar." });
           }
           setStatus({ kind: "info", text: "Esperando que la DGII acepte el documento referenciado por una nota..." });
           await wait(POLL_DELAY_MS);
@@ -227,7 +227,7 @@ export function TestSetRunner({ tenantId, environment, runType = "test_set", tit
           if (!(await poll(run.runId))) return;
         }
       }
-      setStatus({ kind: "info", text: "Envío detenido. Podés continuar cuando quieras." });
+      setStatus({ kind: "info", text: "Envío detenido. Puedes continuar cuando quieras." });
     } catch {
       setStatus({ kind: "error", text: describeRunError(undefined, undefined, runType) });
     } finally {
@@ -351,7 +351,7 @@ export function TestSetRunner({ tenantId, environment, runType = "test_set", tit
             <div className="rounded-xl border border-border bg-background p-4">
               <div className="flex items-center gap-2 text-xs font-bold text-foreground"><Download className="size-4 text-primary" /> Facturas de consumo menores a 250 mil</div>
               <p className="mt-1 text-xs text-muted-foreground">
-                Subí estas facturas en el portal (Facturas de consumo &lt; 250Mil) cuando los resúmenes estén aceptados.
+                Sube estas facturas en el portal (Facturas de consumo &lt; 250Mil) cuando los resúmenes estén aceptados.
                 {summariesAccepted(run) ? " Los resúmenes ya fueron aceptados." : " Todavía hay resúmenes sin aceptar."}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">

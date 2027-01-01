@@ -47,7 +47,7 @@ describe("EnlaceTab", () => {
     const html = renderEnlaceTab({ tableCount: 0 });
 
     expect(html).toContain("Códigos QR por mesa");
-    expect(html).toContain("Configurá la cantidad de mesas en Ajustes para generar los QR.");
+    expect(html).toContain("Configura la cantidad de mesas en Ajustes para generar los QR.");
   });
 
   it("renders MenuLinksList when canUseCompanyLinks is true", () => {

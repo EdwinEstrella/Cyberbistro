@@ -11,6 +11,7 @@ describe('cierreSyncFilter', () => {
       'consumos',
       'facturas',
       'gastos',
+      'cxc_pagos',
       'gasto_categorias',
       'mesas_estado',
       'comandas',

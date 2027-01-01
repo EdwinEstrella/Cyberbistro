@@ -113,7 +113,7 @@ describe("lookup-business-rnc handler", () => {
 
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({
-        message: "Ingresá un RNC válido de 9 dígitos.",
+        message: "Ingresa un RNC válido de 9 dígitos.",
       });
     }
 
@@ -162,7 +162,7 @@ describe("lookup-business-rnc handler", () => {
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({
       message:
-        "No pudimos consultar la DGII. Intentá de nuevo o completá los datos manualmente.",
+        "No pudimos consultar la DGII. Intenta de nuevo o completa los datos manualmente.",
     });
   });
 
@@ -178,7 +178,7 @@ describe("lookup-business-rnc handler", () => {
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({
       message:
-        "No pudimos consultar la DGII. Intentá de nuevo o completá los datos manualmente.",
+        "No pudimos consultar la DGII. Intenta de nuevo o completa los datos manualmente.",
     });
   });
 
@@ -215,7 +215,7 @@ describe("lookup-business-rnc handler", () => {
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({
       message:
-        "La consulta tardó demasiado. Intentá de nuevo o completá los datos manualmente.",
+        "La consulta tardó demasiado. Intenta de nuevo o completa los datos manualmente.",
     });
   });
 
@@ -231,7 +231,7 @@ describe("lookup-business-rnc handler", () => {
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({
       message:
-        "No pudimos conectar con la DGII. Intentá de nuevo o completá los datos manualmente.",
+        "No pudimos conectar con la DGII. Intenta de nuevo o completa los datos manualmente.",
     });
   });
 
@@ -256,7 +256,7 @@ describe("lookup-business-rnc handler", () => {
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({
       message:
-        "La consulta tardó demasiado. Intentá de nuevo o completá los datos manualmente.",
+        "La consulta tardó demasiado. Intenta de nuevo o completa los datos manualmente.",
     });
   });
 });
