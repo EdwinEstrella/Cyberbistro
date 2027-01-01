@@ -133,7 +133,9 @@ function getReportableInvoiceMeta(
 ): ReportableInvoiceMeta | null {
   if (!invoice.ncf || !invoice.ncf.trim()) return null;
   if (invoice.fiscal_mode === "internal_receipt") return null;
-  if (invoice.estado === "cancelada") return null;
+  // An e-CF is only cancelled by a credit note, and the DGII holds both documents: dropping the
+  // original while reporting its note would subtract a sale that was never added.
+  if (invoice.estado === "cancelada" && !/^E\d{2}/i.test(invoice.ncf.trim())) return null;
   if (invoice.estado === "pendiente" && !isCreditPaymentMethod(invoice.metodo_pago)) return null;
 
   const fiscalInstant = getInvoiceFiscalDate(invoice);
@@ -237,7 +239,7 @@ function toDetailRow(
 
 /**
  * Builds the 607 detail rows for the specified month period (AAAAMM).
- * Excludes cancelled, non-credit pending, internal receipts, and non-detail consumo (< 250k).
+ * Excludes cancelled (except an e-CF, reported next to its credit note), non-credit pending, internal receipts, and non-detail consumo (< 250k).
  */
 export function buildFormato607Rows(
   invoices: Formato607InvoiceInput[],

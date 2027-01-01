@@ -394,7 +394,22 @@ describe("DGII Formato 607 Pure Module", () => {
       expect(rows).toHaveLength(0);
     });
 
-    it("excludes cancelada invoices always", () => {
+    it("reports an e-CF cancelled by a credit note together with the note and the corrected invoice", () => {
+      const original = { ...sampleB01Invoice, id: "orig", ncf: "E310000000001", estado: "cancelada", metodo_pago: "efectivo" };
+      const note = {
+        ...original, id: "note", ncf: "E340000000001", estado: "nota_credito",
+        credit_note_of: "orig", ref_ncf: "E310000000001",
+      };
+      const corrected = { ...original, id: "new", ncf: "E310000000002", estado: "pagada" };
+      const rows = buildFormato607Rows([original, note, corrected], defaultPeriod);
+      expect(rows.map((row) => [row.ncf, row.ncf_modificado])).toEqual([
+        ["E310000000001", null],
+        ["E340000000001", "E310000000001"],
+        ["E310000000002", null],
+      ]);
+    });
+
+    it("excludes cancelada invoices without an e-CF", () => {
       const invoices: Formato607InvoiceInput[] = [
         { ...sampleB01Invoice, id: "canc-1", estado: "cancelada", metodo_pago: "efectivo" },
         { ...sampleB01Invoice, id: "canc-2", estado: "cancelada", metodo_pago: "fiado" },
