@@ -98,8 +98,8 @@ export function AuthorizedEmployeesDialog({
       onRequireRosterChange?.(link.id, nextState);
       toast.success(
         nextState
-          ? "Roster activado: solo empleados autorizados podrán pedir."
-          : "Roster desactivado: cualquier persona puede ingresar su nombre."
+          ? "Listo: solo los empleados autorizados pueden pedir."
+          : "Listo: cualquiera que tenga el enlace puede pedir."
       );
     } catch (err: any) {
       setRequireRoster(!nextState);
@@ -116,7 +116,7 @@ export function AuthorizedEmployeesDialog({
         toast.success("Empleado actualizado.");
       } else {
         await createLinkEmployee(tenantId, link.id, formName, formCedula);
-        toast.success("Empleado agregado al roster.");
+        toast.success("Empleado agregado a la lista.");
       }
       setFormName("");
       setFormCedula("");

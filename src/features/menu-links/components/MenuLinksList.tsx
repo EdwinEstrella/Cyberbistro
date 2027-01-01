@@ -327,10 +327,10 @@ export function MenuLinksList({ tenantId, sucursalId }: MenuLinksListProps) {
                                       ? "bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30 hover:bg-purple-500/25"
                                       : "bg-muted text-muted-foreground border-border hover:bg-muted/80"
                                   }`}
-                                  title={link.require_roster ? "Roster activo: solo empleados autorizados" : "Configurar empleados autorizados"}
+                                  title={link.require_roster ? "Solo pueden pedir los empleados autorizados" : "Configurar empleados autorizados"}
                                 >
                                   <Users className="size-3" />
-                                  {rosterCounts[link.id] !== undefined ? `${rosterCounts[link.id]} empleados` : "Roster"}
+                                  {rosterCounts[link.id] !== undefined ? `${rosterCounts[link.id]} empleados` : "Empleados"}
                                   {link.require_roster && <span className="size-1.5 rounded-full bg-purple-500" />}
                                 </button>
                               </div>
