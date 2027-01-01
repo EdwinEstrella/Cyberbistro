@@ -82,6 +82,12 @@ docker cp test/sql/retire_b_series.test.sql "$CONTAINER_NAME":/workspace/test/sq
 docker cp test/sql/fixtures/online_db.sql "$CONTAINER_NAME":/workspace/test/sql/fixtures/
 docker cp test/sql/rls_initplan_performance.test.sql "$CONTAINER_NAME":/workspace/test/sql/
 docker cp test/sql/atomic_checkout.test.sql "$CONTAINER_NAME":/workspace/test/sql/
+for migration in 20260829160000_add-payroll-schema 20261231130000_charge_digital_orders 20261231135000_delivery_fee_line 20261231160000_payroll_online_expense_and_weekly; do
+  docker cp "supabase/migrations/$migration.sql" "$CONTAINER_NAME":/workspace/supabase/migrations/
+done
+for suite in charge_digital_orders payroll_online; do
+  docker cp "test/sql/$suite.test.sql" "$CONTAINER_NAME":/workspace/test/sql/
+done
 
 echo "Executing corporate menu links test suite..."
 docker exec -w /workspace -i "$CONTAINER_NAME" psql -U postgres -v ON_ERROR_STOP=1 -f test/sql/corporate_menu_links.test.sql
